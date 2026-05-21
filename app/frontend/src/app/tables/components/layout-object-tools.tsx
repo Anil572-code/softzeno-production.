@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import {
   Armchair,
   Banknote,
@@ -11,8 +11,8 @@ import {
   CircleDot,
   DoorOpen,
   LayoutGrid,
-  Leaf,
-  LogOut,
+TreePine,
+LogOut,
   Maximize2,
   Mic2,
   Minus,
@@ -95,7 +95,8 @@ type ObjectInteractionState = {
   startY2?: number;
 };
 const OBJECT_SNAP_STEP = 2;
-const MIN_OBJECT_SIZE = 4;
+const OBJECT_GRID_SIZE_PX = 40;
+const MIN_OBJECT_SIZE = 2;
 const colorOptions: LayoutItemColor[] = [
   "emerald",
   "green",
@@ -141,6 +142,77 @@ const lineTypeOptions: LayoutLineType[] = [
 ];
 const lineStyleOptions: LayoutLineStyle[] = ["solid", "dashed", "dotted"];
 const textWeightOptions: LayoutTextWeight[] = ["medium", "bold", "black"];
+
+function normalizeIconKey(icon?: string) {
+  const value = String(icon || "custom").trim().toLowerCase();
+
+  if (!value) return "custom";
+
+  if (["cash", "cashier", "money", "billing"].includes(value)) return "cash";
+  if (["kitchen", "chef", "food"].includes(value)) return "kitchen";
+  if (["bar", "wine", "drink"].includes(value)) return "bar";
+  if (["service", "bell", "waiter"].includes(value)) return "service";
+  if (["entrance", "entry", "door"].includes(value)) return "entrance";
+  if (["exit", "logout"].includes(value)) return "exit";
+  if (["washroom", "toilet", "bath"].includes(value)) return "washroom";
+  if (["plant", "leaf"].includes(value)) return "plant";
+  if (["pillar", "column"].includes(value)) return "pillar";
+  if (["dj", "music"].includes(value)) return "dj";
+  if (["stage", "mic"].includes(value)) return "stage";
+  if (["speaker", "sound"].includes(value)) return "speaker";
+  if (["sofa", "seat", "lounge"].includes(value)) return "sofa";
+  if (["receipt", "bill"].includes(value)) return "receipt";
+  if (["smoking", "cigarette"].includes(value)) return "smoking";
+
+  return value;
+}
+
+function getPresetIcon(preset: AddItemPreset) {
+  if (preset.kind === "block") {
+    const iconKey = normalizeIconKey(preset.block?.icon ?? preset.icon);
+    const Icon = getBlockIcon(preset.block?.blockType ?? "custom", iconKey);
+
+    return <Icon className="h-4 w-4" strokeWidth={2.25} />;
+  }
+
+  if (preset.kind === "zone") {
+    return <LayoutGrid className="h-4 w-4" strokeWidth={2.25} />;
+  }
+
+  if (preset.kind === "text") {
+    return <Type className="h-4 w-4" strokeWidth={2.25} />;
+  }
+
+  if (preset.kind === "line") {
+    return <Ruler className="h-4 w-4" strokeWidth={2.25} />;
+  }
+
+  return <Package className="h-4 w-4" strokeWidth={2.25} />;
+}
+function getPresetToneClass(tone?: string) {
+  switch (tone) {
+    case "green":
+    case "emerald":
+      return "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-200";
+    case "orange":
+    case "amber":
+      return "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-400/20 dark:bg-orange-500/10 dark:text-orange-200";
+    case "blue":
+    case "sky":
+      return "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-400/20 dark:bg-sky-500/10 dark:text-sky-200";
+    case "red":
+    case "rose":
+      return "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-400/20 dark:bg-rose-500/10 dark:text-rose-200";
+    case "slate":
+    case "gray":
+      return "border-slate-200 bg-slate-50 text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/75";
+    case "violet":
+    case "purple":
+    default:
+      return "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-400/20 dark:bg-violet-500/10 dark:text-violet-200";
+  }
+}
+
 export function LayoutObjectAddMenu({
   areaId,
   items,
@@ -230,7 +302,7 @@ export function LayoutObjectAddMenu({
         ref={buttonRef}
         type="button"
         onClick={() => setOpen((current) => !current)}
-        className="toolbar-btn toolbar-blue inline-flex h-10 items-center gap-2 rounded-2xl border px-3 text-[12px] font-black transition"
+        className="toolbar-btn toolbar-blue layout-add-items-trigger inline-flex h-10 items-center gap-2 rounded-2xl border px-3 text-[12px] font-black transition"
       >
         <Plus className="h-4 w-4" />
         Add Items
@@ -239,14 +311,14 @@ export function LayoutObjectAddMenu({
         ? createPortal(
             <div
               ref={menuRef}
-              className="fixed z-[100000] w-[440px] max-w-[calc(100vw-24px)] overflow-hidden rounded-3xl border border-slate-200/90 bg-white/98 shadow-[0_28px_90px_rgba(15,23,42,0.20)] backdrop-blur-2xl dark:border-white/12 dark:bg-[#10131d] dark:shadow-black/50"
+              className="layout-add-items-menu fixed z-[100000] w-[440px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-slate-200/90 bg-white/98 shadow-[0_28px_90px_rgba(15,23,42,0.20)] backdrop-blur-2xl dark:border-white/12 dark:bg-[#10131d] dark:shadow-black/50"
               style={{
                 top: position.top,
                 right: position.right,
               }}
             >
               <div className="border-b border-slate-200/80 p-3 dark:border-white/12">
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center justify-between gap-2">
                   <div>
                     <p className="text-[13px] font-black text-slate-950 dark:text-white">
                       Add blueprint item
@@ -260,7 +332,7 @@ export function LayoutObjectAddMenu({
                     onClick={() => setOpen(false)}
                     className="grid h-8 w-8 place-items-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-500 transition hover:bg-slate-100 hover:text-slate-950 dark:border-white/12 dark:bg-white/[0.08] dark:text-slate-300/80 dark:hover:bg-white/10 dark:hover:text-white"
                   >
-                    Ã—
+                    ×
                   </button>
                 </div>
                 <div className="mt-3 grid grid-cols-5 gap-1 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-1 dark:border-white/12 dark:bg-black/40">
@@ -307,7 +379,7 @@ export function LayoutObjectAddMenu({
                     onClick={() => addPreset(preset)}
                     className="group rounded-2xl border border-slate-200/90 bg-white p-3 text-left shadow-sm shadow-slate-900/[0.025] transition hover:-translate-y-0.5 hover:border-purple-200 hover:shadow-[0_16px_35px_rgba(15,23,42,0.08)] dark:border-white/12 dark:bg-white/[0.075] dark:hover:border-purple-400/30 dark:hover:bg-white/[0.055]"
                   >
-                    <div className="flex items-start gap-3">
+                    <div className="flex items-start gap-2">
                       <span
                         className={[
                           "grid h-9 w-9 shrink-0 place-items-center rounded-2xl border",
@@ -343,16 +415,34 @@ export function LayoutObjectsLayer({
   onSelectItem,
   snapEnabled,
 }: LayoutObjectsLayerProps) {
-  const interactionRef = useRef<ObjectInteractionState | null>(null);
+    const interactionRef = useRef<ObjectInteractionState | null>(null);
   const clipboardRef = useRef<FloorLayoutItem | null>(null);
   const historyRef = useRef<FloorLayoutItem[][]>([]);
+  const moveFrameRef = useRef<number | null>(null);
+  const latestMoveRef = useRef<{
+    clientX: number;
+    clientY: number;
+    shiftKey: boolean;
+  } | null>(null);
   function pushHistory(snapshot = items) {
     historyRef.current = [
       ...historyRef.current.slice(-24),
       snapshot.map((item) => ({ ...item })),
     ];
   }
+    useEffect(() => {
+    return () => {
+      if (moveFrameRef.current !== null) {
+        window.cancelAnimationFrame(moveFrameRef.current);
+      }
+    };
+  }, []);
   useEffect(() => {
+    function consumeShortcut(event: KeyboardEvent) {
+  event.preventDefault();
+  event.stopPropagation();
+  event.stopImmediatePropagation();
+}
     function isTypingTarget(target: HTMLElement | null) {
       const tagName = target?.tagName?.toLowerCase();
       return (
@@ -416,19 +506,19 @@ export function LayoutObjectsLayer({
         onSelectItem(duplicatedItem.id);
         return;
       }
-      if (isMod && key === "z") {
-        event.preventDefault();
-        const previous = historyRef.current.pop();
-        if (!previous) return;
-        onItemsChange(previous);
-        const stillExists = selectedItemId
-          ? previous.some((item) => item.id === selectedItemId)
-          : false;
-        if (!stillExists) onSelectItem(null);
-        return;
-      }
+      if (isMod && key === "z" && selectedItem) {
+  consumeShortcut(event);
+  const previous = historyRef.current.pop();
+  if (!previous) return;
+  onItemsChange(previous);
+  const stillExists = selectedItemId
+    ? previous.some((item) => item.id === selectedItemId)
+    : false;
+  if (!stillExists) onSelectItem(null);
+  return;
+}
       if (selectedItem && key === "r") {
-        event.preventDefault();
+        consumeShortcut(event);
         pushHistory();
         onItemsChange((current) =>
           current.map((item) =>
@@ -543,65 +633,62 @@ export function LayoutObjectsLayer({
       startY2: item.y2,
     };
   }
-  function moveInteraction(event: PointerEvent<HTMLDivElement>) {
+    function applyInteractionMove(clientX: number, clientY: number, shiftKey: boolean) {
     const interaction = interactionRef.current;
     const canvas = canvasRef.current;
     if (!interaction || !canvas) return;
-    event.preventDefault();
-    event.stopPropagation();
+
     const canvasRect = canvas.getBoundingClientRect();
     if (!canvasRect.width || !canvasRect.height) return;
-    const deltaX =
-      ((event.clientX - interaction.startClientX) / canvasRect.width) * 100;
-    const deltaY =
-      ((event.clientY - interaction.startClientY) / canvasRect.height) * 100;
+
+    const deltaX = ((clientX - interaction.startClientX) / canvasRect.width) * 100;
+    const deltaY = ((clientY - interaction.startClientY) / canvasRect.height) * 100;
+
     onItemsChange((current) =>
       current.map((item) => {
         if (item.id !== interaction.itemId) return item;
+
         if (interaction.mode === "rotate") {
           if (item.type === "line") return item;
-          const centerClientX = interaction.centerClientX ?? event.clientX;
-          const centerClientY = interaction.centerClientY ?? event.clientY;
+
+          const centerClientX = interaction.centerClientX ?? clientX;
+          const centerClientY = interaction.centerClientY ?? clientY;
           const startPointerAngle = interaction.startPointerAngle ?? 0;
           const pointerAngle = getPointerAngle(
-            event.clientX,
-            event.clientY,
+            clientX,
+            clientY,
             centerClientX,
             centerClientY,
           );
+
           let nextRotation = normalizeObjectRotation(
             (interaction.startRotation || 0) + pointerAngle - startPointerAngle,
           );
-          if (event.shiftKey) {
+
+          if (shiftKey) {
             nextRotation = normalizeObjectRotation(Math.round(nextRotation / 15) * 15);
           }
+
           return { ...item, rotation: nextRotation };
         }
+
         if (item.type === "line") {
           if (interaction.mode === "line-start") {
             return {
               ...item,
-              x1: snapPercent(interaction.startX + deltaX, 0, 100, snapEnabled),
-              y1: snapPercent(interaction.startY + deltaY, 0, 100, snapEnabled),
+              x1: snapPercent(interaction.startX + deltaX, 0, 100, snapEnabled, canvasRect.width),
+              y1: snapPercent(interaction.startY + deltaY, 0, 100, snapEnabled, canvasRect.height),
             };
           }
+
           if (interaction.mode === "line-end") {
             return {
               ...item,
-              x2: snapPercent(
-                (interaction.startX2 ?? item.x2) + deltaX,
-                0,
-                100,
-                snapEnabled,
-              ),
-              y2: snapPercent(
-                (interaction.startY2 ?? item.y2) + deltaY,
-                0,
-                100,
-                snapEnabled,
-              ),
+              x2: snapPercent((interaction.startX2 ?? item.x2) + deltaX, 0, 100, snapEnabled, canvasRect.width),
+              y2: snapPercent((interaction.startY2 ?? item.y2) + deltaY, 0, 100, snapEnabled, canvasRect.height),
             };
           }
+
           const nextX1 = snapPercent(
             interaction.startX + deltaX,
             0,
@@ -616,68 +703,113 @@ export function LayoutObjectsLayer({
           );
           const lineWidth = (interaction.startX2 ?? item.x2) - interaction.startX;
           const lineHeight = (interaction.startY2 ?? item.y2) - interaction.startY;
+
           return {
             ...item,
             x1: nextX1,
             y1: nextY1,
-            x2: snapPercent(nextX1 + lineWidth, 0, 100, snapEnabled),
-            y2: snapPercent(nextY1 + lineHeight, 0, 100, snapEnabled),
+            x2: snapPercent(nextX1 + lineWidth, 0, 100, snapEnabled, canvasRect.width),
+            y2: snapPercent(nextY1 + lineHeight, 0, 100, snapEnabled, canvasRect.height),
           };
         }
+
         if (interaction.mode === "resize") {
           const rotationRadians = ((interaction.startRotation || 0) * Math.PI) / 180;
-          const deltaClientX = event.clientX - interaction.startClientX;
-          const deltaClientY = event.clientY - interaction.startClientY;
+          const deltaClientX = clientX - interaction.startClientX;
+          const deltaClientY = clientY - interaction.startClientY;
+
           const localDeltaX =
             deltaClientX * Math.cos(rotationRadians) +
             deltaClientY * Math.sin(rotationRadians);
           const localDeltaY =
             -deltaClientX * Math.sin(rotationRadians) +
             deltaClientY * Math.cos(rotationRadians);
+
+          const nextWidth = snapPercent((interaction.startWidth ?? item.width) + (localDeltaX / canvasRect.width) * 100, MIN_OBJECT_SIZE, 100, snapEnabled, canvasRect.width);
+
+          const nextHeight = snapPercent((interaction.startHeight ?? item.height) + (localDeltaY / canvasRect.height) * 100, MIN_OBJECT_SIZE, 100, snapEnabled, canvasRect.height);
+
+          const shouldKeepSquare = item.type === "block" && item.showLabel === false;
+          const squareSize = shouldKeepSquare
+            ? roundLayoutPercent(
+                Math.max(
+                  MIN_OBJECT_SIZE,
+                  Math.min(
+                    100,
+                    Math.abs(localDeltaX) >= Math.abs(localDeltaY)
+                      ? nextWidth
+                      : nextHeight,
+                  ),
+                ),
+              )
+            : 0;
+
           const nextItem = {
             ...item,
-            width: snapPercent(
-              (interaction.startWidth ?? item.width) +
-                (localDeltaX / canvasRect.width) * 100,
-              MIN_OBJECT_SIZE,
-              100,
-              snapEnabled,
-            ),
-            height: snapPercent(
-              (interaction.startHeight ?? item.height) +
-                (localDeltaY / canvasRect.height) * 100,
-              MIN_OBJECT_SIZE,
-              100,
-              snapEnabled,
-            ),
+            width: shouldKeepSquare ? squareSize : nextWidth,
+            height: shouldKeepSquare ? squareSize : nextHeight,
           };
+
           const bounds = getObjectDragBoundsPercent(nextItem, canvasRect);
+
           return {
             ...nextItem,
-            x: roundLayoutPercent(clampLayoutPercent(nextItem.x, bounds.minX, bounds.maxX)),
-            y: roundLayoutPercent(clampLayoutPercent(nextItem.y, bounds.minY, bounds.maxY)),
+            x: roundLayoutPercent(
+              clampLayoutPercent(nextItem.x, bounds.minX, bounds.maxX),
+            ),
+            y: roundLayoutPercent(
+              clampLayoutPercent(nextItem.y, bounds.minY, bounds.maxY),
+            ),
           };
         }
+
         const bounds = getObjectDragBoundsPercent(item, canvasRect);
+
         return {
           ...item,
-          x: snapPercent(
-            interaction.startX + deltaX,
-            bounds.minX,
-            bounds.maxX,
-            snapEnabled,
-          ),
-          y: snapPercent(
-            interaction.startY + deltaY,
-            bounds.minY,
-            bounds.maxY,
-            snapEnabled,
-          ),
+          x: snapPercent(interaction.startX + deltaX, bounds.minX, bounds.maxX, snapEnabled, canvasRect.width),
+          y: snapPercent(interaction.startY + deltaY, bounds.minY, bounds.maxY, snapEnabled, canvasRect.height),
         };
       }),
     );
   }
+
+  function moveInteraction(event: PointerEvent<HTMLDivElement>) {
+    if (!interactionRef.current) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    latestMoveRef.current = {
+      clientX: event.clientX,
+      clientY: event.clientY,
+      shiftKey: event.shiftKey,
+    };
+
+    if (moveFrameRef.current !== null) return;
+
+    moveFrameRef.current = window.requestAnimationFrame(() => {
+      moveFrameRef.current = null;
+
+      const latest = latestMoveRef.current;
+      if (!latest) return;
+
+      applyInteractionMove(latest.clientX, latest.clientY, latest.shiftKey);
+    });
+  }
+
   function endInteraction() {
+    if (moveFrameRef.current !== null) {
+      window.cancelAnimationFrame(moveFrameRef.current);
+      moveFrameRef.current = null;
+    }
+
+    const latest = latestMoveRef.current;
+    if (latest) {
+      applyInteractionMove(latest.clientX, latest.clientY, latest.shiftKey);
+    }
+
+    latestMoveRef.current = null;
     interactionRef.current = null;
   }
   return (
@@ -710,6 +842,8 @@ export function LayoutObjectsLayer({
             key={item.id}
             item={item}
             selected={selected}
+            canvasWidthPx={canvasRef.current?.offsetWidth || 1200}
+            canvasHeightPx={canvasRef.current?.offsetHeight || 720}
             onMoveStart={(event) => startBoxInteraction(event, item, "move")}
             onResizeStart={(event) => startBoxInteraction(event, item, "resize")}
             onRotateStart={(event) => startBoxRotate(event, item)}
@@ -733,18 +867,20 @@ export function LayoutObjectPropertiesPanel({
     onUpdate(item.id, patch);
   }
   return (
-    <div className="space-y-2.5 pb-2">
-      <div>
-        <p className="text-[9.5px] font-black uppercase tracking-[0.26em] text-slate-500 dark:text-slate-400">
+    <div className="space-y-2 pb-1">
+      <div className="rounded-2xl border border-slate-200/80 bg-white/75 px-3 py-2.5 shadow-sm shadow-slate-900/[0.03] dark:border-white/10 dark:bg-white/[0.045]">
+        <p className="text-[9px] font-black uppercase tracking-[0.24em] text-slate-500 dark:text-slate-400">
           Object Properties
         </p>
-        <div className="mt-2 rounded-[18px] border border-slate-200/80 bg-gradient-to-br from-white via-slate-50/90 to-slate-100/70 p-3 shadow-sm shadow-slate-900/[0.035] dark:border-white/12 dark:from-white/[0.09] dark:via-white/[0.055] dark:to-white/[0.025]">
-          <h3 className="truncate text-[19px] font-black leading-none tracking-tight text-slate-950 dark:text-white">
-            {getObjectTitle(item)}
-          </h3>
-          <p className="mt-1 truncate text-[11px] font-bold capitalize text-slate-500 dark:text-slate-300/80">
-            {item.type}
-          </p>
+        <div className="mt-1 flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="truncate text-[17px] font-black leading-tight tracking-tight text-slate-950 dark:text-white">
+              {getObjectTitle(item)}
+            </h3>
+            <p className="truncate text-[10px] font-bold capitalize text-slate-500 dark:text-slate-300/80">
+              {item.type}
+            </p>
+          </div>
         </div>
       </div>
       {item.type === "block" ? (
@@ -847,17 +983,7 @@ export function LayoutObjectPropertiesPanel({
               }
             />
           </div>
-          <Field label="Opacity">
-            <NumberField
-              value={item.opacity}
-              min={3}
-              max={24}
-              onChange={(value) =>
-                update({ opacity: value } as Partial<FloorLayoutItem>)
-              }
-            />
-          </Field>
-          <button
+<button
             type="button"
             onClick={() =>
               update({ showLabel: item.showLabel === false } as Partial<FloorLayoutItem>)
@@ -884,17 +1010,28 @@ export function LayoutObjectPropertiesPanel({
               className={inputClass}
             />
           </Field>
+          <Field label="Font Size">
+            <PremiumObjectSlider
+              value={item.fontSize}
+              min={8}
+              max={160}
+              step={1}
+              suffix="px"
+              tone="blue"
+              onChange={(value) =>
+                update({ fontSize: value } as Partial<FloorLayoutItem>)
+              }
+            />
+          </Field>
           <div className="grid grid-cols-2 gap-2.5">
-            <Field label="Font Size">
-              <NumberField
-                value={item.fontSize}
-                min={8}
-                max={42}
-                onChange={(value) =>
-                  update({ fontSize: value } as Partial<FloorLayoutItem>)
-                }
-              />
-            </Field>
+            <SelectField
+              label="Color"
+              value={item.color}
+              options={colorOptions}
+              onChange={(value) =>
+                update({ color: value as LayoutItemColor } as Partial<FloorLayoutItem>)
+              }
+            />
             <SelectField
               label="Weight"
               value={item.fontWeight}
@@ -904,14 +1041,6 @@ export function LayoutObjectPropertiesPanel({
               }
             />
           </div>
-          <SelectField
-            label="Color"
-            value={item.color}
-            options={colorOptions}
-            onChange={(value) =>
-              update({ color: value as LayoutItemColor } as Partial<FloorLayoutItem>)
-            }
-          />
           <button
             type="button"
             onClick={() =>
@@ -976,30 +1105,45 @@ export function LayoutObjectPropertiesPanel({
         <ObjectCard title="Transform">
           <div className="grid grid-cols-2 gap-2">
             <Field label="W">
-              <NumberField
-                value={item.width}
-                min={MIN_OBJECT_SIZE}
-                max={100 - item.x}
-                onChange={(value) =>
-                  update({ width: value } as Partial<FloorLayoutItem>)
-                }
-              />
-            </Field>
+  <NumberField
+    value={item.width}
+    min={MIN_OBJECT_SIZE}
+    max={100 - item.x}
+    onChange={(value) =>
+      update(
+        item.type === "block" && item.showLabel === false
+          ? ({ width: value, height: value } as Partial<FloorLayoutItem>)
+          : ({ width: value } as Partial<FloorLayoutItem>),
+      )
+    }
+  />
+</Field>
             <Field label="H">
-              <NumberField
-                value={item.height}
-                min={MIN_OBJECT_SIZE}
-                max={100 - item.y}
-                onChange={(value) =>
-                  update({ height: value } as Partial<FloorLayoutItem>)
-                }
-              />
-            </Field>
+  <NumberField
+    value={item.height}
+    min={MIN_OBJECT_SIZE}
+    max={100 - item.y}
+    onChange={(value) =>
+      update(
+        item.type === "block" && item.showLabel === false
+          ? ({ width: value, height: value } as Partial<FloorLayoutItem>)
+          : ({ height: value } as Partial<FloorLayoutItem>),
+      )
+    }
+  />
+</Field>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <MetricBox label="X" value={formatNumber(item.x)} />
             <MetricBox label="Y" value={formatNumber(item.y)} />
           </div>
+          <Field label="Opacity">
+            <OpacitySlider
+              value={Math.round(item.opacity ?? (item.type === "zone" ? 50 : 100))}
+              onChange={(value) => update({ opacity: value } as Partial<FloorLayoutItem>)}
+            />
+          </Field>
+
           <Field label="Rotation">
             <NumberField
               value={Math.round(item.rotation || 0)}
@@ -1024,7 +1168,7 @@ export function LayoutObjectPropertiesPanel({
       <button
         type="button"
         onClick={() => onDelete(item.id)}
-        className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 text-[12px] font-black text-red-600 transition hover:bg-red-100 dark:border-red-400/25 dark:bg-red-500/10 dark:text-red-300"
+        className="inline-flex h-8 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 text-[12px] font-black text-red-600 transition hover:bg-red-100 dark:border-red-400/25 dark:bg-red-500/10 dark:text-red-300"
       >
         <Trash2 className="h-3.5 w-3.5" />
         Delete Object
@@ -1035,17 +1179,22 @@ export function LayoutObjectPropertiesPanel({
 function LayoutBoxVisual({
   item,
   selected,
+  canvasWidthPx,
+  canvasHeightPx,
   onMoveStart,
   onResizeStart,
   onRotateStart,
 }: {
   item: LayoutBlock | LayoutZone | LayoutText;
   selected: boolean;
+  canvasWidthPx: number;
+  canvasHeightPx: number;
   onMoveStart: (event: PointerEvent<HTMLDivElement>) => void;
   onResizeStart: (event: PointerEvent<HTMLButtonElement>) => void;
   onRotateStart: (event: PointerEvent<HTMLButtonElement>) => void;
 }) {
   const color = getItemColor(item);
+  const objectFontSize = getLayoutObjectFontSize(item, canvasWidthPx, canvasHeightPx);
   const commonStyle = {
     left: `${item.x}%`,
     top: `${item.y}%`,
@@ -1053,6 +1202,7 @@ function LayoutBoxVisual({
     height: `${item.height}%`,
     transform: `rotate(${item.rotation || 0}deg)`,
     transformOrigin: "center center",
+    opacity: item.type === "zone" ? 1 : getObjectOpacity(item),
   };
   const controls = selected ? (
     <>
@@ -1066,16 +1216,23 @@ function LayoutBoxVisual({
         role="button"
         tabIndex={0}
         data-layout-object-node="true"
-        onPointerDown={onMoveStart}
+        onPointerDown={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onMoveStart(event);
+        }}
         className={[
-          "pointer-events-auto absolute z-[1] flex h-full w-full cursor-grab select-none items-start justify-start overflow-visible rounded-[24px] border border-dashed text-left transition active:cursor-grabbing",
+          "pointer-events-auto absolute z-[0] flex h-full w-full cursor-grab select-none items-start justify-start overflow-visible rounded-[24px] border border-dashed text-left transition active:cursor-grabbing",
           getZoneClass(color),
-          selected ? "ring-[3px] ring-purple-400/35" : "",
+          selected ? "ring-2 ring-purple-400/35 shadow-[0_0_0_1px_rgba(168,85,247,0.16)]" : "",
         ].join(" ")}
-        style={commonStyle}
+        style={{ ...commonStyle, backgroundColor: getItemFillColor(color, item.opacity ?? 35) }}
       >
         {item.showLabel ? (
-          <span className="pointer-events-none m-3 max-w-[calc(100%-24px)] truncate rounded-full border border-white/50 bg-white/60 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-slate-700 backdrop-blur dark:border-white/12 dark:bg-black/35 dark:text-slate-100/90">
+          <span
+            className="pointer-events-none m-3 max-w-[calc(100%-24px)] truncate rounded-full border border-slate-200/80 bg-white/75 px-2.5 py-1 font-black uppercase tracking-[0.16em] text-slate-700 backdrop-blur dark:border-white/12 dark:bg-black/35 dark:text-white/85"
+            style={{ fontSize: `${objectFontSize}px` }}
+          >
             {item.name}
           </span>
         ) : null}
@@ -1089,23 +1246,27 @@ function LayoutBoxVisual({
         role="button"
         tabIndex={0}
         data-layout-object-node="true"
-        onPointerDown={onMoveStart}
+        onPointerDown={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onMoveStart(event);
+        }}
         className={[
-          "pointer-events-auto absolute z-[7] grid h-full w-full cursor-grab select-none place-items-center overflow-visible rounded-2xl border text-center transition active:cursor-grabbing",
+          "pointer-events-auto absolute z-[45] grid h-full w-full cursor-grab select-none place-items-center overflow-visible rounded-2xl border text-center transition active:cursor-grabbing",
           item.background
             ? getTextBackgroundClass(item.color)
             : "border-transparent bg-transparent",
-          selected ? "ring-[3px] ring-purple-400/35" : "",
+          selected ? "ring-2 ring-purple-400/35 shadow-[0_0_0_1px_rgba(168,85,247,0.16)]" : "",
         ].join(" ")}
         style={commonStyle}
       >
         <span
           className={[
-            "pointer-events-none max-w-full truncate px-2 tracking-tight",
+            "pointer-events-none block w-full max-w-full truncate px-0 text-center tracking-[-0.04em]",
             getTextColorClass(item.color),
             getTextWeightClass(item.fontWeight),
           ].join(" ")}
-          style={{ fontSize: `${item.fontSize}px` }}
+          style={{ fontSize: `${objectFontSize}px`, lineHeight: 0.92 }}
         >
           {item.text}
         </span>
@@ -1115,23 +1276,42 @@ function LayoutBoxVisual({
   }
   const iconKey = normalizeIconKey(item.icon);
   const Icon = getBlockIcon(item.blockType, iconKey);
-  const iconOnly = item.showLabel === false;
+        const iconOnly = item.showLabel === false;
+  const iconBoxSize = iconOnly
+    ? `${Math.max(MIN_OBJECT_SIZE, item.width)}%`
+    : undefined;
+
+  const blockStyle = iconOnly
+    ? {
+        ...commonStyle,
+        width: iconBoxSize,
+        height: "auto",
+        aspectRatio: "1 / 1",
+      }
+    : commonStyle;
+
   return (
     <div
       role="button"
       tabIndex={0}
       data-layout-object-node="true"
-      onPointerDown={onMoveStart}
+      onPointerDown={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onMoveStart(event);
+        }}
       className={[
-        "pointer-events-auto absolute z-[6] grid cursor-grab select-none place-items-center overflow-visible text-center transition active:cursor-grabbing",
+        "pointer-events-auto absolute z-[40] grid cursor-grab select-none place-items-center overflow-visible text-center transition active:cursor-grabbing",
         iconOnly
-          ? "border-0 bg-transparent p-0 shadow-none outline-none ring-0"
-          : "h-full w-full overflow-visible rounded-[18px] border shadow-sm backdrop-blur-sm hover:-translate-y-0.5",
+  ? "h-full w-full overflow-visible rounded-xl border border-transparent bg-transparent p-0 shadow-none outline-none transition hover:border-violet-300/45"
+  : "h-full w-full overflow-visible rounded-[18px] border shadow-sm hover:-translate-y-0.5",
         iconOnly ? getIconColorClass(color) : getBlockClass(color),
-        selected && iconOnly ? "" : "",
+        selected && iconOnly
+  ? "ring-2 ring-violet-400/45 shadow-[0_0_0_1px_rgba(139,92,246,0.18),0_12px_28px_rgba(139,92,246,0.16)]"
+  : "",
         selected && !iconOnly ? "ring-[3px] ring-purple-400/35" : "",
       ].join(" ")}
-      style={commonStyle}
+            style={blockStyle}
     >
       {!iconOnly ? (
         <span className="pointer-events-none absolute inset-0 h-full w-full bg-[linear-gradient(180deg,rgba(255,255,255,0.34),transparent_45%)] dark:bg-[radial-gradient(circle_at_50%_30%,rgba(255,255,255,0.10),transparent_42%)]" />
@@ -1142,12 +1322,17 @@ function LayoutBoxVisual({
           iconOnly ? "p-0" : "flex-col gap-1 px-2",
         ].join(" ")}
       >
-        <Icon
-          className={iconOnly ? "h-full w-full overflow-visible" : "h-4 w-4 shrink-0"}
+                        <Icon
+          className={
+  iconOnly ? "h-[92%] w-[92%] overflow-visible" : "h-4 w-4 shrink-0"
+}
           strokeWidth={iconOnly ? 2.25 : 2}
         />
         {!iconOnly && item.showLabel !== false && item.label ? (
-          <span className="max-w-full truncate text-[10.5px] font-black leading-none">
+          <span
+            className="max-w-full truncate font-black leading-none"
+            style={{ fontSize: `${objectFontSize}px` }}
+          >
             {item.label}
           </span>
         ) : null}
@@ -1155,7 +1340,8 @@ function LayoutBoxVisual({
       {controls}
     </div>
   );
-}function LayoutLineVisual({
+}
+function LayoutLineVisual({
   item,
   selected,
   onMoveStart,
@@ -1171,7 +1357,7 @@ function LayoutBoxVisual({
   const stroke = getColorHex(item.color);
   const dashArray = getLineDashArray(item.style, item.thickness);
   return (
-    <svg className="pointer-events-none absolute inset-0 z-[5] h-full w-full overflow-visible">
+    <svg data-layout-line-node="true" className="pointer-events-none absolute inset-0 z-[5] h-full w-full overflow-visible">
       <line
         x1={`${item.x1}%`}
         y1={`${item.y1}%`}
@@ -1181,7 +1367,11 @@ function LayoutBoxVisual({
         strokeWidth={item.thickness + 18}
         strokeLinecap="round"
         className="pointer-events-auto cursor-grab active:cursor-grabbing"
-        onPointerDown={onMoveStart}
+        onPointerDown={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onMoveStart(event);
+        }}
       />
       <line
         x1={`${item.x1}%`}
@@ -1270,14 +1460,14 @@ function ObjectRotateGrip({
         onPointerDown(event);
       }}
       className="absolute left-1/2 top-full z-30 mt-2 grid h-7 w-7 -translate-x-1/2 cursor-grab place-items-center rounded-full border border-violet-300/70 bg-white text-violet-700 shadow-[0_8px_24px_rgba(126,34,206,0.24)] transition hover:bg-violet-600 hover:text-white active:cursor-grabbing dark:border-white/12 dark:bg-black/85 dark:text-white/80"
-      title="Drag to rotate. Hold Shift to snap 15°."
+      title="Drag to rotate. Hold Shift to snap 15Â°."
     >
       <RotateCcw className="h-3.5 w-3.5" />
     </button>
   );
 }
 const inputClass =
-  "h-10 w-full rounded-xl border border-slate-200/80 bg-white/70 px-3 text-[13px] font-bold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:bg-white dark:border-white/10 dark:bg-white/[0.045] dark:text-white dark:placeholder:text-white/30 dark:focus:border-white/20 dark:focus:bg-white/[0.07]";
+  "h-9 w-full rounded-xl border border-slate-200/80 bg-white/70 px-3 text-[13px] font-bold text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:bg-white dark:border-white/10 dark:bg-white/[0.045] dark:text-white dark:placeholder:text-white/30 dark:focus:border-white/20 dark:focus:bg-white/[0.07]";
 function ObjectCard({
   title,
   children,
@@ -1286,12 +1476,118 @@ function ObjectCard({
   children: ReactNode;
 }) {
   return (
-    <section className="border-b border-slate-200/80 py-4 dark:border-white/10">
-      <p className="mb-2.5 text-[10px] font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
+    <section className="border-b border-slate-200/80 py-2.5 dark:border-white/10">
+      <p className="mb-1.5 text-[9.5px] font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
         {title}
       </p>
-      <div className="space-y-2.5">{children}</div>
+      <div className="space-y-2">{children}</div>
     </section>
+  );
+}
+
+function PremiumObjectSlider({
+  value,
+  min,
+  max,
+  step = 1,
+  suffix = "",
+  tone = "violet",
+  onChange,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  suffix?: string;
+  tone?: "violet" | "blue";
+  onChange: (value: number) => void;
+}) {
+  const normalized = Math.max(min, Math.min(max, Math.round(Number(value) || min)));
+  const percent = ((normalized - min) / Math.max(1, max - min)) * 100;
+  const toneClass =
+    tone === "blue"
+      ? {
+          value:
+            "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-sky-200",
+          fill: "from-sky-500 to-cyan-400",
+          dot: "bg-sky-500 shadow-[0_0_0_4px_rgba(14,165,233,0.16)]",
+        }
+      : {
+          value:
+            "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-400/20 dark:bg-violet-400/10 dark:text-violet-200",
+          fill: "from-violet-500 to-fuchsia-400",
+          dot: "bg-violet-500 shadow-[0_0_0_4px_rgba(168,85,247,0.17)]",
+        };
+  function update(nextValue: number) {
+    onChange(Math.max(min, Math.min(max, Math.round(Number(nextValue) || min))));
+  }
+  return (
+    <div className="premium-layout-slider rounded-2xl border border-slate-200/80 bg-white/80 px-2.5 py-2 shadow-sm shadow-slate-900/[0.03] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[8px] font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+          {min}{suffix}
+        </span>
+        <span
+          className={[
+            "inline-flex h-5 min-w-[42px] items-center justify-center rounded-full border px-2 text-[9px] font-black leading-none",
+            toneClass.value,
+          ].join(" ")}
+        >
+          {normalized}{suffix}
+        </span>
+      </div>
+      <div className="mt-1.5 grid grid-cols-[22px_minmax(0,1fr)_22px] items-center gap-2">
+        <button
+          type="button"
+          onClick={() => update(normalized - step)}
+          className="grid h-[22px] w-[22px] place-items-center rounded-lg border border-slate-200 bg-white text-[12px] font-black leading-none text-slate-500 transition hover:bg-slate-100 hover:text-slate-950 dark:border-white/10 dark:bg-white/[0.06] dark:text-white/60 dark:hover:bg-white/[0.1] dark:hover:text-white"
+        >
+          -
+        </button>
+        <div className="relative h-5 min-w-0">
+          <div className="absolute left-0 right-0 top-1/2 h-[6px] -translate-y-1/2 rounded-full bg-slate-200 dark:bg-white/[0.10]" />
+          <div
+            className={["absolute left-0 top-1/2 h-[6px] -translate-y-1/2 rounded-full bg-gradient-to-r", toneClass.fill].join(" ")}
+            style={{ width: `${percent}%` }}
+          />
+          <span
+            className={["pointer-events-none absolute top-1/2 z-10 h-[15px] w-[15px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white", toneClass.dot].join(" ")}
+            style={{ left: `${percent}%` }}
+          />
+          <input
+            type="range"
+            min={min}
+            max={max}
+            step={step}
+            value={normalized}
+            onChange={(event) => update(Number(event.target.value))}
+            className="absolute inset-0 z-20 h-5 w-full cursor-pointer appearance-none bg-transparent opacity-0 outline-none"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => update(normalized + step)}
+          className="grid h-[22px] w-[22px] place-items-center rounded-lg border border-slate-200 bg-white text-[12px] font-black leading-none text-slate-500 transition hover:bg-slate-100 hover:text-slate-950 dark:border-white/10 dark:bg-white/[0.06] dark:text-white/60 dark:hover:bg-white/[0.1] dark:hover:text-white"
+        >
+          +
+        </button>
+      </div>
+      <div className="mt-0.5 flex justify-between text-[7.5px] font-bold uppercase tracking-[0.1em] text-slate-400 dark:text-white/25">
+        <span>{min}{suffix}</span>
+        <span>{max}{suffix}</span>
+      </div>
+    </div>
+  );
+}function MetricBox({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex h-8 items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white/55 px-2.5 dark:border-white/10 dark:bg-white/[0.04]">
+      <span className="text-[8.5px] font-black uppercase tracking-[0.15em] text-slate-500 dark:text-slate-400">
+        {label}
+      </span>
+      <span className="min-w-0 truncate text-right text-[12px] font-black text-slate-950 dark:text-white">
+        {value}
+      </span>
+    </div>
   );
 }
 function Field({
@@ -1303,7 +1599,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[9px] font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+      <span className="mb-1 block text-[8.5px] font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
         {label}
       </span>
       {children}
@@ -1467,7 +1763,7 @@ function SelectField({
                 );
               })}
               {filteredOptions.length === 0 ? (
-                <p className="px-2.5 py-3 text-center text-[12px] font-semibold text-slate-400 dark:text-slate-300/70">
+                <p className="px-2.5 py-2 text-center text-[12px] font-semibold text-slate-400 dark:text-slate-300/70">
                   No options found.
                 </p>
               ) : null}
@@ -1490,13 +1786,13 @@ function NumberField({
   onChange: (value: number) => void;
 }) {
   return (
-    <div className="flex h-9 items-center overflow-hidden rounded-xl border border-slate-200/85 bg-white/72 shadow-inner shadow-slate-900/[0.025] dark:border-white/12 dark:bg-white/[0.065]">
+    <div className="flex h-8 items-center overflow-hidden rounded-xl border border-slate-200/85 bg-white/72 shadow-inner shadow-slate-900/[0.025] dark:border-white/12 dark:bg-white/[0.065]">
       <button
         type="button"
         onClick={() =>
           onChange(roundLayoutPercent(clampLayoutPercent(value - 1, min, max)))
         }
-        className="grid h-full w-8 place-items-center border-r border-slate-200/80 text-slate-500 transition hover:bg-slate-50 hover:text-slate-950 dark:border-white/12 dark:text-slate-300/75 dark:hover:bg-white/[0.08] dark:hover:text-white"
+        className="grid h-full w-7 place-items-center border-r border-slate-200/80 text-slate-500 transition hover:bg-slate-50 hover:text-slate-950 dark:border-white/12 dark:text-slate-300/75 dark:hover:bg-white/[0.08] dark:hover:text-white"
       >
         <Minus className="h-3.5 w-3.5" />
       </button>
@@ -1519,7 +1815,7 @@ function NumberField({
         onClick={() =>
           onChange(roundLayoutPercent(clampLayoutPercent(value + 1, min, max)))
         }
-        className="grid h-full w-8 place-items-center border-l border-slate-200/80 text-slate-500 transition hover:bg-slate-50 hover:text-slate-950 dark:border-white/12 dark:text-slate-300/75 dark:hover:bg-white/[0.08] dark:hover:text-white"
+        className="grid h-full w-7 place-items-center border-l border-slate-200/80 text-slate-500 transition hover:bg-slate-50 hover:text-slate-950 dark:border-white/12 dark:text-slate-300/75 dark:hover:bg-white/[0.08] dark:hover:text-white"
       >
         <Plus className="h-3.5 w-3.5" />
       </button>
@@ -1527,112 +1823,80 @@ function NumberField({
   );
 }
 
-function MetricBox({ label, value }: { label: string; value: string }) {
+
+
+function OpacitySlider({
+  value,
+  onChange,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  const normalized = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+
   return (
-    <div className="h-9 rounded-xl border border-slate-200/80 bg-white/45 px-2.5 py-1.5 dark:border-white/10 dark:bg-white/[0.035]">
-      <p className="text-[8.5px] font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
-        {label}
-      </p>
-      <p className="mt-0.5 text-[12px] font-black leading-none text-slate-950 dark:text-white">
-        {value}
-      </p>
+    <div className="premium-layout-slider rounded-xl border border-slate-200/80 bg-white/70 px-2 py-1.5 shadow-sm shadow-slate-900/[0.03] dark:border-white/[0.07] dark:bg-white/[0.035] dark:shadow-none">
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <span className="text-[8.5px] font-black uppercase tracking-[0.16em] text-slate-500 dark:text-white/35">
+          Visible
+        </span>
+
+        <span className="rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[9.5px] font-black text-violet-700 dark:border-violet-400/15 dark:bg-violet-400/10 dark:text-violet-200">
+          {normalized}%
+        </span>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => onChange(Math.max(0, normalized - 5))}
+          className="grid h-6 w-6 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-[12px] font-black text-slate-500 transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 dark:border-white/[0.07] dark:bg-white/[0.035] dark:text-white/55 dark:hover:border-violet-400/25 dark:hover:bg-violet-400/10 dark:hover:text-violet-200"
+        >
+          -
+        </button>
+
+        <div className="relative h-4 flex-1">
+          <div className="absolute left-0 top-1/2 h-2 w-full -translate-y-1/2 rounded-full bg-slate-200 dark:bg-white/[0.08]" />
+
+          <div
+            className="absolute left-0 top-1/2 h-2 -translate-y-1/2 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-400"
+            style={{ width: `${normalized}%` }}
+          />
+
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={normalized}
+            onChange={(event) => onChange(Number(event.target.value))}
+            className="absolute inset-0 h-4 w-full cursor-pointer appearance-none bg-transparent outline-none [&::-webkit-slider-runnable-track]:h-4 [&::-webkit-slider-runnable-track]:appearance-none [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:mt-0 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-violet-500 [&::-webkit-slider-thumb]:shadow-[0_0_0_4px_rgba(168,85,247,0.18)] [&::-moz-range-track]:h-4 [&::-moz-range-track]:bg-transparent [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-violet-500"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onChange(Math.min(100, normalized + 5))}
+          className="grid h-6 w-6 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-[12px] font-black text-slate-500 transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 dark:border-white/[0.07] dark:bg-white/[0.035] dark:text-white/55 dark:hover:border-violet-400/25 dark:hover:bg-violet-400/10 dark:hover:text-violet-200"
+        >
+          +
+        </button>
+      </div>
+
+      <div className="mt-1 flex justify-between text-[8px] font-bold uppercase tracking-[0.1em] text-slate-400 dark:text-white/25">
+        <span>0%</span>
+        <span>100%</span>
+      </div>
     </div>
   );
 }
-function cloneLayoutItem(item: FloorLayoutItem): FloorLayoutItem {
-  return {
-    ...item,
-    id: createId(),
-    ...(item.type === "block" || item.type === "zone" || item.type === "text"
-      ? {
-          x: clampLayoutPercent(item.x + 4, 0, Math.max(0, 100 - item.width)),
-          y: clampLayoutPercent(item.y + 4, 0, Math.max(0, 100 - item.height)),
-        }
-      : {
-          x1: clampLayoutPercent(item.x1 + 4),
-          y1: clampLayoutPercent(item.y1 + 4),
-          x2: clampLayoutPercent(item.x2 + 4),
-          y2: clampLayoutPercent(item.y2 + 4),
-        }),
-  } as FloorLayoutItem;
-}
-function offsetLayoutItem(item: FloorLayoutItem, offset: number): FloorLayoutItem {
-  if (item.type === "line") {
-    return {
-      ...item,
-      x1: clampLayoutPercent(item.x1 + offset),
-      y1: clampLayoutPercent(item.y1 + offset),
-      x2: clampLayoutPercent(item.x2 + offset),
-      y2: clampLayoutPercent(item.y2 + offset),
-    };
+function createLayoutItemId() {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
   }
-  return {
-    ...item,
-    x: clampLayoutPercent(item.x + offset, 0, Math.max(0, 100 - item.width)),
-    y: clampLayoutPercent(item.y + offset, 0, Math.max(0, 100 - item.height)),
-  };
+  return "layout-item-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
 }
-function rotateLayoutItem(item: FloorLayoutItem): FloorLayoutItem {
-  if (item.type === "line") {
-    const centerX = (item.x1 + item.x2) / 2;
-    const centerY = (item.y1 + item.y2) / 2;
-    const halfX = (item.x2 - item.x1) / 2;
-    const halfY = (item.y2 - item.y1) / 2;
-    return {
-      ...item,
-      x1: clampLayoutPercent(centerX - halfY),
-      y1: clampLayoutPercent(centerY + halfX),
-      x2: clampLayoutPercent(centerX + halfY),
-      y2: clampLayoutPercent(centerY - halfX),
-    };
-  }
-  return {
-    ...item,
-    rotation: normalizeObjectRotation((item.rotation || 0) + 90),
-  };
-}
-function nudgeLayoutItem(
-  item: FloorLayoutItem,
-  key: string,
-  step: number,
-): FloorLayoutItem {
-  const dx = key === "arrowright" ? step : key === "arrowleft" ? -step : 0;
-  const dy = key === "arrowdown" ? step : key === "arrowup" ? -step : 0;
-  if (item.type === "line") {
-    return {
-      ...item,
-      x1: clampLayoutPercent(item.x1 + dx),
-      y1: clampLayoutPercent(item.y1 + dy),
-      x2: clampLayoutPercent(item.x2 + dx),
-      y2: clampLayoutPercent(item.y2 + dy),
-    };
-  }
-  return {
-    ...item,
-    x: clampLayoutPercent(item.x + dx, 0, Math.max(0, 100 - item.width)),
-    y: clampLayoutPercent(item.y + dy, 0, Math.max(0, 100 - item.height)),
-  };
-}
-function normalizeIconKey(icon?: string) {
-  const value = String(icon || "custom").toLowerCase();
-  if (value === "ðŸ’µ") return "cash";
-  if (value === "ðŸ³") return "kitchen";
-  if (value === "ðŸ·") return "bar";
-  if (value === "ðŸ›Žï¸") return "service";
-  if (value === "ðŸšª") return "entrance";
-  if (value === "â†—ï¸") return "exit";
-  if (value === "ðŸš»") return "washroom";
-  if (value === "ðŸª´") return "plant";
-  if (value === "â¬¤") return "pillar";
-  if (value === "ðŸŽ§") return "dj";
-  if (value === "ðŸŽ¤") return "stage";
-  if (value === "ðŸ”Š") return "speaker";
-  if (value === "ðŸ›‹ï¸") return "sofa";
-  if (value === "ðŸ§¾") return "receipt";
-  if (value === "ðŸš¬") return "smoking";
-  if (value === "â­") return "custom";
-  return value || "custom";
-}
+
 function createItemFromPreset({
   preset,
   areaId,
@@ -1644,90 +1908,193 @@ function createItemFromPreset({
   existingCount: number;
   snapEnabled: boolean;
 }): FloorLayoutItem {
-  const id = createId();
-  const startX = snapPercent(8 + (existingCount % 6) * 4, 0, 90, snapEnabled);
-  const startY = snapPercent(8 + (existingCount % 5) * 4, 0, 90, snapEnabled);
-  if (preset.kind === "line") {
-    return {
-      id,
-      areaId,
-      type: "line",
-      label: preset.line?.label || preset.title,
-      lineType: preset.line?.lineType || "divider",
-      x1: startX,
-      y1: startY,
-      x2: clampLayoutPercent(startX + 24),
-      y2: startY,
-      thickness: preset.line?.thickness || 3,
-      style: preset.line?.style || "solid",
-      color: preset.line?.color || "slate",
-    };
-  }
-  if (preset.kind === "text") {
-    const width = preset.text?.width || 16;
-    const height = preset.text?.height || 6;
-    return {
-      id,
-      areaId,
-      type: "text",
-      text: preset.text?.text || preset.title,
-      x: startX,
-      y: startY,
-      width,
-      height,
-      rotation: preset.text?.rotation || 0,
-      fontSize: preset.text?.fontSize || 14,
-      fontWeight: preset.text?.fontWeight || "bold",
-      align: preset.text?.align || "center",
-      color: preset.text?.color || "slate",
-      background: preset.text?.background ?? false,
-    };
-  }
+  void snapEnabled;
+  const id = createLayoutItemId();
+  const width = roundLayoutPercent(
+    clampLayoutPercent(
+      Number(
+        preset.block?.width ??
+          preset.zone?.width ??
+          preset.text?.width ??
+          preset.table?.width ??
+          14,
+      ),
+      MIN_OBJECT_SIZE,
+      100,
+    ),
+  );
+  const height = roundLayoutPercent(
+    clampLayoutPercent(
+      Number(
+        preset.block?.height ??
+          preset.zone?.height ??
+          preset.text?.height ??
+          preset.table?.height ??
+          10,
+      ),
+      MIN_OBJECT_SIZE,
+      100,
+    ),
+  );
+  const startX = roundLayoutPercent(
+    clampLayoutPercent(6 + (existingCount % 5) * 4, 0, Math.max(0, 100 - width)),
+  );
+  const startY = roundLayoutPercent(
+    clampLayoutPercent(6 + (existingCount % 6) * 4, 0, Math.max(0, 100 - height)),
+  );
   if (preset.kind === "zone") {
-    const width = preset.zone?.width || 30;
-    const height = preset.zone?.height || 20;
+    const zone = preset.zone;
     return {
       id,
       areaId,
       type: "zone",
-      name: preset.zone?.name || preset.title,
-      zoneType: preset.zone?.zoneType || "custom",
-      color: preset.zone?.color || "emerald",
-      opacity: preset.zone?.opacity || 10,
-      showLabel: preset.zone?.showLabel ?? true,
-      x: clampLayoutPercent(startX, 0, 100 - width),
-      y: clampLayoutPercent(startY, 0, 100 - height),
+      name: zone?.name ?? preset.title,
+      zoneType: zone?.zoneType ?? "dining",
+      color: zone?.color ?? "emerald",
+      x: startX,
+      y: startY,
       width,
       height,
-      rotation: preset.zone?.rotation || 0,
+      rotation: normalizeObjectRotation(zone?.rotation ?? 0),
+      opacity: roundLayoutPercent(clampLayoutPercent(Number(zone?.opacity ?? 35), 0, 100)),
+      showLabel: zone?.showLabel ?? true,
+      locked: false,
     };
   }
-  const isIconOnlyBlock = preset.category === "items" && preset.id.startsWith("icon-");
-  const width = preset.block?.width || (isIconOnlyBlock ? 4 : 14);
-  const height = preset.block?.height || (isIconOnlyBlock ? 4 : 8);
+  if (preset.kind === "text") {
+    const text = preset.text;
+    return {
+      id,
+      areaId,
+      type: "text",
+      text: text?.text ?? preset.title,
+      fontSize: text?.fontSize ?? 14,
+      fontWeight: text?.fontWeight ?? "bold",
+      align: text?.align ?? "center",
+      color: text?.color ?? "slate",
+      background: text?.background ?? false,
+      x: startX,
+      y: startY,
+      width,
+      height,
+      rotation: normalizeObjectRotation(text?.rotation ?? 0),
+      opacity: roundLayoutPercent(clampLayoutPercent(Number(text?.opacity ?? 100), 0, 100)),
+      locked: false,
+    };
+  }
+  if (preset.kind === "line") {
+    const line = preset.line;
+    return {
+      id,
+      areaId,
+      type: "line",
+      label: line?.label ?? preset.title,
+      lineType: line?.lineType ?? "divider",
+      x1: startX,
+      y1: startY,
+      x2: roundLayoutPercent(clampLayoutPercent(startX + width, 0, 100)),
+      y2: startY,
+      thickness: line?.thickness ?? 3,
+      style: line?.style ?? "solid",
+      color: line?.color ?? "slate",
+      locked: false,
+    };
+  }
+    const block = preset.block;
+  const isIconOnlyBlock =
+    preset.category === "items" && preset.id.startsWith("icon-");
+  const iconSize = isIconOnlyBlock
+  ? 6
+  : roundLayoutPercent(Math.max(width, height));
+  const blockWidth = isIconOnlyBlock ? iconSize : width;
+  const blockHeight = isIconOnlyBlock ? iconSize : height;
+
   return {
     id,
     areaId,
     type: "block",
-    label: preset.block?.label || preset.title,
-    blockType: preset.block?.blockType || "custom",
-    color: preset.block?.color || "violet",
-    icon: preset.block?.icon,
-    showLabel: preset.block?.showLabel ?? true,
-    x: clampLayoutPercent(startX, 0, 100 - width),
-    y: clampLayoutPercent(startY, 0, 100 - height),
-    width,
-    height,
-    rotation: preset.block?.rotation || 0,
+    label: block?.label ?? preset.title,
+    blockType: block?.blockType ?? "custom",
+    color: block?.color ?? "violet",
+    showLabel: block?.showLabel ?? !isIconOnlyBlock,
+    icon: block?.icon ?? preset.icon,
+    x: roundLayoutPercent(
+      clampLayoutPercent(startX, 0, Math.max(0, 100 - blockWidth)),
+    ),
+    y: roundLayoutPercent(
+      clampLayoutPercent(startY, 0, Math.max(0, 100 - blockHeight)),
+    ),
+    width: blockWidth,
+    height: blockHeight,
+    rotation: normalizeObjectRotation(block?.rotation ?? 0),
+    opacity: roundLayoutPercent(
+      clampLayoutPercent(Number(block?.opacity ?? 100), 0, 100),
+    ),
+    locked: false,
   };
 }
+
+function cloneLayoutItem(item: FloorLayoutItem): FloorLayoutItem {
+  return { ...item, id: createLayoutItemId() } as FloorLayoutItem;
+}
+
+function offsetLayoutItem(item: FloorLayoutItem, offset: number): FloorLayoutItem {
+  if (item.type === "line") {
+    return {
+      ...item,
+      x1: roundLayoutPercent(clampLayoutPercent(item.x1 + offset, 0, 100)),
+      y1: roundLayoutPercent(clampLayoutPercent(item.y1 + offset, 0, 100)),
+      x2: roundLayoutPercent(clampLayoutPercent(item.x2 + offset, 0, 100)),
+      y2: roundLayoutPercent(clampLayoutPercent(item.y2 + offset, 0, 100)),
+    };
+  }
+  return {
+    ...item,
+    x: roundLayoutPercent(clampLayoutPercent(item.x + offset, 0, Math.max(0, 100 - item.width))),
+    y: roundLayoutPercent(clampLayoutPercent(item.y + offset, 0, Math.max(0, 100 - item.height))),
+  };
+}
+
+function rotateLayoutItem(item: FloorLayoutItem): FloorLayoutItem {
+  if (item.type === "line") return item;
+  return {
+    ...item,
+    rotation: normalizeObjectRotation((item.rotation || 0) + 90),
+  };
+}
+
+function nudgeLayoutItem(item: FloorLayoutItem, key: string, step: number): FloorLayoutItem {
+  const dx = key === "arrowleft" ? -step : key === "arrowright" ? step : 0;
+  const dy = key === "arrowup" ? -step : key === "arrowdown" ? step : 0;
+  if (item.type === "line") {
+    return {
+      ...item,
+      x1: roundLayoutPercent(clampLayoutPercent(item.x1 + dx, 0, 100)),
+      y1: roundLayoutPercent(clampLayoutPercent(item.y1 + dy, 0, 100)),
+      x2: roundLayoutPercent(clampLayoutPercent(item.x2 + dx, 0, 100)),
+      y2: roundLayoutPercent(clampLayoutPercent(item.y2 + dy, 0, 100)),
+    };
+  }
+  return {
+    ...item,
+    x: roundLayoutPercent(clampLayoutPercent(item.x + dx, 0, Math.max(0, 100 - item.width))),
+    y: roundLayoutPercent(clampLayoutPercent(item.y + dy, 0, Math.max(0, 100 - item.height))),
+  };
+}
+
+function getItemColor(item: LayoutBlock | LayoutZone | LayoutText) {
+  return item.color;
+}
+
 function normalizeObjectRotation(rotation: number) {
   const normalized = rotation % 360;
   return Number((normalized < 0 ? normalized + 360 : normalized).toFixed(2));
 }
+
 function getPointerAngle(clientX: number, clientY: number, centerX: number, centerY: number) {
   return (Math.atan2(clientY - centerY, clientX - centerX) * 180) / Math.PI;
 }
+
 function getObjectDragBoundsPercent(
   item: LayoutBlock | LayoutZone | LayoutText,
   canvasRect: DOMRect,
@@ -1739,69 +2106,77 @@ function getObjectDragBoundsPercent(
   const sin = Math.abs(Math.sin(radians));
   const rotatedWidthPercent = ((widthPx * cos + heightPx * sin) / canvasRect.width) * 100;
   const rotatedHeightPercent = ((widthPx * sin + heightPx * cos) / canvasRect.height) * 100;
-  const offsetX = Math.max(0, (rotatedWidthPercent - item.width) / 2);
-  const offsetY = Math.max(0, (rotatedHeightPercent - item.height) / 2);
-  const minX = roundLayoutPercent(offsetX);
-  const minY = roundLayoutPercent(offsetY);
-  return {
-    minX,
-    minY,
-    maxX: roundLayoutPercent(Math.max(minX, 100 - item.width - offsetX)),
-    maxY: roundLayoutPercent(Math.max(minY, 100 - item.height - offsetY)),
-  };
+  const offsetX = (rotatedWidthPercent - item.width) / 2;
+const offsetY = (rotatedHeightPercent - item.height) / 2;
+
+const minX = roundLayoutPercent(offsetX);
+const minY = roundLayoutPercent(offsetY);
+
+return {
+  minX,
+  minY,
+  maxX: roundLayoutPercent(100 - item.width - offsetX),
+  maxY: roundLayoutPercent(100 - item.height - offsetY),
+};
 }
-function snapPercent(value: number, min: number, max: number, snapEnabled: boolean) {
+
+function snapPercent(
+  value: number,
+  min: number,
+  max: number,
+  snapEnabled: boolean,
+  axisSizePx = 0,
+) {
   const safeValue = Number.isFinite(value) ? value : min;
-  const snappedValue = snapEnabled
-    ? Math.round(safeValue / OBJECT_SNAP_STEP) * OBJECT_SNAP_STEP
-    : safeValue;
-  return roundLayoutPercent(clampLayoutPercent(snappedValue, min, max));
-}
-function createId() {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
+  if (!snapEnabled) {
+    return roundLayoutPercent(clampLayoutPercent(safeValue, min, max));
   }
-  return `layout-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const snapStep =
+    axisSizePx > 0 ? (OBJECT_GRID_SIZE_PX / axisSizePx) * 100 : OBJECT_SNAP_STEP;
+  const snapped = Math.round(safeValue / snapStep) * snapStep;
+  return roundLayoutPercent(clampLayoutPercent(snapped, min, max));
 }
-function getPresetIcon(preset: AddItemPreset) {
-  if (preset.icon === "text") return <Type className="h-4 w-4" />;
-  if (preset.icon === "line" || preset.icon === "wall") return <Ruler className="h-4 w-4" />;
-  if (preset.icon === "zone") return <LayoutGrid className="h-4 w-4" />;
-  if (preset.icon === "kitchen") return <Utensils className="h-4 w-4" />;
-  if (preset.icon === "door") return <DoorOpen className="h-4 w-4" />;
-  return <Package className="h-4 w-4" />;
+
+function getObjectOpacity(item: LayoutBlock | LayoutZone | LayoutText) {
+  const fallback = item.type === "zone" ? 35 : 100;
+  const value = Number(item.opacity ?? fallback);
+  return Math.max(0, Math.min(1, value / 100));
 }
-function getPresetToneClass(tone: AddItemPreset["tone"]) {
-  if (tone === "emerald") return "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300";
-  if (tone === "sky") return "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-400/20 dark:bg-sky-500/10 dark:text-sky-300";
-  if (tone === "violet") return "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-400/20 dark:bg-violet-500/10 dark:text-violet-300";
-  if (tone === "amber") return "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-300";
-  if (tone === "green") return "border-green-200 bg-green-50 text-green-700 dark:border-green-400/20 dark:bg-green-500/10 dark:text-green-300";
-  return "border-slate-200 bg-slate-50 text-slate-700 dark:border-white/12 dark:bg-white/[0.10] dark:text-slate-100/90";
+
+function getItemFillColor(color: LayoutItemColor, opacity: number) {
+  const safeOpacity = Number.isFinite(opacity) ? opacity : 35;
+  const alpha = Math.max(0, Math.min(0.22, (safeOpacity / 100) * 0.22));
+  const hex = getColorHex(color).replace("#", "");
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  return "rgba(" + r + ", " + g + ", " + b + ", " + alpha + ")";
 }
-function getItemColor(item: LayoutBlock | LayoutZone | LayoutText): LayoutItemColor {
-  return item.color;
-}
+
 function getBlockClass(color: LayoutItemColor) {
-  if (color === "orange") return "border-orange-300 bg-orange-100/80 text-orange-800 shadow-[0_14px_30px_rgba(249,115,22,0.16)] dark:border-orange-400/30 dark:bg-orange-500/12 dark:text-orange-100";
-  if (color === "blue" || color === "sky") return "border-sky-300 bg-sky-100/80 text-sky-800 shadow-[0_14px_30px_rgba(14,165,233,0.16)] dark:border-sky-400/30 dark:bg-sky-500/12 dark:text-sky-100";
-  if (color === "green" || color === "emerald") return "border-emerald-300 bg-emerald-100/80 text-emerald-800 shadow-[0_14px_30px_rgba(16,185,129,0.16)] dark:border-emerald-400/30 dark:bg-emerald-500/12 dark:text-emerald-100";
-  if (color === "amber") return "border-amber-300 bg-amber-100/80 text-amber-800 shadow-[0_14px_30px_rgba(245,158,11,0.16)] dark:border-amber-400/30 dark:bg-amber-500/12 dark:text-amber-100";
-  if (color === "red") return "border-red-300 bg-red-100/80 text-red-800 shadow-[0_14px_30px_rgba(239,68,68,0.16)] dark:border-red-400/30 dark:bg-red-500/12 dark:text-red-100";
-  if (color === "violet") return "border-violet-300 bg-violet-100/80 text-violet-800 shadow-[0_14px_30px_rgba(139,92,246,0.16)] dark:border-violet-400/30 dark:bg-violet-500/12 dark:text-violet-100";
-  return "border-slate-300 bg-slate-100/80 text-slate-800 shadow-[0_14px_30px_rgba(100,116,139,0.14)] dark:border-white/15 dark:bg-white/[0.13] dark:text-white/75";
+  if (color === "orange") return "border-orange-300 bg-orange-50/90 text-orange-700 shadow-[0_12px_26px_rgba(15,23,42,0.08)] dark:border-orange-400/35 dark:bg-orange-500/10 dark:text-orange-100 dark:shadow-none";
+  if (color === "blue" || color === "sky") return "border-sky-300 bg-sky-50/90 text-sky-700 shadow-[0_12px_26px_rgba(15,23,42,0.08)] dark:border-sky-400/35 dark:bg-sky-500/10 dark:text-sky-100 dark:shadow-none";
+  if (color === "green" || color === "emerald") return "border-emerald-300 bg-emerald-50/90 text-emerald-700 shadow-[0_12px_26px_rgba(15,23,42,0.08)] dark:border-emerald-400/35 dark:bg-emerald-500/10 dark:text-emerald-100 dark:shadow-none";
+  if (color === "amber") return "border-amber-300 bg-amber-50/90 text-amber-700 shadow-[0_12px_26px_rgba(15,23,42,0.08)] dark:border-amber-400/35 dark:bg-amber-500/10 dark:text-amber-100 dark:shadow-none";
+  if (color === "red") return "border-red-300 bg-red-50/90 text-red-700 shadow-[0_12px_26px_rgba(15,23,42,0.08)] dark:border-red-400/35 dark:bg-red-500/10 dark:text-red-100 dark:shadow-none";
+  if (color === "violet") return "border-violet-300 bg-violet-50/90 text-violet-700 shadow-[0_12px_26px_rgba(15,23,42,0.08)] dark:border-violet-400/35 dark:bg-violet-500/10 dark:text-violet-100 dark:shadow-none";
+  return "border-slate-300 bg-slate-50/90 text-slate-700 shadow-[0_12px_26px_rgba(15,23,42,0.08)] dark:border-white/15 dark:bg-white/[0.08] dark:text-white/75 dark:shadow-none";
 }
 function getZoneClass(color: LayoutItemColor) {
-  if (color === "violet") return "border-violet-300 bg-violet-100/35 text-violet-800 dark:border-violet-400/30 dark:bg-violet-500/[0.08]";
-  if (color === "green" || color === "emerald") return "border-emerald-300 bg-emerald-100/35 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/[0.08]";
-  if (color === "amber") return "border-amber-300 bg-amber-100/35 text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/[0.08]";
-  if (color === "sky" || color === "blue") return "border-sky-300 bg-sky-100/35 text-sky-800 dark:border-sky-400/30 dark:bg-sky-500/[0.08]";
-  return "border-slate-300 bg-slate-100/35 text-slate-800 dark:border-white/15 dark:bg-white/[0.10]";
+  if (color === "orange") return "border-orange-300 text-orange-700 dark:border-orange-400/60 dark:text-orange-100";
+  if (color === "violet") return "border-violet-300 text-violet-700 dark:border-violet-400/60 dark:text-violet-100";
+  if (color === "green" || color === "emerald") return "border-emerald-300 text-emerald-700 dark:border-emerald-400/60 dark:text-emerald-100";
+  if (color === "amber") return "border-amber-300 text-amber-700 dark:border-amber-400/60 dark:text-amber-100";
+  if (color === "sky" || color === "blue") return "border-sky-300 text-sky-700 dark:border-sky-400/60 dark:text-sky-100";
+  if (color === "red") return "border-red-300 text-red-700 dark:border-red-400/60 dark:text-red-100";
+  return "border-slate-300 text-slate-700 dark:border-white/25 dark:text-white/85";
 }
 function getTextBackgroundClass(color: LayoutItemColor) {
   if (color === "violet") return "border-violet-200 bg-violet-50/90 dark:border-violet-400/20 dark:bg-violet-500/10";
   if (color === "amber") return "border-amber-200 bg-amber-50/90 dark:border-amber-400/20 dark:bg-amber-500/10";
   if (color === "emerald" || color === "green") return "border-emerald-200 bg-emerald-50/90 dark:border-emerald-400/20 dark:bg-emerald-500/10";
+  if (color === "red") return "border-red-200 bg-red-50/90 dark:border-red-400/20 dark:bg-red-500/10";
+  if (color === "sky" || color === "blue") return "border-sky-200 bg-sky-50/90 dark:border-sky-400/20 dark:bg-sky-500/10";
   return "border-slate-200 bg-white/80 dark:border-white/12 dark:bg-black/35";
 }
 function getTextColorClass(color: LayoutItemColor) {
@@ -1810,49 +2185,74 @@ function getTextColorClass(color: LayoutItemColor) {
   if (color === "emerald" || color === "green") return "text-emerald-700 dark:text-emerald-200";
   if (color === "red") return "text-red-700 dark:text-red-200";
   if (color === "sky" || color === "blue") return "text-sky-700 dark:text-sky-200";
-  return "text-slate-700 dark:text-white/70";
+  return "text-slate-700 dark:text-slate-100";
 }
 function getTextWeightClass(weight: LayoutText["fontWeight"]) {
   if (weight === "black") return "font-black";
   if (weight === "bold") return "font-bold";
   return "font-medium";
 }
-function getBlockIcon(type: LayoutBlock["blockType"], iconKey?: string) {
+function getLayoutObjectFontSize(
+  item: LayoutBlock | LayoutZone | LayoutText,
+  canvasWidthPx = 1200,
+  canvasHeightPx = 720,
+) {
+  const label =
+    item.type === "text"
+      ? item.text
+      : item.type === "zone"
+        ? item.name
+        : item.label;
+  const objectWidthPx = Math.max(1, (canvasWidthPx * Number(item.width || 8)) / 100);
+  const objectHeightPx = Math.max(1, (canvasHeightPx * Number(item.height || 8)) / 100);
+  const labelLength = Math.max(1, String(label || "").length);
+  if (item.type === "text") {
+    const manualSize = clampLayoutPercent(Number(item.fontSize || 18), 8, 160);
+    // Text objects should follow the selected size more strongly.
+    const widthCap = Math.max(8, (objectWidthPx - 2) / (labelLength * 0.42));
+    const softCap = Math.max(manualSize, Math.min(160, widthCap));
+    return Math.round(clampLayoutPercent(Math.min(manualSize, softCap), 8, 160) * 10) / 10;
+  }
+  const base = 10.5;
+  const shortSide = Math.min(objectWidthPx, objectHeightPx);
+  const cap = clampLayoutPercent(shortSide * 0.28, 6, 13);
+  return Math.round(clampLayoutPercent(Math.min(base, cap), 6, 13) * 10) / 10;
+}function getBlockIcon(type: LayoutBlock["blockType"], iconKey?: string) {
   const key = normalizeIconKey(iconKey);
-  if (key === "cash" || key === "ðŸ’µ") return Banknote;
-  if (key === "kitchen" || key === "ðŸ³") return ChefHat;
-  if (key === "bar" || key === "ðŸ·") return Wine;
-  if (key === "service" || key === "ðŸ›Žï¸") return Bell;
-  if (key === "entrance" || key === "ðŸšª") return DoorOpen;
-  if (key === "exit" || key === "â†—ï¸") return LogOut;
-  if (key === "washroom" || key === "ðŸš»") return Bath;
-  if (key === "plant" || key === "ðŸª´") return Leaf;
-  if (key === "pillar" || key === "â¬¤") return CircleDot;
-  if (key === "dj" || key === "ðŸŽ§") return Music2;
-  if (key === "stage" || key === "ðŸŽ¤") return Mic2;
-  if (key === "speaker" || key === "ðŸ”Š") return Speaker;
-  if (key === "sofa" || key === "ðŸ›‹ï¸") return Armchair;
-  if (key === "receipt" || key === "ðŸ§¾") return ReceiptText;
-  if (key === "smoking" || key === "ðŸš¬") return Cigarette;
-  if (key === "custom" || key === "â­") return Star;
+  if (key === "cash" || key === "Ã°Å¸â€™Âµ") return Banknote;
+  if (key === "kitchen" || key === "Ã°Å¸ÂÂ³") return ChefHat;
+  if (key === "bar" || key === "Ã°Å¸ÂÂ·") return Wine;
+  if (key === "service" || key === "Ã°Å¸â€ºÅ½Ã¯Â¸Â") return Bell;
+  if (key === "entrance" || key === "Ã°Å¸Å¡Âª") return DoorOpen;
+  if (key === "exit" || key === "Ã¢â€ â€”Ã¯Â¸Â") return LogOut;
+  if (key === "washroom" || key === "Ã°Å¸Å¡Â»") return Bath;
+  if (key === "plant" || key === "tree" || key === "ðŸª´") return TreePine;
+  if (key === "pillar" || key === "Ã¢Â¬Â¤") return CircleDot;
+  if (key === "dj" || key === "Ã°Å¸Å½Â§") return Music2;
+  if (key === "stage" || key === "Ã°Å¸Å½Â¤") return Mic2;
+  if (key === "speaker" || key === "Ã°Å¸â€Å ") return Speaker;
+  if (key === "sofa" || key === "Ã°Å¸â€ºâ€¹Ã¯Â¸Â") return Armchair;
+  if (key === "receipt" || key === "Ã°Å¸Â§Â¾") return ReceiptText;
+  if (key === "smoking" || key === "Ã°Å¸Å¡Â¬") return Cigarette;
+  if (key === "custom" || key === "Ã¢Â­Â") return Star;
   if (type === "kitchen") return ChefHat;
   if (type === "door") return DoorOpen;
   if (type === "bar") return Wine;
   if (type === "cashier") return Banknote;
   if (type === "service") return Bell;
   if (type === "washroom") return Bath;
-  if (type === "plant") return Leaf;
+  if (type === "plant") return TreePine;
   if (type === "pillar") return CircleDot;
   return Package;
 }
 function getIconColorClass(color: LayoutItemColor) {
-  if (color === "violet") return "text-violet-700 dark:text-violet-300";
-  if (color === "amber") return "text-amber-700 dark:text-amber-300";
-  if (color === "emerald" || color === "green") return "text-emerald-700 dark:text-emerald-300";
-  if (color === "red") return "text-red-700 dark:text-red-300";
-  if (color === "sky" || color === "blue") return "text-sky-700 dark:text-sky-300";
-  if (color === "orange") return "text-orange-700 dark:text-orange-300";
-  return "text-slate-700 dark:text-white/70";
+  if (color === "violet") return "text-violet-600 dark:text-violet-300";
+  if (color === "amber") return "text-amber-600 dark:text-amber-300";
+  if (color === "emerald" || color === "green") return "text-emerald-600 dark:text-emerald-300";
+  if (color === "red") return "text-red-600 dark:text-red-300";
+  if (color === "sky" || color === "blue") return "text-sky-600 dark:text-sky-300";
+  if (color === "orange") return "text-orange-600 dark:text-orange-300";
+  return "text-slate-600 dark:text-white/70";
 }
 function getColorHex(color: LayoutItemColor) {
   if (color === "violet") return "#8b5cf6";
@@ -1885,3 +2285,16 @@ function toTitle(value: string) {
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
 }
+
+
+
+
+
+
+
+
+
+
+
+
+

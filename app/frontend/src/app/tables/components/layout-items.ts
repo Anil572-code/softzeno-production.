@@ -49,6 +49,7 @@ export type FloorLayoutItemBase = {
   width: number;
   height: number;
   rotation?: number;
+  opacity?: number;
   locked?: boolean;
 };
 export type LayoutBlock = FloorLayoutItemBase & {
@@ -176,7 +177,7 @@ export const ADD_ITEM_PRESETS: AddItemPreset[] = [
       name: "Dining Zone",
       zoneType: "dining",
       color: "emerald",
-      opacity: 10,
+      opacity: 50,
       width: 34,
       height: 24,
       showLabel: true,
@@ -195,7 +196,7 @@ export const ADD_ITEM_PRESETS: AddItemPreset[] = [
       name: "VIP Zone",
       zoneType: "vip",
       color: "violet",
-      opacity: 12,
+      opacity: 50,
       width: 30,
       height: 22,
       showLabel: true,
@@ -214,7 +215,7 @@ export const ADD_ITEM_PRESETS: AddItemPreset[] = [
       name: "Outdoor Zone",
       zoneType: "outdoor",
       color: "green",
-      opacity: 10,
+      opacity: 50,
       width: 34,
       height: 24,
       showLabel: true,
@@ -233,7 +234,7 @@ export const ADD_ITEM_PRESETS: AddItemPreset[] = [
       name: "Bar Zone",
       zoneType: "bar",
       color: "violet",
-      opacity: 10,
+      opacity: 50,
       width: 32,
       height: 20,
       showLabel: true,
@@ -252,7 +253,7 @@ export const ADD_ITEM_PRESETS: AddItemPreset[] = [
       name: "Custom Zone",
       zoneType: "custom",
       color: "violet",
-      opacity: 10,
+      opacity: 50,
       width: 34,
       height: 22,
       showLabel: true,
@@ -271,7 +272,7 @@ export const ADD_ITEM_PRESETS: AddItemPreset[] = [
       name: "Family Zone",
       zoneType: "family",
       color: "emerald",
-      opacity: 9,
+      opacity: 50,
       width: 32,
       height: 22,
       showLabel: true,

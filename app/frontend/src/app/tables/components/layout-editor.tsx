@@ -1,19 +1,20 @@
-"use client";
+﻿"use client";
 import {
   AlertTriangle,
   ArrowLeft,
   Info,
-  Maximize2,
   PlusCircle,
   Redo2,
   RotateCcw,
   Ruler,
   Save,
+  SlidersHorizontal,
   Trash2,
   Undo2,
   X,
+  Maximize2,
 } from "lucide-react";
-import { PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import React, { PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeKey } from "../../../hooks/useEscapeKey";
 import { apiRequest } from "../../../services/api";
@@ -40,7 +41,7 @@ type RestaurantTableApi = RestaurantTable & {
 type LayoutPatch = Partial<
   Pick<
     RestaurantTable,
-    "name" | "seats" | "shape" | "x" | "y" | "width" | "height" | "rotation"
+    "name" | "seats" | "shape" | "x" | "y" | "width" | "height" | "rotation" | "opacity" | "labelFontSize"
   >
 >;
 type EditorSnapshot = {
@@ -89,8 +90,12 @@ const MIN_TABLE_SIZE = 8;
 const MAX_TABLE_SIZE = 100;
 const DEFAULT_TABLE_SIZE = 12;
 const SNAP_STEP = 2;
+const GRID_SIZE_PX = 40;
 const MIN_TABLE_VISUAL_WIDTH = 52;
 const MIN_TABLE_VISUAL_HEIGHT = 48;
+const DEFAULT_TABLE_LABEL_FONT_SIZE = 16;
+const MIN_TABLE_LABEL_FONT_SIZE = 7;
+const MAX_TABLE_LABEL_FONT_SIZE = 72;
 const CANVAS_SIZE_LABELS: Record<FloorCanvasSize, string> = {
   standard: "Standard",
   wide: "Wide Hall",
@@ -98,6 +103,52 @@ const CANVAS_SIZE_LABELS: Record<FloorCanvasSize, string> = {
   tall: "Tall",
   custom: "Custom",
 };
+function readStoredTableLabelSizes(areaId: string): Record<string, number> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(
+      `softzeno-table-label-font-sizes:${areaId}`,
+    );
+    const parsed = raw ? JSON.parse(raw) : {};
+    if (!parsed || typeof parsed !== "object") return {};
+    return Object.fromEntries(
+      Object.entries(parsed as Record<string, unknown>)
+        .map(([tableId, value]) => [tableId, Number(value)])
+        .filter(([, value]) => Number.isFinite(value))
+        .map(([tableId, value]) => [
+          tableId,
+          clamp(
+            Math.round(value as number),
+            MIN_TABLE_LABEL_FONT_SIZE,
+            MAX_TABLE_LABEL_FONT_SIZE,
+          ),
+        ]),
+    );
+  } catch {
+    return {};
+  }
+}
+function storeTableLabelSizes(areaId: string, tables: RestaurantTable[]) {
+  if (typeof window === "undefined") return;
+  try {
+    const labelSizes = Object.fromEntries(
+      tables.map((table) => [
+        table.id,
+        clamp(
+          Math.round(table.labelFontSize ?? DEFAULT_TABLE_LABEL_FONT_SIZE),
+          MIN_TABLE_LABEL_FONT_SIZE,
+          MAX_TABLE_LABEL_FONT_SIZE,
+        ),
+      ]),
+    );
+    window.localStorage.setItem(
+      `softzeno-table-label-font-sizes:${areaId}`,
+      JSON.stringify(labelSizes),
+    );
+  } catch {
+    // local storage is optional
+  }
+}
 export function LayoutEditor({
   isOpen,
   area,
@@ -117,6 +168,7 @@ export function LayoutEditor({
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [gridEnabled, setGridEnabled] = useState(true);
   const [layoutItems, setLayoutItems] = useState<FloorLayoutItem[]>([]);
+  const [baselineLayoutItems, setBaselineLayoutItems] = useState<FloorLayoutItem[]>([]);
   const [selectedLayoutItemId, setSelectedLayoutItemId] = useState<string | null>(null);
   const [activeResizeTableId, setActiveResizeTableId] = useState<string | null>(null);
   const [activeRotateTableId, setActiveRotateTableId] = useState<string | null>(null);
@@ -126,6 +178,10 @@ export function LayoutEditor({
   const [saveError, setSaveError] = useState("");
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const [showFloorSizeModal, setShowFloorSizeModal] = useState(false);
+    const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+const [mobilePropertiesOpen, setMobilePropertiesOpen] = useState(false);
+  
   const [floorSizeDraft, setFloorSizeDraft] = useState<{
     canvasSize: FloorCanvasSize;
     canvasWidth: number;
@@ -166,7 +222,10 @@ const pinchStateRef = useRef<{
   const clipboardRef = useRef<EditorClipboard | null>(null);
   const undoStackRef = useRef<EditorSnapshot[]>([]);
   const redoStackRef = useRef<EditorSnapshot[]>([]);
-  const changedTables = useMemo(() => {
+  useEffect(() => {
+    setMounted(true);
+    return () => setMounted(false);
+  }, []);  const changedTables = useMemo(() => {
     return draftTables
       .map((draft) => {
         const original = baselineTables.find((table) => table.id === draft.id);
@@ -182,6 +241,9 @@ const pinchStateRef = useRef<{
         if ((draft.rotation || 0) !== (original.rotation || 0)) {
           patch.rotation = draft.rotation || 0;
         }
+        if ((draft.opacity ?? 100) !== (original.opacity ?? 100)) {
+          patch.opacity = draft.opacity ?? 100;
+        }
         if (Object.keys(patch).length === 0) return null;
         return {
           tableId: draft.id,
@@ -190,24 +252,247 @@ const pinchStateRef = useRef<{
       })
       .filter(Boolean) as Array<{ tableId: string; patch: LayoutPatch }>;
   }, [baselineTables, draftTables]);
+  const layoutItemsChanged = useMemo(() => {
+    return JSON.stringify(layoutItems) !== JSON.stringify(baselineLayoutItems);
+  }, [baselineLayoutItems, layoutItems]);
+  const tableStyleChanged = useMemo(() => {
+    return draftTables.some((draft) => {
+      const original = baselineTables.find((table) => table.id === draft.id);
+      if (!original) return false;
+      return (
+        Math.round(draft.labelFontSize ?? DEFAULT_TABLE_LABEL_FONT_SIZE) !==
+        Math.round(original.labelFontSize ?? DEFAULT_TABLE_LABEL_FONT_SIZE)
+      );
+    });
+  }, [baselineTables, draftTables]);
   const hasUnsavedChanges =
-    changedTables.length > 0 || deletedTableIds.length > 0;
+    changedTables.length > 0 ||
+    deletedTableIds.length > 0 ||
+    layoutItemsChanged ||
+    tableStyleChanged;
   const selectedTable = useMemo(() => {
-    if (!area) return null;
-    return (
-      draftTables.find((table) => table.id === localSelectedTableId) ||
-      draftTables[0] ||
-      null
-    );
+    if (!area || !localSelectedTableId) return null;
+    return draftTables.find((table) => table.id === localSelectedTableId) || null;
   }, [area, draftTables, localSelectedTableId]);
   const selectedLayoutItem = useMemo(() => {
     return layoutItems.find((item) => item.id === selectedLayoutItemId) || null;
   }, [layoutItems, selectedLayoutItemId]);
+  const areaTablesSignature = useMemo(() => {
+    return (area?.tables || [])
+      .map((table) =>
+        [
+          table.id,
+          table.name,
+          table.seats,
+          table.status,
+          table.shape,
+          table.x,
+          table.y,
+          table.width,
+          table.height,
+          table.rotation,
+          table.opacity,
+          table.labelFontSize,
+        ].join(":"),
+      )
+      .join("|");
+  }, [area?.tables]);
+  const areaObjectsSignature = useMemo(() => {
+    return JSON.stringify(area?.layoutObjects || []);
+  }, [area?.layoutObjects]);
   const canvasSize = area?.canvasSize || "standard";
   const canvasWidth = area?.canvasWidth || 1200;
   const canvasHeight = area?.canvasHeight || 720;
   const canvasLabel = CANVAS_SIZE_LABELS[canvasSize];
-  const canUndo = undoStackRef.current.length > 0;
+  function normalizeLayoutItemsForCanvas(
+    rawItems: unknown[] | undefined,
+    currentAreaId: string,
+  ): FloorLayoutItem[] {
+    if (!Array.isArray(rawItems)) return [];
+    const validColors = [
+      "emerald",
+      "green",
+      "sky",
+      "blue",
+      "violet",
+      "amber",
+      "orange",
+      "red",
+      "slate",
+      "zinc",
+    ];
+    const validBlockTypes = [
+      "counter",
+      "kitchen",
+      "bar",
+      "door",
+      "wall",
+      "pillar",
+      "plant",
+      "cashier",
+      "service",
+      "washroom",
+      "waiting",
+      "custom",
+    ];
+    const validZoneTypes = [
+      "dining",
+      "vip",
+      "outdoor",
+      "family",
+      "bar",
+      "waiting",
+      "custom",
+    ];
+    const validLineTypes = [
+      "boundary",
+      "divider",
+      "walkway",
+      "service",
+      "queue",
+      "custom",
+    ];
+    const validLineStyles = ["solid", "dashed", "dotted"];
+    const validTextWeights = ["medium", "bold", "black"];
+    const validTextAligns = ["left", "center", "right"];
+    function asColor(value: unknown) {
+      const color = String(value || "slate");
+      return validColors.includes(color) ? color : "slate";
+    }
+    function asNumber(value: unknown, fallback: number) {
+      const numberValue = Number(value);
+      return Number.isFinite(numberValue) ? numberValue : fallback;
+    }
+    return rawItems
+      .filter((item): item is Record<string, unknown> => {
+        return Boolean(item) && typeof item === "object";
+      })
+      .map((item, index) => {
+        const type = String(item.type || "");
+        const id = String(item.id || `layout-item-${currentAreaId}-${index}`);
+        if (type === "line") {
+          const lineType = String(item.lineType || "divider");
+          const style = String(item.style || "solid");
+          return {
+            id,
+            areaId: String(item.areaId || currentAreaId),
+            type: "line",
+            label: String(item.label || "Line"),
+            lineType: validLineTypes.includes(lineType)
+              ? (lineType as FloorLayoutItem & string)
+              : "divider",
+            x1: roundPercent(clamp(safePercent(asNumber(item.x1, 10), 10), 0, 100)),
+            y1: roundPercent(clamp(safePercent(asNumber(item.y1, 10), 10), 0, 100)),
+            x2: roundPercent(clamp(safePercent(asNumber(item.x2, 40), 40), 0, 100)),
+            y2: roundPercent(clamp(safePercent(asNumber(item.y2, 10), 10), 0, 100)),
+            thickness: roundPercent(clamp(asNumber(item.thickness, 3), 1, 12)),
+            style: validLineStyles.includes(style)
+              ? (style as FloorLayoutItem & string)
+              : "solid",
+            color: asColor(item.color) as FloorLayoutItem & string,
+            locked: Boolean(item.locked),
+          } as FloorLayoutItem;
+        }
+        const width = roundPercent(clamp(asNumber(item.width, type === "text" ? 18 : 14), 2, 100));
+        const height = roundPercent(clamp(asNumber(item.height, type === "text" ? 6 : 10), 2, 100));
+        const base = {
+          id,
+          areaId: String(item.areaId || currentAreaId),
+          x: roundPercent(clamp(asNumber(item.x, 8), 0, Math.max(0, 100 - width))),
+          y: roundPercent(clamp(asNumber(item.y, 8), 0, Math.max(0, 100 - height))),
+          width,
+          height,
+          rotation: normalizeRotation(asNumber(item.rotation, 0)),
+          opacity: roundPercent(clamp(asNumber(item.opacity, 100), 0, 100)),
+          locked: Boolean(item.locked),
+        };
+        if (type === "zone") {
+          const zoneType = String(item.zoneType || "custom");
+          return {
+            ...base,
+            type: "zone",
+            name: String(item.name || "Zone"),
+            zoneType: validZoneTypes.includes(zoneType)
+              ? (zoneType as FloorLayoutItem & string)
+              : "custom",
+            color: asColor(item.color) as FloorLayoutItem & string,
+            opacity: roundPercent(clamp(asNumber(item.opacity, 35), 0, 100)),
+            showLabel: typeof item.showLabel === "boolean" ? item.showLabel : true,
+          } as FloorLayoutItem;
+        }
+        if (type === "text") {
+          const fontWeight = String(item.fontWeight || "bold");
+          const align = String(item.align || "center");
+          return {
+            ...base,
+            type: "text",
+            text: String(item.text || "Label"),
+            fontSize: Math.round(clamp(asNumber(item.fontSize, 14), 8, 160)),
+            fontWeight: validTextWeights.includes(fontWeight)
+              ? (fontWeight as FloorLayoutItem & string)
+              : "bold",
+            align: validTextAligns.includes(align)
+              ? (align as FloorLayoutItem & string)
+              : "center",
+            color: asColor(item.color) as FloorLayoutItem & string,
+            background: Boolean(item.background),
+          } as FloorLayoutItem;
+        }
+        const blockType = String(item.blockType || "custom");
+        return {
+          ...base,
+          type: "block",
+          label: String(item.label || "Item"),
+          blockType: validBlockTypes.includes(blockType)
+            ? (blockType as FloorLayoutItem & string)
+            : "custom",
+          color: asColor(item.color) as FloorLayoutItem & string,
+          showLabel: typeof item.showLabel === "boolean" ? item.showLabel : true,
+          icon: typeof item.icon === "string" ? item.icon : undefined,
+        } as FloorLayoutItem;
+      });
+  }
+  useEffect(() => {
+    if (!isOpen || !area) return;
+    const storedLabelSizes = readStoredTableLabelSizes(area.id);
+    const normalizedTables = (area.tables || []).map((table) =>
+      normalizeTableToCanvas({
+        ...table,
+        labelFontSize:
+          storedLabelSizes[table.id] ??
+          table.labelFontSize ??
+          DEFAULT_TABLE_LABEL_FONT_SIZE,
+      }),
+    );
+    const normalizedLayoutItems = normalizeLayoutItemsForCanvas(
+      area.layoutObjects || [],
+      area.id,
+    );
+    setDraftTables(normalizedTables);
+    setBaselineTables(normalizedTables.map((table) => ({ ...table })));
+    setDeletedTableIds([]);
+    setLayoutItems(normalizedLayoutItems);
+    setBaselineLayoutItems(normalizedLayoutItems.map((item) => ({ ...item })));
+    setSelectedLayoutItemId(null);
+    setLocalSelectedTableId(normalizedTables[0]?.id || null);
+    setSaveError("");
+    setShowLeaveConfirm(false);
+    setFloorSizeDraft({
+      canvasSize: area.canvasSize || "standard",
+      canvasWidth: area.canvasWidth || 1200,
+      canvasHeight: area.canvasHeight || 720,
+    });
+    undoStackRef.current = [];
+    redoStackRef.current = [];
+  }, [
+    isOpen,
+    area?.id,
+    areaTablesSignature,
+    areaObjectsSignature,
+    canvasSize,
+    canvasWidth,
+    canvasHeight,
+  ]);  const canUndo = undoStackRef.current.length > 0;
   const canRedo = redoStackRef.current.length > 0;
   function safePercent(value: number, fallback: number) {
     return Number.isFinite(value) ? value : fallback;
@@ -215,163 +500,163 @@ const pinchStateRef = useRef<{
   function roundPercent(value: number) {
     return Number(value.toFixed(2));
   }
-  function snapPercent(value: number, min: number, max: number) {
+  function snapPercent(
+    value: number,
+    min: number,
+    max: number,
+    axis: "x" | "y" = "x",
+  ) {
     const safeValue = Number.isFinite(value) ? value : min;
-    const snappedValue = snapEnabled
-      ? Math.round(safeValue / SNAP_STEP) * SNAP_STEP
-      : safeValue;
+    if (!snapEnabled) {
+      return roundPercent(clamp(safeValue, min, max));
+    }
+    const axisSize = axis === "x" ? canvasWidth : canvasHeight;
+    const snapStep =
+      axisSize > 0 ? (GRID_SIZE_PX / axisSize) * 100 : SNAP_STEP;
+    /*
+      Important:
+      When snap is enabled, rounding can stop a table before it reaches the
+      real min/max edge. If the pointer is close to an edge, clamp directly
+      to that edge so rotated tables can touch the canvas boundary.
+    */
+    if (safeValue <= min + snapStep / 2) {
+      return roundPercent(min);
+    }
+    if (safeValue >= max - snapStep / 2) {
+      return roundPercent(max);
+    }
+    const snappedValue = Math.round(safeValue / snapStep) * snapStep;
     return roundPercent(clamp(snappedValue, min, max));
   }
-  function getTableVisualSize(table: Pick<RestaurantTable, "width" | "height">) {
+  function normalizeRotation(value: number) {
+    if (!Number.isFinite(value)) return 0;
+    const normalized = value % 360;
+    return Math.round(normalized < 0 ? normalized + 360 : normalized);
+  }
+  function getTableVisualSize(table: RestaurantTable) {
+    const widthPercent = clamp(
+      safePercent(table.width, DEFAULT_TABLE_SIZE),
+      MIN_TABLE_SIZE,
+      MAX_TABLE_SIZE,
+    );
+    const heightPercent = clamp(
+      safePercent(table.height, DEFAULT_TABLE_SIZE),
+      MIN_TABLE_SIZE,
+      MAX_TABLE_SIZE,
+    );
     return {
       widthPx: Math.max(
         MIN_TABLE_VISUAL_WIDTH,
-        (canvasWidth * table.width) / 100,
+        Math.round((canvasWidth * widthPercent) / 100),
       ),
       heightPx: Math.max(
         MIN_TABLE_VISUAL_HEIGHT,
-        (canvasHeight * table.height) / 100,
+        Math.round((canvasHeight * heightPercent) / 100),
       ),
     };
   }
-  function normalizeRotation(rotation: number) {
-    const normalized = rotation % 360;
-    return Number((normalized < 0 ? normalized + 360 : normalized).toFixed(2));
-  }
-  function getPointerAngle(clientX: number, clientY: number, centerX: number, centerY: number) {
-    return (Math.atan2(clientY - centerY, clientX - centerX) * 180) / Math.PI;
-  }
-  function getRotatedVisualSize(widthPx: number, heightPx: number, rotation: number) {
-    const radians = (normalizeRotation(rotation || 0) * Math.PI) / 180;
-    const cos = Math.abs(Math.cos(radians));
-    const sin = Math.abs(Math.sin(radians));
-    return {
-      widthPx: widthPx * cos + heightPx * sin,
-      heightPx: widthPx * sin + heightPx * cos,
-    };
-  }
-  function getTableDragBoundsPercent(
-    table: Pick<RestaurantTable, "width" | "height" | "rotation">,
-  ) {
+  function getTableDragBoundsPercent(table: RestaurantTable) {
     const { widthPx, heightPx } = getTableVisualSize(table);
-    const rotatedSize = getRotatedVisualSize(
-      widthPx,
-      heightPx,
-      table.rotation || 0,
-    );
-    const visualWidthPercent = (widthPx / canvasWidth) * 100;
-    const visualHeightPercent = (heightPx / canvasHeight) * 100;
-    const rotatedWidthPercent = (rotatedSize.widthPx / canvasWidth) * 100;
-    const rotatedHeightPercent = (rotatedSize.heightPx / canvasHeight) * 100;
-    const offsetX = (rotatedWidthPercent - visualWidthPercent) / 2;
-    const offsetY = (rotatedHeightPercent - visualHeightPercent) / 2;
-    const minX = roundPercent(offsetX);
-    const minY = roundPercent(offsetY);
+    const angle = (normalizeRotation(table.rotation || 0) * Math.PI) / 180;
+    const cos = Math.abs(Math.cos(angle));
+    const sin = Math.abs(Math.sin(angle));
+    const rotatedWidthPx = widthPx * cos + heightPx * sin;
+    const rotatedHeightPx = widthPx * sin + heightPx * cos;
+    /*
+      table.x/table.y are stored as the top-left of the unrotated wrapper.
+      The visible table rotates around the wrapper center.
+      So we calculate the visible rotated bounding box in pixels first,
+      then convert the allowed wrapper movement back to canvas percent.
+      This allows 90/270 degree rectangle tables to touch left/right edges,
+      while still preventing them from going outside top/bottom.
+    */
+    const minX =
+      canvasWidth > 0 ? ((rotatedWidthPx - widthPx) / 2 / canvasWidth) * 100 : 0;
+    const maxX =
+      canvasWidth > 0
+        ? 100 - ((widthPx + rotatedWidthPx) / 2 / canvasWidth) * 100
+        : 100 - table.width;
+    const minY =
+      canvasHeight > 0
+        ? ((rotatedHeightPx - heightPx) / 2 / canvasHeight) * 100
+        : 0;
+    const maxY =
+      canvasHeight > 0
+        ? 100 - ((heightPx + rotatedHeightPx) / 2 / canvasHeight) * 100
+        : 100 - table.height;
     return {
-      minX,
-      minY,
-      maxX: roundPercent(Math.max(minX, 100 - visualWidthPercent - offsetX)),
-      maxY: roundPercent(Math.max(minY, 100 - visualHeightPercent - offsetY)),
+      minX: roundPercent(Math.min(minX, maxX)),
+      minY: roundPercent(Math.min(minY, maxY)),
+      maxX: roundPercent(Math.max(minX, maxX)),
+      maxY: roundPercent(Math.max(minY, maxY)),
     };
   }
   function normalizeTableToCanvas(table: RestaurantTable): RestaurantTable {
-    const rawX = safePercent(table.x, 0);
-    const rawY = safePercent(table.y, 0);
-    const rawWidth = safePercent(table.width, DEFAULT_TABLE_SIZE);
-    const rawHeight = safePercent(table.height, DEFAULT_TABLE_SIZE);
-    const width = roundPercent(clamp(rawWidth, MIN_TABLE_SIZE, MAX_TABLE_SIZE));
-    const height = roundPercent(clamp(rawHeight, MIN_TABLE_SIZE, MAX_TABLE_SIZE));
-    const rotation = normalizeRotation(table.rotation || 0);
-    const bounds = getTableDragBoundsPercent({ width, height, rotation });
-    return {
+    const width = roundPercent(
+      clamp(
+        safePercent(table.width, DEFAULT_TABLE_SIZE),
+        MIN_TABLE_SIZE,
+        MAX_TABLE_SIZE,
+      ),
+    );
+    const height = roundPercent(
+      clamp(
+        safePercent(table.height, DEFAULT_TABLE_SIZE),
+        MIN_TABLE_SIZE,
+        MAX_TABLE_SIZE,
+      ),
+    );
+    const normalizedTable: RestaurantTable = {
       ...table,
+      name: table.name || "Table",
+      seats: clamp(Math.round(safePercent(table.seats, 4)), 0, 20),
+      shape: table.shape === "rectangle" ? "rectangle" : "round",
       width,
       height,
-      x: roundPercent(clamp(rawX, bounds.minX, bounds.maxX)),
-      y: roundPercent(clamp(rawY, bounds.minY, bounds.maxY)),
-      rotation,
+      rotation: normalizeRotation(table.rotation || 0),
+      opacity: roundPercent(
+        clamp(safePercent(table.opacity ?? 100, 100), 0, 100),
+      ),
+      labelFontSize: clamp(
+        Math.round(
+          safePercent(
+            table.labelFontSize ?? DEFAULT_TABLE_LABEL_FONT_SIZE,
+            DEFAULT_TABLE_LABEL_FONT_SIZE,
+          ),
+        ),
+        MIN_TABLE_LABEL_FONT_SIZE,
+        MAX_TABLE_LABEL_FONT_SIZE,
+      ),
+    };
+    const bounds = getTableDragBoundsPercent(normalizedTable);
+    return {
+      ...normalizedTable,
+      x: roundPercent(clamp(safePercent(table.x, 10), bounds.minX, bounds.maxX)),
+      y: roundPercent(clamp(safePercent(table.y, 10), bounds.minY, bounds.maxY)),
     };
   }
-  useEffect(() => {
-    if (!area?.id || typeof window === "undefined") return;
-    try {
-      const savedItems = window.localStorage.getItem(
-        `softzeno-layout-objects:${area.id}`,
-      );
-      setLayoutItems(savedItems ? JSON.parse(savedItems) : []);
-      setSelectedLayoutItemId(null);
-    } catch {
-      setLayoutItems([]);
-    }
-  }, [area?.id]);
-  useEffect(() => {
-    if (!area?.id || typeof window === "undefined") return;
-    try {
-      window.localStorage.setItem(
-        `softzeno-layout-objects:${area.id}`,
-        JSON.stringify(layoutItems),
-      );
-    } catch {
-      // local storage is optional
-    }
-  }, [area?.id, layoutItems]);
-  useEscapeKey(requestClose, {
-    enabled:
-      isOpen &&
-      !activeDragTableId &&
-      !activeResizeTableId &&
-      !activeRotateTableId &&
-      !isSaving &&
-      !isDeleting &&
-      !isCreating &&
-      !showLeaveConfirm,
-  });
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-  useEffect(() => {
-    if (!area || !isOpen) return;
-    const normalizedTables = area.tables.map((table) => normalizeTableToCanvas(table));
-    setDraftTables(normalizedTables);
-    setBaselineTables(normalizedTables);
-    setDeletedTableIds([]);
-    setLocalSelectedTableId(selectedTableId || area.tables[0]?.id || null);
-    setActiveDragTableId(null);
-    setSaveError("");
-    setShowLeaveConfirm(false);
-    undoStackRef.current = [];
-    redoStackRef.current = [];
-    clipboardRef.current = null;
-    dragRef.current = null;
-    // Important: do not depend on selectedTableId.
-    // Selection changes must not reset unsaved draft table positions.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [area?.id, isOpen]);  useEffect(() => {
-    if (!area || !isOpen) return;
-    setFloorSizeDraft({
-      canvasSize: area.canvasSize || "standard",
-      canvasWidth: area.canvasWidth || 1200,
-      canvasHeight: area.canvasHeight || 720,
-    });
-  }, [area?.id, area?.canvasSize, area?.canvasWidth, area?.canvasHeight, isOpen]);
-  useEffect(() => {
-    if (!isOpen || !hasUnsavedChanges) return;
-    function handleBeforeUnload(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => {
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-    };
-  }, [isOpen, hasUnsavedChanges]);
-  useEffect(() => {
+  function getPointerAngle(
+    pointerClientX: number,
+    pointerClientY: number,
+    centerClientX: number,
+    centerClientY: number,
+  ) {
+    return (
+      (Math.atan2(
+        pointerClientY - centerClientY,
+        pointerClientX - centerClientX,
+      ) *
+        180) /
+      Math.PI
+    );
+  }  useEffect(() => {
     if (!isOpen) return;
     function handleLayoutShortcut(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       const isTyping =
         target?.tagName === "INPUT" ||
         target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT" ||
         target?.isContentEditable;
       if (isTyping) return;
       const key = event.key.toLowerCase();
@@ -409,11 +694,19 @@ const pinchStateRef = useRef<{
         void duplicateSelectedTable();
         return;
       }
+      if (hasModifier && key === "g") {
+        event.preventDefault();
+        setGridEnabled((current) => !current);
+        return;
+      }
+      if (hasModifier && key === "s") {
+        event.preventDefault();
+        setSnapEnabled((current) => !current);
+        return;
+      }
       if (event.key === "Delete" || event.key === "Backspace") {
         event.preventDefault();
-        if (selectedTable) {
-          deleteTableDraft(selectedTable);
-        }
+        requestSelectedDelete();
       }
     }
     window.addEventListener("keydown", handleLayoutShortcut);
@@ -423,13 +716,13 @@ const pinchStateRef = useRef<{
   }, [
     isOpen,
     selectedTable,
+    selectedLayoutItemId,
     draftTables,
     deletedTableIds,
     isCreating,
     isSaving,
     isDeleting,
-  ]);
-  useEffect(() => {
+  ]);  useEffect(() => {
   if (!isOpen) return;
 
   function handleKeyDown(event: KeyboardEvent) {
@@ -539,15 +832,42 @@ const pinchStateRef = useRef<{
     setLayoutItems((current) => current.filter((item) => item.id !== itemId));
     setSelectedLayoutItemId(null);
   }
+  function clearEditorSelection() {
+    setSelectedLayoutItemId(null);
+    setLocalSelectedTableId(null);
+    setActiveDragTableId(null);
+    setActiveResizeTableId(null);
+    setActiveRotateTableId(null);
+  }
   function selectTableInEditor(tableId: string) {
+    setSelectedLayoutItemId(null);
     setLocalSelectedTableId(tableId);
     onSelectTable(tableId);
+  }
+  function selectLayoutItemInEditor(itemId: string | null) {
+    if (!itemId) {
+      clearEditorSelection();
+      return;
+    }
+    setSelectedLayoutItemId(itemId);
+    setLocalSelectedTableId(null);
+    setActiveDragTableId(null);
+    setActiveResizeTableId(null);
+    setActiveRotateTableId(null);
+  }
+  function isEmptyEditorTarget(target: HTMLElement | null) {
+    if (!target) return false;
+    return !target.closest(
+      "button, input, textarea, select, [data-table-node='true'], [data-layout-object-node='true'], [data-layout-line-node='true'], [data-layout-control='true']",
+    );
   }
   function resetDraft() {
     if (isSaving || isCreating || isDeleting) return;
     undoStackRef.current = [];
     redoStackRef.current = [];
     setDraftTables(baselineTables.map((table) => normalizeTableToCanvas(table)));
+    setLayoutItems(baselineLayoutItems.map((item) => ({ ...item })));
+    setSelectedLayoutItemId(null);
     setDeletedTableIds([]);
     setLocalSelectedTableId(baselineTables[0]?.id || null);
     setSaveError("");
@@ -555,7 +875,7 @@ const pinchStateRef = useRef<{
   function updateDraftTable(
     tableId: string,
     patch: Partial<
-      Pick<RestaurantTable, "name" | "seats" | "shape" | "width" | "height" | "rotation">
+      Pick<RestaurantTable, "name" | "seats" | "shape" | "width" | "height" | "rotation" | "opacity" | "labelFontSize">
     >,
   ) {
     pushUndoSnapshot();
@@ -572,7 +892,7 @@ const pinchStateRef = useRef<{
               : table.name,
           seats:
             typeof patch.seats === "number"
-              ? clamp(Math.round(patch.seats), 1, 20)
+              ? clamp(Math.round(patch.seats), 0, 20)
               : table.seats,
           width:
             typeof patch.width === "number"
@@ -586,6 +906,18 @@ const pinchStateRef = useRef<{
             typeof patch.rotation === "number"
               ? normalizeRotation(patch.rotation)
               : table.rotation || 0,
+          opacity:
+            typeof patch.opacity === "number"
+              ? roundPercent(clamp(patch.opacity, 0, 100))
+              : table.opacity ?? 100,
+          labelFontSize:
+            typeof patch.labelFontSize === "number"
+              ? clamp(
+                  Math.round(patch.labelFontSize),
+                  MIN_TABLE_LABEL_FONT_SIZE,
+                  MAX_TABLE_LABEL_FONT_SIZE,
+                )
+              : table.labelFontSize ?? DEFAULT_TABLE_LABEL_FONT_SIZE,
         });
       }),
     );
@@ -670,6 +1002,9 @@ const pinchStateRef = useRef<{
         width: tablePreset?.width ?? DEFAULT_TABLE_SIZE,
         height: tablePreset?.height ?? DEFAULT_TABLE_SIZE,
         rotation: tablePreset?.rotation ?? 0,
+        opacity: tablePreset?.opacity ?? 100,
+        labelFontSize:
+          tablePreset?.labelFontSize ?? DEFAULT_TABLE_LABEL_FONT_SIZE,
       };
       const createdTable = await apiRequest<RestaurantTableApi>("/tables", {
         method: "POST",
@@ -694,6 +1029,9 @@ const pinchStateRef = useRef<{
         width: tablePreset?.width ?? DEFAULT_TABLE_SIZE,
         height: tablePreset?.height ?? DEFAULT_TABLE_SIZE,
         rotation: tablePreset?.rotation ?? 0,
+        opacity: tablePreset?.opacity ?? 100,
+        labelFontSize:
+          tablePreset?.labelFontSize ?? DEFAULT_TABLE_LABEL_FONT_SIZE,
         shape: tablePreset?.shape ?? "round",
         status: createdTable.status || "Free",
       };
@@ -751,7 +1089,33 @@ const pinchStateRef = useRef<{
       clipboardRef.current = null;
     }
   }
-  function cutSelectedTable() {
+  function requestSelectedDelete() {
+    if (isDeleting || isSaving || isCreating) return;
+    if (selectedLayoutItemId) {
+      setShowDeleteConfirm(true);
+      return;
+    }
+    if (selectedTable) {
+      if (!canDeleteTable(selectedTable)) {
+        setSaveError(
+          "Only Free tables can be deleted. Occupied or Reserved tables are locked.",
+        );
+        return;
+      }
+      setShowDeleteConfirm(true);
+    }
+  }
+  function confirmSelectedDelete() {
+    if (selectedLayoutItemId) {
+      deleteLayoutItem(selectedLayoutItemId);
+      setShowDeleteConfirm(false);
+      return;
+    }
+    if (selectedTable) {
+      deleteTableDraft(selectedTable);
+      setShowDeleteConfirm(false);
+    }
+  }  function cutSelectedTable() {
     if (!selectedTable) return;
     if (!canDeleteTable(selectedTable)) {
       setSaveError(
@@ -779,7 +1143,10 @@ const pinchStateRef = useRef<{
       width: sourceTable.width,
       height: sourceTable.height,
       rotation: sourceTable.rotation || 0,
-    };
+    opacity: sourceTable.opacity ?? 100,
+      labelFontSize:
+        sourceTable.labelFontSize ?? DEFAULT_TABLE_LABEL_FONT_SIZE,
+      };
     const createdTable = await apiRequest<RestaurantTableApi>("/tables", {
       method: "POST",
       body: JSON.stringify({
@@ -803,6 +1170,9 @@ const pinchStateRef = useRef<{
       width: sourceTable.width,
       height: sourceTable.height,
       rotation: sourceTable.rotation || 0,
+      opacity: sourceTable.opacity ?? 100,
+      labelFontSize:
+        sourceTable.labelFontSize ?? DEFAULT_TABLE_LABEL_FONT_SIZE,
       shape: sourceTable.shape,
       status: "Free",
     };
@@ -855,8 +1225,10 @@ const pinchStateRef = useRef<{
       setIsCreating(false);
     }
   }
+
+
   async function saveLayout() {
-    if (!hasUnsavedChanges || isSaving) return;
+    if (!area || !hasUnsavedChanges || isSaving) return;
     const invalidTable = draftTables.find((table) => !table.name.trim());
     if (invalidTable) {
       setSaveError("Table name cannot be empty.");
@@ -887,12 +1259,42 @@ const pinchStateRef = useRef<{
           name: table.name.trim(),
         }),
       );
+      const blocks = layoutItems.filter((item) => item.type === "block");
+      const lines = layoutItems.filter((item) => item.type === "line");
+      const texts = layoutItems.filter((item) => item.type === "text");
+      const zones = layoutItems.filter((item) => item.type === "zone");
+      await apiRequest(`/floor-areas/${area.id}/layout`, {
+        method: "PUT",
+        body: JSON.stringify({
+          canvasType: area.canvasSize || "standard",
+          canvasWidth: area.canvasWidth || 1200,
+          canvasHeight: area.canvasHeight || 720,
+          layoutObjects: layoutItems,
+          tables: savedTables,
+          blocks,
+          lines,
+          texts,
+          zones,
+          meta: {
+            source: "layout-editor",
+            savedAt: new Date().toISOString(),
+          },
+        }),
+      });
       setDraftTables(savedTables);
       setBaselineTables(savedTables);
+      setBaselineLayoutItems(layoutItems.map((item) => ({ ...item })));
       setDeletedTableIds([]);
       undoStackRef.current = [];
       redoStackRef.current = [];
       setShowLeaveConfirm(false);
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(
+          `softzeno-layout-objects:${area.id}`,
+          JSON.stringify(layoutItems),
+        );
+        storeTableLabelSizes(area.id, savedTables);
+      }
       window.dispatchEvent(new CustomEvent("softzeno:tables-layout-saved"));
     } catch (error) {
       const message =
@@ -917,6 +1319,8 @@ const pinchStateRef = useRef<{
   function discardAndClose() {
     setShowLeaveConfirm(false);
     setDraftTables(baselineTables.map((table) => normalizeTableToCanvas(table)));
+    setLayoutItems(baselineLayoutItems.map((item) => ({ ...item })));
+    setSelectedLayoutItemId(null);
     setDeletedTableIds([]);
     undoStackRef.current = [];
     redoStackRef.current = [];
@@ -970,11 +1374,13 @@ const pinchStateRef = useRef<{
       drag.startX + deltaXPercent,
       bounds.minX,
       bounds.maxX,
+      "x",
     );
     drag.latestY = snapPercent(
       drag.startY + deltaYPercent,
       bounds.minY,
       bounds.maxY,
+      "y",
     );
     if (drag.frameId !== null) return;
     drag.frameId = window.requestAnimationFrame(() => {
@@ -1148,11 +1554,17 @@ const pinchStateRef = useRef<{
       deltaClientY * Math.cos(rotationRadians);
     const deltaXPercent = (localDeltaX / canvasRect.width) * 100;
     const deltaYPercent = (localDeltaY / canvasRect.height) * 100;
-    resize.latestWidth = roundPercent(
-      clamp(resize.startWidth + deltaXPercent, MIN_TABLE_SIZE, MAX_TABLE_SIZE),
+    resize.latestWidth = snapPercent(
+      resize.startWidth + deltaXPercent,
+      MIN_TABLE_SIZE,
+      MAX_TABLE_SIZE,
+      "x",
     );
-    resize.latestHeight = roundPercent(
-      clamp(resize.startHeight + deltaYPercent, MIN_TABLE_SIZE, MAX_TABLE_SIZE),
+    resize.latestHeight = snapPercent(
+      resize.startHeight + deltaYPercent,
+      MIN_TABLE_SIZE,
+      MAX_TABLE_SIZE,
+      "y",
     );
     if (resize.frameId !== null) return;
     resize.frameId = window.requestAnimationFrame(() => {
@@ -1334,27 +1746,41 @@ const pinchStateRef = useRef<{
   className="toolbar-btn toolbar-violet hidden items-center gap-2 rounded-xl border px-3 py-2 text-[12px] font-bold transition disabled:cursor-not-allowed disabled:opacity-60 xl:inline-flex"
 >
   <Ruler className="h-3.5 w-3.5 text-purple-500 dark:text-purple-300" />
-  {canvasLabel} Ã‚Â· {canvasWidth}Ãƒâ€”{canvasHeight}
+  {canvasLabel} - {canvasWidth} x {canvasHeight} px
 </button>
-              <LayoutObjectAddMenu
+
+<LayoutObjectAddMenu
                 areaId={area.id}
                 items={layoutItems}
                 onItemsChange={setLayoutItems}
-                onSelectItem={(itemId) => {
-                        setSelectedLayoutItemId(itemId);
-                        if (itemId) setLocalSelectedTableId(null);
-                      }}
+                onSelectItem={selectLayoutItemInEditor}
                 snapEnabled={snapEnabled}
                 onAddTable={createTableFromPreset}
               />
-              <button
+                            {(selectedLayoutItem || selectedTable) ? (
+                <button
+                  type="button"
+                  disabled={isSaving || isCreating || isDeleting}
+                  onClick={requestSelectedDelete}
+                  className={[
+                    "toolbar-btn toolbar-danger layout-mobile-delete-btn hidden items-center gap-2 rounded-xl border px-3 py-2 text-[12px] font-bold transition",
+                    isSaving || isCreating || isDeleting
+                      ? "cursor-not-allowed opacity-50"
+                      : "",
+                  ].join(" ")}
+                  title={selectedLayoutItem ? "Delete selected object" : "Delete selected table"}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete
+                </button>
+              ) : null}<button
                 type="button"
                 disabled={
                   !hasUnsavedChanges || isSaving || isCreating || isDeleting
                 }
-                onClick={resetDraft}
+                onClick={() => setShowResetConfirm(true)}
                 className={[
-                  "toolbar-btn toolbar-amber inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-[12px] font-bold transition",
+                  "toolbar-btn toolbar-reset inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-[12px] font-bold transition",
                   hasUnsavedChanges && !isSaving && !isCreating && !isDeleting
                     ? ""
                     : "cursor-not-allowed opacity-50",
@@ -1454,19 +1880,19 @@ const pinchStateRef = useRef<{
                     >
                       <div
                         ref={canvasRef}
-                        className="layout-grid-canvas relative origin-top-left rounded-[24px] border border-slate-200/70 bg-white/72 shadow-[0_18px_45px_rgba(15,23,42,0.06)] ring-1 ring-white/70 dark:border-white/10 dark:bg-[rgba(9,17,32,0.70)] dark:shadow-[0_18px_42px_rgba(0,0,0,0.24)] dark:ring-white/5" data-layout-canvas="true"
+                        className="softzeno-floor-canvas layout-grid-canvas relative origin-top-left rounded-[24px] border" data-layout-canvas="true"
                         style={{
                           width: `${canvasWidth}px`,
                           height: `${canvasHeight}px`,
                           transform: `scale(${zoom})`,
                           transformOrigin: "top left",
                         
+                      backgroundColor: "var(--floor-canvas-bg)",
                       backgroundImage: gridEnabled
-                        ? "linear-gradient(to right, var(--sz-layout-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--sz-layout-grid-line) 1px, transparent 1px)"
-                        : undefined,
-                      backgroundSize: gridEnabled ? "40px 40px" : undefined,
+                        ? "linear-gradient(to right, var(--floor-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--floor-grid-line) 1px, transparent 1px)"
+                        : "none",
+                      backgroundSize: gridEnabled ? `${GRID_SIZE_PX}px ${GRID_SIZE_PX}px` : "auto",
                       backgroundPosition: "0 0",
-                      backgroundColor: "var(--sz-layout-canvas-bg)",
 }}
                       >
                     <LayoutObjectsLayer
@@ -1475,10 +1901,7 @@ const pinchStateRef = useRef<{
                       onItemsChange={setLayoutItems}
                       canvasRef={canvasRef}
                       selectedItemId={selectedLayoutItemId}
-                      onSelectItem={(itemId) => {
-                        setSelectedLayoutItemId(itemId);
-                        if (itemId) setLocalSelectedTableId(null);
-                      }}
+                      onSelectItem={selectLayoutItemInEditor}
                       snapEnabled={snapEnabled}
                     />
 
@@ -1512,6 +1935,7 @@ const pinchStateRef = useRef<{
                           width: `${tableVisualWidth}px`,
                           height: `${tableVisualHeight}px`,
                           outline: "0 solid transparent",
+                          zIndex: 30,
                         }}
                       >
                         <div
@@ -1519,6 +1943,7 @@ const pinchStateRef = useRef<{
                             className="absolute inset-0 z-[5] origin-center overflow-visible"
                             style={{
                               transform: `rotate(${normalizedTable.rotation || 0}deg)`,
+                            opacity: Math.max(0.05, Math.min(1, (normalizedTable.opacity ?? 100) / 100)),
                               transformOrigin: "center center",
                             }}
                           >
@@ -1551,10 +1976,35 @@ const pinchStateRef = useRef<{
                 </div>
           
               </section>
+              {(selectedTable || selectedLayoutItem) ? (
+                <button
+                  type="button"
+                  onClick={() => setMobilePropertiesOpen((current) => !current)}
+                  className="layout-mobile-properties-toggle lg:hidden"
+                  aria-expanded={mobilePropertiesOpen}
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                  <span>{mobilePropertiesOpen ? "Hide Panel" : "Properties"}</span>
+                </button>
+              ) : null}
               <aside
                 tabIndex={-1}
-                className="layout-properties-panel min-h-0 overflow-y-auto rounded-[22px] border border-slate-200/90 bg-white/94 p-4 shadow-none outline-none ring-0 backdrop-blur-xl [outline:0!important] focus:outline-none focus:ring-0 focus-visible:outline-none dark:border-white/10 dark:bg-[#070d18] dark:shadow-none [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300/80 [&::-webkit-scrollbar-track]:bg-transparent dark:[&::-webkit-scrollbar-thumb]:bg-white/18"
+                data-mobile-open={mobilePropertiesOpen ? "true" : "false"}
+                className="layout-properties-panel min-h-0 overflow-y-auto rounded-[22px] border border-slate-200/90 bg-white/94 p-3 shadow-none outline-none ring-0 backdrop-blur-xl [outline:0!important] focus:outline-none focus:ring-0 focus-visible:outline-none dark:border-white/10 dark:bg-[#070d18] dark:shadow-none [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300/80 [&::-webkit-scrollbar-track]:bg-transparent dark:[&::-webkit-scrollbar-thumb]:bg-white/18"
               >
+                <div className="layout-mobile-properties-header lg:hidden">
+                  <div>
+                    <p>Selected</p>
+                    <h3>{selectedLayoutItem ? "Object Properties" : "Table Properties"}</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMobilePropertiesOpen(false)}
+                    aria-label="Close properties panel"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
                 {selectedLayoutItem ? (
                   <LayoutObjectPropertiesPanel
                     item={selectedLayoutItem}
@@ -1576,7 +2026,7 @@ const pinchStateRef = useRef<{
                             isSaving ||
                             selectedTable.status !== "Free"
                           }
-                          onClick={() => deleteTableDraft(selectedTable)}
+                          onClick={() => requestSelectedDelete()}
                           className={[
                             "inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border text-[12px] font-black transition",
                             selectedTable.status === "Free"
@@ -1615,6 +2065,35 @@ const pinchStateRef = useRef<{
         onCancel={() => setShowLeaveConfirm(false)}
         onSave={saveLayout}
         onDiscard={discardAndClose}
+      />
+      <ConfirmActionModal
+        open={showResetConfirm}
+        tone="rose"
+        eyebrow="Reset Layout"
+        title="Reset layout changes?"
+        message="This will discard all unsaved table and object changes and restore the last saved layout."
+        confirmLabel="Reset Changes"
+        isBusy={isSaving || isCreating || isDeleting}
+        onCancel={() => setShowResetConfirm(false)}
+        onConfirm={() => {
+          resetDraft();
+          setShowResetConfirm(false);
+        }}
+      />
+      <ConfirmActionModal
+        open={showDeleteConfirm}
+        tone="red"
+        eyebrow="Delete Item"
+        title={selectedLayoutItem ? "Delete selected object?" : "Delete selected table?"}
+        message={
+          selectedLayoutItem
+            ? "This will remove the selected layout object. You can still cancel before saving."
+            : "This will remove the selected table from this layout. You can still cancel before saving."
+        }
+        confirmLabel={selectedLayoutItem ? "Delete Object" : "Delete Table"}
+        isBusy={isSaving || isCreating || isDeleting}
+        onCancel={() => setShowDeleteConfirm(false)}
+        onConfirm={confirmSelectedDelete}
       />
     </>
   );
@@ -1749,18 +2228,14 @@ function handleViewportWheel(event: React.WheelEvent<HTMLDivElement>) {
 function startViewportPan(event: React.PointerEvent<HTMLDivElement>) {
   const viewport = viewportRef.current;
   if (!viewport) return;
-
   const target = event.target as HTMLElement;
-
-  const isInteractive = Boolean(
-    target.closest("button, input, textarea, select, [data-table-node='true']"),
-  );
-
+  const isInteractive = !isEmptyEditorTarget(target);
+  if (event.button === 0 && !isInteractive && !isSpacePressedRef.current) {
+    clearEditorSelection();
+  }
   const shouldPan =
     event.button === 1 || isSpacePressedRef.current || event.button === 0;
-
   if (!shouldPan || isInteractive) return;
-
   event.preventDefault();
 
   panStateRef.current = {
@@ -1879,7 +2354,7 @@ function RotateGrip({
         "cursor-grab transition hover:scale-105 hover:border-violet-400 hover:bg-violet-50 active:cursor-grabbing active:scale-95",
         "dark:border-violet-300/35 dark:bg-slate-950/92 dark:text-violet-200 dark:shadow-[0_12px_28px_rgba(0,0,0,0.42)] dark:hover:bg-violet-500/14",
       ].join(" ")}
-      title="Drag to rotate table. Hold Shift to snap 15Ã‚Â°."
+      title="Drag to rotate table. Hold Shift to snap 15Â°."
     >
       <RotateCcw className="h-4.5 w-4.5" />
     </span>
@@ -1935,7 +2410,6 @@ function FloorSizeModal({
   onSave: () => void;
 }) {
   if (!open) return null;
-
   const presets: Array<{
     key: FloorCanvasSize;
     label: string;
@@ -1972,34 +2446,31 @@ function FloorSizeModal({
       height: 1200,
     },
   ];
-
   return (
-    <div className="fixed inset-0 z-[100000] grid place-items-center bg-black/75 px-4 backdrop-blur-sm">
-      <section className="w-full max-w-2xl overflow-hidden rounded-[28px] border border-white/10 bg-[rgba(11,11,18,0.96)] shadow-[0_28px_90px_rgba(0,0,0,0.55)]">
-        <div className="flex items-start justify-between gap-4 border-b border-white/10 p-5">
+    <div className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/35 px-4 backdrop-blur-sm dark:bg-black/75">
+      <section className="w-full max-w-2xl overflow-hidden rounded-[28px] border border-[var(--border)] bg-[var(--panel-strong)] text-[var(--foreground)] shadow-[0_28px_90px_rgba(15,23,42,0.20)] backdrop-blur-2xl dark:shadow-black/55">
+        <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] p-5">
           <div>
-            <p className="text-[11px] font-black uppercase tracking-[0.22em] text-purple-300">
+            <p className="text-[11px] font-black uppercase tracking-[0.22em] text-purple-500 dark:text-purple-300">
               Floor Size
             </p>
-            <h2 className="mt-1 text-xl font-black text-white">
+            <h2 className="mt-1 text-xl font-black text-[var(--foreground)]">
               Change Canvas Size
             </h2>
-            <p className="mt-1 text-sm font-medium text-white/45">
+            <p className="mt-1 text-sm font-medium text-[var(--muted)]">
               Tables keep their percentage positions. Only the floor shape
               changes.
             </p>
           </div>
-
           <button
             type="button"
             onClick={onCancel}
             disabled={isSaving}
-            className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-white/70 transition hover:bg-white/[0.08] disabled:opacity-60"
+            className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border)] bg-[var(--panel-soft)] text-[var(--muted)] transition hover:bg-[var(--panel-hover)] hover:text-[var(--foreground)] disabled:opacity-60"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-
         <div className="space-y-4 p-5">
           <div className="grid grid-cols-2 gap-3">
             {presets.map((preset) => (
@@ -2016,22 +2487,21 @@ function FloorSizeModal({
                 className={[
                   "rounded-2xl border p-4 text-left transition",
                   draft.canvasSize === preset.key
-                    ? "border-purple-400/40 bg-purple-500/15"
-                    : "border-white/10 bg-white/[0.035] hover:bg-white/[0.06]",
+                    ? "border-purple-400/45 bg-purple-500/14"
+                    : "border-[var(--border)] bg-[var(--panel-soft)] hover:bg-[var(--panel-hover)]",
                 ].join(" ")}
               >
-                <span className="block text-sm font-black text-white">
+                <span className="block text-sm font-black text-[var(--foreground)]">
                   {preset.label}
                 </span>
-                <span className="mt-1 block text-xs font-semibold text-white/45">
+                <span className="mt-1 block text-xs font-semibold text-[var(--muted)]">
                   {preset.description}
                 </span>
-                <span className="mt-3 inline-flex rounded-full border border-white/10 bg-black/20 px-2 py-1 text-[11px] font-bold text-white/50">
-                  {preset.width}Ãƒâ€”{preset.height}
+                <span className="mt-3 inline-flex rounded-full border border-[var(--border)] bg-[var(--panel)] px-2 py-1 text-[11px] font-bold text-[var(--muted)]">
+                  {preset.width} x {preset.height} px
                 </span>
               </button>
             ))}
-
             <button
               type="button"
               onClick={() =>
@@ -2043,23 +2513,22 @@ function FloorSizeModal({
               className={[
                 "col-span-2 rounded-2xl border p-4 text-left transition",
                 draft.canvasSize === "custom"
-                  ? "border-purple-400/40 bg-purple-500/15"
-                  : "border-white/10 bg-white/[0.035] hover:bg-white/[0.06]",
+                  ? "border-purple-400/45 bg-purple-500/14"
+                  : "border-[var(--border)] bg-[var(--panel-soft)] hover:bg-[var(--panel-hover)]",
               ].join(" ")}
             >
-              <span className="block text-sm font-black text-white">
+              <span className="block text-sm font-black text-[var(--foreground)]">
                 Custom Size
               </span>
-              <span className="mt-1 block text-xs font-semibold text-white/45">
+              <span className="mt-1 block text-xs font-semibold text-[var(--muted)]">
                 Set your own floor width and height.
               </span>
             </button>
           </div>
-
           {draft.canvasSize === "custom" ? (
             <div className="grid grid-cols-2 gap-3">
               <label>
-                <span className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-white/45">
+                <span className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
                   Width
                 </span>
                 <input
@@ -2073,12 +2542,11 @@ function FloorSizeModal({
                       canvasWidth: Number(event.target.value),
                     })
                   }
-                  className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 text-sm font-bold text-white outline-none focus:border-purple-400/45"
+                  className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--panel-soft)] px-3 text-sm font-bold text-[var(--foreground)] outline-none focus:border-purple-400/45"
                 />
               </label>
-
               <label>
-                <span className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-white/45">
+                <span className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
                   Height
                 </span>
                 <input
@@ -2092,33 +2560,30 @@ function FloorSizeModal({
                       canvasHeight: Number(event.target.value),
                     })
                   }
-                  className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 text-sm font-bold text-white outline-none focus:border-purple-400/45"
+                  className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--panel-soft)] px-3 text-sm font-bold text-[var(--foreground)] outline-none focus:border-purple-400/45"
                 />
               </label>
             </div>
           ) : null}
-
-          <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 px-4 py-3 text-[12px] font-semibold leading-5 text-amber-100/80">
+          <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 px-4 py-3 text-[12px] font-semibold leading-5 text-amber-700 dark:text-amber-200/85">
             Changing size keeps table positions as percentages, but the visible
             floor shape changes.
           </div>
         </div>
-
-        <div className="flex justify-end gap-2 border-t border-white/10 p-5">
+        <div className="flex justify-end gap-2 border-t border-[var(--border)] p-5">
           <button
             type="button"
             onClick={onCancel}
             disabled={isSaving}
-            className="h-11 rounded-2xl border border-white/10 bg-white/[0.04] px-5 text-sm font-bold text-white/70 transition hover:bg-white/[0.08] disabled:opacity-60"
+            className="h-11 rounded-2xl border border-[var(--border)] bg-[var(--panel-soft)] px-5 text-sm font-bold text-[var(--foreground)] transition hover:bg-[var(--panel-hover)] disabled:opacity-60"
           >
             Cancel
           </button>
-
           <button
             type="button"
             onClick={onSave}
             disabled={isSaving}
-            className="h-11 rounded-2xl border border-emerald-400/30 bg-emerald-500/14 px-5 text-sm font-bold text-emerald-300 transition hover:bg-emerald-500/22 disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-11 rounded-2xl border border-emerald-400/30 bg-emerald-500/12 px-5 text-sm font-bold text-emerald-600 transition hover:bg-emerald-500/18 disabled:cursor-not-allowed disabled:opacity-60 dark:text-emerald-300"
           >
             {isSaving ? "Saving..." : "Save Floor Size"}
           </button>
@@ -2127,7 +2592,6 @@ function FloorSizeModal({
     </div>
   );
 }
-
 function LeaveConfirmModal({
   open,
   isSaving,
@@ -2142,55 +2606,50 @@ function LeaveConfirmModal({
   onDiscard: () => void;
 }) {
   if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/[0.45] px-4 backdrop-blur-sm dark:bg-black/75">
-      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-amber-300/30 bg-white shadow-[0_30px_90px_rgba(15,23,42,0.24)] dark:border-amber-400/20 dark:bg-[var(--panel)] dark:shadow-black/60">
-        <div className="border-b border-amber-200/70 bg-gradient-to-br from-amber-50 via-white to-white px-5 py-4 dark:border-[var(--border)] dark:bg-amber-500/10">
+    <div className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/45 px-4 backdrop-blur-md dark:bg-black/76">
+      <div className="w-full max-w-md overflow-hidden rounded-[28px] border border-amber-300/35 bg-white text-slate-950 shadow-[0_28px_90px_rgba(15,23,42,0.24)] dark:border-amber-300/18 dark:bg-[#080d18] dark:text-white dark:shadow-black/60">
+        <div className="border-b border-slate-200/80 bg-gradient-to-br from-amber-50 to-white px-5 py-4 dark:border-white/10 dark:from-amber-500/10 dark:to-white/[0.03]">
           <div className="flex items-start gap-3">
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-amber-400/25 bg-amber-500/15 text-amber-500 dark:text-amber-300">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-amber-300/45 bg-amber-100 text-amber-600 dark:border-amber-300/25 dark:bg-amber-400/10 dark:text-amber-200">
               <AlertTriangle className="h-5 w-5" />
             </div>
-
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-500 dark:text-amber-300">
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-600 dark:text-amber-300">
                 Unsaved Layout
               </p>
-              <h3 className="mt-1 text-lg font-black text-[var(--foreground)]">
+              <h3 className="mt-1 text-lg font-black text-slate-950 dark:text-white">
                 Save your changes?
               </h3>
-              <p className="mt-1 text-[13px] leading-6 text-[var(--muted)]">
+              <p className="mt-1 text-[13px] font-semibold leading-6 text-slate-600 dark:text-slate-300/78">
                 You have unsaved table layout changes. Save them before leaving,
                 discard them, or continue editing.
               </p>
             </div>
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] bg-[var(--panel-soft)] px-5 py-4">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200/80 bg-slate-50 px-5 py-4 dark:border-white/10 dark:bg-white/[0.035]">
           <button
             type="button"
             disabled={isSaving}
             onClick={onCancel}
-            className="rounded-xl border border-[var(--border)] bg-[var(--panel)] px-4 py-2 text-[12px] font-bold text-[var(--foreground)] transition hover:bg-[var(--panel-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-[12px] font-black text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08]"
           >
             Cancel
           </button>
-
           <button
             type="button"
             disabled={isSaving}
             onClick={onDiscard}
-            className="rounded-xl border border-red-400/25 bg-red-500/10 px-4 py-2 text-[12px] font-bold text-red-500 transition hover:bg-red-500/18 disabled:cursor-not-allowed disabled:opacity-60 dark:text-red-300"
+            className="rounded-xl border border-red-300/45 bg-red-50 px-4 py-2 text-[12px] font-black text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-300/25 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/16"
           >
             Discard
           </button>
-
           <button
             type="button"
             disabled={isSaving}
             onClick={onSave}
-            className="rounded-xl border border-emerald-400/30 bg-emerald-500/12 px-4 py-2 text-[12px] font-bold text-emerald-500 transition hover:bg-emerald-500/18 disabled:cursor-not-allowed disabled:opacity-60 dark:text-emerald-300"
+            className="rounded-xl border border-emerald-300/45 bg-emerald-50 px-4 py-2 text-[12px] font-black text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-300/25 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/16"
           >
             {isSaving ? "Saving..." : "Save"}
           </button>
@@ -2199,3 +2658,91 @@ function LeaveConfirmModal({
     </div>
   );
 }
+function ConfirmActionModal({
+  open,
+  tone,
+  eyebrow,
+  title,
+  message,
+  confirmLabel,
+  isBusy,
+  onCancel,
+  onConfirm,
+}: {
+  open: boolean;
+  tone: "red" | "rose";
+  eyebrow: string;
+  title: string;
+  message: string;
+  confirmLabel: string;
+  isBusy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  if (!open) return null;
+  const isRed = tone === "red";
+  const accent = isRed
+    ? {
+        border: "border-red-300/45 dark:border-red-300/25",
+        iconBg: "bg-red-100 text-red-600 dark:bg-red-500/10 dark:text-red-300",
+        eyebrow: "text-red-600 dark:text-red-300",
+        button:
+          "border-red-300/45 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-300/25 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/16",
+      }
+    : {
+        border: "border-rose-300/45 dark:border-rose-300/25",
+        iconBg: "bg-rose-100 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300",
+        eyebrow: "text-rose-600 dark:text-rose-300",
+        button:
+          "border-rose-300/45 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-300/25 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/16",
+      };
+  return (
+    <div className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/45 px-4 backdrop-blur-md dark:bg-black/76">
+      <div className={["w-full max-w-md overflow-hidden rounded-[28px] border bg-white text-slate-950 shadow-[0_28px_90px_rgba(15,23,42,0.24)] dark:bg-[#080d18] dark:text-white dark:shadow-black/60", accent.border].join(" ")}>
+        <div className="border-b border-slate-200/80 bg-gradient-to-br from-slate-50 to-white px-5 py-4 dark:border-white/10 dark:from-white/[0.05] dark:to-white/[0.02]">
+          <div className="flex items-start gap-3">
+            <div className={["grid h-11 w-11 shrink-0 place-items-center rounded-2xl border", accent.border, accent.iconBg].join(" ")}>
+              {isRed ? <Trash2 className="h-5 w-5" /> : <RotateCcw className="h-5 w-5" />}
+            </div>
+            <div className="min-w-0">
+              <p className={["text-[10px] font-black uppercase tracking-[0.22em]", accent.eyebrow].join(" ")}>
+                {eyebrow}
+              </p>
+              <h3 className="mt-1 text-lg font-black text-slate-950 dark:text-white">
+                {title}
+              </h3>
+              <p className="mt-1 text-[13px] font-semibold leading-6 text-slate-600 dark:text-slate-300/78">
+                {message}
+              </p>
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200/80 bg-slate-50 px-5 py-4 dark:border-white/10 dark:bg-white/[0.035]">
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={onCancel}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-[12px] font-black text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08]"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={onConfirm}
+            className={["rounded-xl border px-4 py-2 text-[12px] font-black transition disabled:cursor-not-allowed disabled:opacity-60", accent.button].join(" ")}
+          >
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+
+
+
+
+
