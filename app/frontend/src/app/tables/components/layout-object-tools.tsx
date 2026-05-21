@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import {
   Armchair,
   Banknote,
@@ -73,6 +73,7 @@ type LayoutObjectsLayerProps = {
   areaId: string;
   items: FloorLayoutItem[];
   onItemsChange: Dispatch<SetStateAction<FloorLayoutItem[]>>;
+  onBeforeHistory?: () => void;
   canvasRef: RefObject<HTMLDivElement | null>;
   selectedItemId: string | null;
   onSelectItem: (itemId: string | null) => void;
@@ -332,7 +333,7 @@ export function LayoutObjectAddMenu({
                     onClick={() => setOpen(false)}
                     className="grid h-8 w-8 place-items-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-500 transition hover:bg-slate-100 hover:text-slate-950 dark:border-white/12 dark:bg-white/[0.08] dark:text-slate-300/80 dark:hover:bg-white/10 dark:hover:text-white"
                   >
-                    ×
+                    Ã—
                   </button>
                 </div>
                 <div className="mt-3 grid grid-cols-5 gap-1 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-1 dark:border-white/12 dark:bg-black/40">
@@ -410,6 +411,7 @@ export function LayoutObjectAddMenu({
 export function LayoutObjectsLayer({
   items,
   onItemsChange,
+  onBeforeHistory,
   canvasRef,
   selectedItemId,
   onSelectItem,
@@ -425,6 +427,7 @@ export function LayoutObjectsLayer({
     shiftKey: boolean;
   } | null>(null);
   function pushHistory(snapshot = items) {
+    onBeforeHistory?.();
     historyRef.current = [
       ...historyRef.current.slice(-24),
       snapshot.map((item) => ({ ...item })),
@@ -1460,7 +1463,7 @@ function ObjectRotateGrip({
         onPointerDown(event);
       }}
       className="absolute left-1/2 top-full z-30 mt-2 grid h-7 w-7 -translate-x-1/2 cursor-grab place-items-center rounded-full border border-violet-300/70 bg-white text-violet-700 shadow-[0_8px_24px_rgba(126,34,206,0.24)] transition hover:bg-violet-600 hover:text-white active:cursor-grabbing dark:border-white/12 dark:bg-black/85 dark:text-white/80"
-      title="Drag to rotate. Hold Shift to snap 15Â°."
+      title="Drag to rotate. Hold Shift to snap 15Ã‚Â°."
     >
       <RotateCcw className="h-3.5 w-3.5" />
     </button>
@@ -1502,7 +1505,27 @@ function PremiumObjectSlider({
   tone?: "violet" | "blue";
   onChange: (value: number) => void;
 }) {
-  const normalized = Math.max(min, Math.min(max, Math.round(Number(value) || min)));
+  const clampSliderValue = (nextValue: number) =>
+    Math.max(min, Math.min(max, Math.round(Number(nextValue) || min)));
+  const externalValue = clampSliderValue(value);
+  const [draftValue, setDraftValue] = useState(externalValue);
+  const isDraggingRef = useRef(false);
+  const frameRef = useRef<number | null>(null);
+  const latestValueRef = useRef(externalValue);
+  useEffect(() => {
+    if (!isDraggingRef.current) {
+      setDraftValue(externalValue);
+      latestValueRef.current = externalValue;
+    }
+  }, [externalValue]);
+  useEffect(() => {
+    return () => {
+      if (frameRef.current !== null) {
+        window.cancelAnimationFrame(frameRef.current);
+      }
+    };
+  }, []);
+  const normalized = clampSliderValue(draftValue);
   const percent = ((normalized - min) / Math.max(1, max - min)) * 100;
   const toneClass =
     tone === "blue"
@@ -1518,8 +1541,33 @@ function PremiumObjectSlider({
           fill: "from-violet-500 to-fuchsia-400",
           dot: "bg-violet-500 shadow-[0_0_0_4px_rgba(168,85,247,0.17)]",
         };
-  function update(nextValue: number) {
-    onChange(Math.max(min, Math.min(max, Math.round(Number(nextValue) || min))));
+  function emitSmooth(nextValue: number) {
+    latestValueRef.current = nextValue;
+    if (frameRef.current !== null) return;
+    frameRef.current = window.requestAnimationFrame(() => {
+      frameRef.current = null;
+      onChange(latestValueRef.current);
+    });
+  }
+  function commitValue(nextValue = latestValueRef.current) {
+    const committedValue = clampSliderValue(nextValue);
+    latestValueRef.current = committedValue;
+    setDraftValue(committedValue);
+    if (frameRef.current !== null) {
+      window.cancelAnimationFrame(frameRef.current);
+      frameRef.current = null;
+    }
+    onChange(committedValue);
+  }
+  function update(nextValue: number, commitNow = false) {
+    const next = clampSliderValue(nextValue);
+    latestValueRef.current = next;
+    setDraftValue(next);
+    if (commitNow) {
+      commitValue(next);
+      return;
+    }
+    emitSmooth(next);
   }
   return (
     <div className="premium-layout-slider rounded-2xl border border-slate-200/80 bg-white/80 px-2.5 py-2 shadow-sm shadow-slate-900/[0.03] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
@@ -1539,7 +1587,7 @@ function PremiumObjectSlider({
       <div className="mt-1.5 grid grid-cols-[22px_minmax(0,1fr)_22px] items-center gap-2">
         <button
           type="button"
-          onClick={() => update(normalized - step)}
+          onClick={() => update(normalized - step, true)}
           className="grid h-[22px] w-[22px] place-items-center rounded-lg border border-slate-200 bg-white text-[12px] font-black leading-none text-slate-500 transition hover:bg-slate-100 hover:text-slate-950 dark:border-white/10 dark:bg-white/[0.06] dark:text-white/60 dark:hover:bg-white/[0.1] dark:hover:text-white"
         >
           -
@@ -1560,13 +1608,27 @@ function PremiumObjectSlider({
             max={max}
             step={step}
             value={normalized}
+            onPointerDown={() => {
+              isDraggingRef.current = true;
+            }}
+            onPointerUp={(event) => {
+              isDraggingRef.current = false;
+              commitValue(Number(event.currentTarget.value));
+            }}
+            onBlur={(event) => {
+              isDraggingRef.current = false;
+              commitValue(Number(event.currentTarget.value));
+            }}
+            onKeyUp={(event) => {
+              commitValue(Number(event.currentTarget.value));
+            }}
             onChange={(event) => update(Number(event.target.value))}
             className="absolute inset-0 z-20 h-5 w-full cursor-pointer appearance-none bg-transparent opacity-0 outline-none"
           />
         </div>
         <button
           type="button"
-          onClick={() => update(normalized + step)}
+          onClick={() => update(normalized + step, true)}
           className="grid h-[22px] w-[22px] place-items-center rounded-lg border border-slate-200 bg-white text-[12px] font-black leading-none text-slate-500 transition hover:bg-slate-100 hover:text-slate-950 dark:border-white/10 dark:bg-white/[0.06] dark:text-white/60 dark:hover:bg-white/[0.1] dark:hover:text-white"
         >
           +
@@ -2219,22 +2281,22 @@ function getLayoutObjectFontSize(
   return Math.round(clampLayoutPercent(Math.min(base, cap), 6, 13) * 10) / 10;
 }function getBlockIcon(type: LayoutBlock["blockType"], iconKey?: string) {
   const key = normalizeIconKey(iconKey);
-  if (key === "cash" || key === "Ã°Å¸â€™Âµ") return Banknote;
-  if (key === "kitchen" || key === "Ã°Å¸ÂÂ³") return ChefHat;
-  if (key === "bar" || key === "Ã°Å¸ÂÂ·") return Wine;
-  if (key === "service" || key === "Ã°Å¸â€ºÅ½Ã¯Â¸Â") return Bell;
-  if (key === "entrance" || key === "Ã°Å¸Å¡Âª") return DoorOpen;
-  if (key === "exit" || key === "Ã¢â€ â€”Ã¯Â¸Â") return LogOut;
-  if (key === "washroom" || key === "Ã°Å¸Å¡Â»") return Bath;
-  if (key === "plant" || key === "tree" || key === "ðŸª´") return TreePine;
-  if (key === "pillar" || key === "Ã¢Â¬Â¤") return CircleDot;
-  if (key === "dj" || key === "Ã°Å¸Å½Â§") return Music2;
-  if (key === "stage" || key === "Ã°Å¸Å½Â¤") return Mic2;
-  if (key === "speaker" || key === "Ã°Å¸â€Å ") return Speaker;
-  if (key === "sofa" || key === "Ã°Å¸â€ºâ€¹Ã¯Â¸Â") return Armchair;
-  if (key === "receipt" || key === "Ã°Å¸Â§Â¾") return ReceiptText;
-  if (key === "smoking" || key === "Ã°Å¸Å¡Â¬") return Cigarette;
-  if (key === "custom" || key === "Ã¢Â­Â") return Star;
+  if (key === "cash" || key === "ÃƒÂ°Ã…Â¸Ã¢â‚¬â„¢Ã‚Âµ") return Banknote;
+  if (key === "kitchen" || key === "ÃƒÂ°Ã…Â¸Ã‚ÂÃ‚Â³") return ChefHat;
+  if (key === "bar" || key === "ÃƒÂ°Ã…Â¸Ã‚ÂÃ‚Â·") return Wine;
+  if (key === "service" || key === "ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂºÃ…Â½ÃƒÂ¯Ã‚Â¸Ã‚Â") return Bell;
+  if (key === "entrance" || key === "ÃƒÂ°Ã…Â¸Ã…Â¡Ã‚Âª") return DoorOpen;
+  if (key === "exit" || key === "ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â€ÃƒÂ¯Ã‚Â¸Ã‚Â") return LogOut;
+  if (key === "washroom" || key === "ÃƒÂ°Ã…Â¸Ã…Â¡Ã‚Â»") return Bath;
+  if (key === "plant" || key === "tree" || key === "Ã°Å¸ÂªÂ´") return TreePine;
+  if (key === "pillar" || key === "ÃƒÂ¢Ã‚Â¬Ã‚Â¤") return CircleDot;
+  if (key === "dj" || key === "ÃƒÂ°Ã…Â¸Ã…Â½Ã‚Â§") return Music2;
+  if (key === "stage" || key === "ÃƒÂ°Ã…Â¸Ã…Â½Ã‚Â¤") return Mic2;
+  if (key === "speaker" || key === "ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂÃ…Â ") return Speaker;
+  if (key === "sofa" || key === "ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂºÃ¢â‚¬Â¹ÃƒÂ¯Ã‚Â¸Ã‚Â") return Armchair;
+  if (key === "receipt" || key === "ÃƒÂ°Ã…Â¸Ã‚Â§Ã‚Â¾") return ReceiptText;
+  if (key === "smoking" || key === "ÃƒÂ°Ã…Â¸Ã…Â¡Ã‚Â¬") return Cigarette;
+  if (key === "custom" || key === "ÃƒÂ¢Ã‚Â­Ã‚Â") return Star;
   if (type === "kitchen") return ChefHat;
   if (type === "door") return DoorOpen;
   if (type === "bar") return Wine;
@@ -2285,6 +2347,7 @@ function toTitle(value: string) {
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
 }
+
 
 
 

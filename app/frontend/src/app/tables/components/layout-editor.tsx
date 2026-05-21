@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -48,6 +48,8 @@ type EditorSnapshot = {
   tables: RestaurantTable[];
   deletedIds: string[];
   selectedId: string | null;
+  layoutItems: FloorLayoutItem[];
+  selectedLayoutItemId: string | null;
 };
 type EditorClipboard = {
   table: RestaurantTable;
@@ -795,17 +797,30 @@ const pinchStateRef = useRef<{
       tables: draftTables.map((table) => ({ ...table })),
       deletedIds: [...deletedTableIds],
       selectedId: localSelectedTableId,
+      layoutItems: layoutItems.map((item) => ({ ...item })),
+      selectedLayoutItemId,
     };
   }
   function applySnapshot(snapshot: EditorSnapshot) {
     setDraftTables(snapshot.tables.map((table) => ({ ...table })));
     setDeletedTableIds([...snapshot.deletedIds]);
     setLocalSelectedTableId(snapshot.selectedId);
-    if (snapshot.selectedId) onSelectTable(snapshot.selectedId);
+    setLayoutItems((snapshot.layoutItems || []).map((item) => ({ ...item })));
+    setSelectedLayoutItemId(snapshot.selectedLayoutItemId || null);
+    if (snapshot.selectedId) {
+      onSelectTable(snapshot.selectedId);
+    }
   }
   function pushUndoSnapshot() {
     undoStackRef.current.push(getSnapshot());
     redoStackRef.current = [];
+  }
+  function setLayoutItemsWithUndo(
+    action: FloorLayoutItem[] | ((current: FloorLayoutItem[]) => FloorLayoutItem[]),
+  ) {
+    pushUndoSnapshot();
+    setSaveError("");
+    setLayoutItems(action);
   }
   function undoLayout() {
     const previous = undoStackRef.current.pop();
@@ -822,6 +837,8 @@ const pinchStateRef = useRef<{
     setSaveError("");
   }
   function updateLayoutItem(itemId: string, patch: Partial<FloorLayoutItem>) {
+    pushUndoSnapshot();
+    setSaveError("");
     setLayoutItems((current) =>
       current.map((item) =>
         item.id === itemId ? ({ ...item, ...patch } as FloorLayoutItem) : item,
@@ -829,6 +846,8 @@ const pinchStateRef = useRef<{
     );
   }
   function deleteLayoutItem(itemId: string) {
+    pushUndoSnapshot();
+    setSaveError("");
     setLayoutItems((current) => current.filter((item) => item.id !== itemId));
     setSelectedLayoutItemId(null);
   }
@@ -1752,7 +1771,7 @@ const pinchStateRef = useRef<{
 <LayoutObjectAddMenu
                 areaId={area.id}
                 items={layoutItems}
-                onItemsChange={setLayoutItems}
+                onItemsChange={setLayoutItemsWithUndo}
                 onSelectItem={selectLayoutItemInEditor}
                 snapEnabled={snapEnabled}
                 onAddTable={createTableFromPreset}
@@ -1899,6 +1918,7 @@ const pinchStateRef = useRef<{
                       areaId={area.id}
                       items={layoutItems}
                       onItemsChange={setLayoutItems}
+                      onBeforeHistory={pushUndoSnapshot}
                       canvasRef={canvasRef}
                       selectedItemId={selectedLayoutItemId}
                       onSelectItem={selectLayoutItemInEditor}

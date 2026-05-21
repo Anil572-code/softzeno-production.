@@ -6,6 +6,7 @@ type TableVisualProps = {
   widthPx: number;
   heightPx: number;
   compact?: boolean;
+  isResizing?: boolean;
 };
 type ChairPosition = {
   index: number;
@@ -17,10 +18,10 @@ type ChairPosition = {
   rotation: number;
 };
 type StatusTone = {
-  tableBorder: string;
-  tableFill: string;
-  tableGlow: string;
+  table: string;
+  text: string;
   chair: string;
+  chairShadow: string;
 };
 export function TableVisual({
   table,
@@ -28,27 +29,50 @@ export function TableVisual({
   widthPx,
   heightPx,
   compact = false,
+  isResizing = false,
 }: TableVisualProps) {
   const tone = getStatusTone(table.status);
-  const tableWidth = Math.max(36, widthPx * 0.66);
-  const tableHeight = Math.max(32, heightPx * 0.66);
-  const chairs = buildChairPositions({
-    seats: table.seats,
-    outerWidth: widthPx,
-    outerHeight: heightPx,
-    tableWidth,
-    tableHeight,
-  });
+  const shortOuter = Math.min(widthPx, heightPx);
+  const chairLong = clamp(shortOuter * 0.13, compact ? 6 : 8, compact ? 12 : 15);
+  const chairShort = clamp(chairLong * 0.46, compact ? 4 : 5, compact ? 7 : 8);
+  const chairGap = compact ? 0.15 : 0.45;
+  const edgePadding = chairShort + chairGap + (compact ? 1.4 : 2.2);
+  const tableWidth = Math.max(32, widthPx - edgePadding * 2);
+  const tableHeight = Math.max(28, heightPx - edgePadding * 2);
+  const chairs =
+    table.shape === "round"
+      ? buildRoundChairPositions({
+          seats: table.seats,
+          outerWidth: widthPx,
+          outerHeight: heightPx,
+          tableWidth,
+          tableHeight,
+          chairLong,
+          chairShort,
+          chairGap,
+        })
+      : buildRectangleChairPositions({
+          seats: table.seats,
+          outerWidth: widthPx,
+          outerHeight: heightPx,
+          tableWidth,
+          tableHeight,
+          chairLong,
+          chairShort,
+          chairGap,
+        });
   const fontSize = getTableNameFontSize({
     width: tableWidth,
     height: tableHeight,
     nameLength: table.name.length,
+    baseFontSize: table.labelFontSize ?? 16,
   });
   return (
     <div
       className={[
-        "relative select-none transition-transform duration-200",
-        selected ? "scale-[1.015]" : "scale-100",
+        "relative select-none",
+        isResizing ? "" : "transition-transform duration-150 ease-out",
+        selected && !isResizing ? "scale-[1.006]" : "scale-100",
       ].join(" ")}
       style={{
         width: `${widthPx}px`,
@@ -59,7 +83,8 @@ export function TableVisual({
         <span
           key={chair.index}
           className={[
-            "absolute z-[1] block border backdrop-blur-sm transition-all duration-200",
+            "absolute z-[4] block border",
+            isResizing ? "" : "transition-all duration-150 ease-out",
             tone.chair,
           ].join(" ")}
           style={{
@@ -69,35 +94,38 @@ export function TableVisual({
             top: `${chair.top}px`,
             borderRadius: `${chair.radius}px`,
             transform: `rotate(${chair.rotation}deg)`,
-            boxShadow:
-              "inset 0 1px 0 rgba(255,255,255,0.08), 0 4px 12px rgba(0,0,0,0.18)",
+            boxShadow: tone.chairShadow,
           }}
         />
       ))}
       <div
         className={[
-          "absolute left-1/2 top-1/2 z-[2] grid -translate-x-1/2 -translate-y-1/2 place-items-center overflow-hidden border-2 text-center transition-all duration-200",
+          "absolute left-1/2 top-1/2 z-[6] grid -translate-x-1/2 -translate-y-1/2 place-items-center overflow-hidden border text-center",
+          isResizing ? "" : "transition-all duration-150 ease-out",
           table.shape === "round" ? "rounded-full" : "rounded-[18px]",
-          tone.tableBorder,
-          tone.tableFill,
+          tone.table,
           selected
-            ? "shadow-[0_0_0_1px_rgba(255,255,255,0.18),0_0_24px_rgba(255,255,255,0.10)]"
-            : tone.tableGlow,
+            ? "ring-2 ring-violet-400/55 dark:ring-violet-300/40"
+            : "ring-0",
         ].join(" ")}
         style={{
           width: `${tableWidth}px`,
           height: `${tableHeight}px`,
-          padding: compact ? "2px" : "4px",
+          padding: compact ? "0px" : "1px",
         }}
       >
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_32%,rgba(255,255,255,0.055),transparent_42%)]" />
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.42),transparent_62%)] dark:bg-[linear-gradient(180deg,rgba(255,255,255,0.06),transparent_62%)]" />
         <span
-          className="relative z-10 max-w-full truncate px-1 font-bold leading-none tracking-tight text-white"
+          className={[
+            "relative z-10 block w-full max-w-full truncate px-0 text-center font-black leading-none tracking-[-0.04em]",
+            tone.text,
+          ].join(" ")}
           style={{
             fontSize: `${fontSize}px`,
-            textShadow: "0 1px 12px rgba(0,0,0,0.45)",
+            textShadow: "none",
+            whiteSpace: "nowrap",
+            lineHeight: 0.92,
           }}
-          title={table.name}
         >
           {table.name}
         </span>
@@ -108,257 +136,214 @@ export function TableVisual({
 function getStatusTone(status: RestaurantTable["status"]): StatusTone {
   if (status === "Occupied") {
     return {
-      tableBorder: "border-red-400/85",
-      tableFill:
-        "bg-[radial-gradient(circle_at_50%_40%,rgba(248,113,113,0.16),rgba(9,11,20,0.96)_62%)]",
-      tableGlow: "shadow-[0_0_24px_rgba(248,113,113,0.16)]",
-      chair: "border-red-400/70 bg-red-500/16 shadow-red-500/10",
+      table:
+        "border-rose-200 bg-[#fff1f2] text-rose-700 shadow-[0_10px_24px_rgba(244,63,94,0.11),inset_0_1px_0_rgba(255,255,255,0.90)] dark:border-rose-400/45 dark:bg-[#3a1320] dark:text-rose-100 dark:shadow-[0_14px_30px_rgba(127,29,29,0.24),inset_0_1px_0_rgba(255,255,255,0.055)]",
+      text: "text-rose-700 dark:text-rose-100",
+      chair:
+        "border-rose-300/80 bg-[#ffe4e6] dark:border-rose-300/40 dark:bg-[#5b1f2d]",
+      chairShadow:
+        "0 0 0 1px rgba(244,63,94,0.08), inset 0 1px 0 rgba(255,255,255,0.38)",
     };
-  }
-  if (status === "Reserved") {
+  }  if (status === "Reserved") {
     return {
-      tableBorder: "border-amber-400/85",
-      tableFill:
-        "bg-[radial-gradient(circle_at_50%_40%,rgba(251,191,36,0.16),rgba(9,11,20,0.96)_62%)]",
-      tableGlow: "shadow-[0_0_24px_rgba(251,191,36,0.16)]",
-      chair: "border-amber-400/70 bg-amber-500/16 shadow-amber-500/10",
+      table:
+        "border-amber-300 bg-[#fffbeb] text-amber-700 shadow-[0_10px_24px_rgba(245,158,11,0.14),inset_0_1px_0_rgba(255,255,255,0.90)] dark:border-amber-400/55 dark:bg-[#3b2a12] dark:text-amber-100 dark:shadow-[0_14px_30px_rgba(120,53,15,0.30),inset_0_1px_0_rgba(255,255,255,0.055)]",
+      text: "text-amber-700 dark:text-amber-100",
+      chair:
+        "border-amber-300/90 bg-[#fef3c7] dark:border-amber-300/45 dark:bg-[#5a3a16]",
+      chairShadow:
+        "0 0 0 1px rgba(245,158,11,0.08), inset 0 1px 0 rgba(255,255,255,0.42)",
     };
   }
   return {
-    tableBorder: "border-emerald-400/85",
-    tableFill:
-      "bg-[radial-gradient(circle_at_50%_40%,rgba(52,211,153,0.16),rgba(9,11,20,0.96)_62%)]",
-    tableGlow: "shadow-[0_0_24px_rgba(52,211,153,0.16)]",
-    chair: "border-emerald-400/70 bg-emerald-500/16 shadow-emerald-500/10",
+    table:
+      "border-emerald-300 bg-[#ecfdf5] text-emerald-700 shadow-[0_10px_24px_rgba(16,185,129,0.14),inset_0_1px_0_rgba(255,255,255,0.90)] dark:border-emerald-400/55 dark:bg-[#073d36] dark:text-emerald-100 dark:shadow-[0_14px_30px_rgba(6,78,59,0.30),inset_0_1px_0_rgba(255,255,255,0.055)]",
+    text: "text-emerald-700 dark:text-emerald-100",
+    chair:
+      "border-emerald-300/90 bg-[#d1fae5] dark:border-emerald-300/45 dark:bg-[#0d5a4d]",
+    chairShadow:
+      "0 0 0 1px rgba(16,185,129,0.08), inset 0 1px 0 rgba(255,255,255,0.42)",
   };
 }
 function getTableNameFontSize({
   width,
   height,
   nameLength,
+  baseFontSize = 16,
 }: {
   width: number;
   height: number;
   nameLength: number;
+  baseFontSize?: number;
 }) {
-  const base = Math.min(width, height);
-  if (nameLength >= 10) return clamp(base * 0.18, 9, 16);
-  if (nameLength >= 6) return clamp(base * 0.22, 10, 18);
-  return clamp(base * 0.3, 11, 24);
-}
-function buildChairPositions({
+  const safeWidth = Math.max(1, width);
+  const safeHeight = Math.max(1, height);
+  const safeLength = Math.max(1, nameLength);
+  const safeBase = clamp(
+    Number.isFinite(baseFontSize) ? baseFontSize : 16,
+    7,
+    72,
+  );
+  // Allow larger table labels, but keep them inside the table.
+  const widthCap = Math.max(7, (safeWidth - 2) / (safeLength * 0.46));
+  const heightCap = Math.max(7, safeHeight * 0.86);
+  const autoFit = clamp(Math.min(widthCap, heightCap), 7, 72);
+  return Math.round(Math.min(safeBase, autoFit) * 10) / 10;
+}function buildRoundChairPositions({
   seats,
   outerWidth,
   outerHeight,
   tableWidth,
   tableHeight,
+  chairLong,
+  chairShort,
+  chairGap,
 }: {
   seats: number;
   outerWidth: number;
   outerHeight: number;
   tableWidth: number;
   tableHeight: number;
+  chairLong: number;
+  chairShort: number;
+  chairGap: number;
 }): ChairPosition[] {
   const safeSeats = Math.max(0, Math.min(16, Math.floor(seats || 0)));
   if (safeSeats === 0) return [];
-  const chairLong = clamp(Math.min(outerWidth, outerHeight) * 0.145, 8, 15);
-  const chairShort = clamp(chairLong * 0.5, 4, 8);
-  const gap = clamp(Math.min(outerWidth, outerHeight) * 0.025, 2, 5);
   const centerX = outerWidth / 2;
   const centerY = outerHeight / 2;
-  if (safeSeats === 1) {
-    return [
-      createHorizontalChair({
-        index: 0,
-        x: centerX,
-        y: centerY - tableHeight / 2 - gap - chairShort,
-        chairLong,
-        chairShort,
-      }),
-    ];
-  }
-  if (safeSeats === 2) {
-    return [
-      createHorizontalChair({
-        index: 0,
-        x: centerX,
-        y: centerY - tableHeight / 2 - gap - chairShort,
-        chairLong,
-        chairShort,
-      }),
-      createHorizontalChair({
-        index: 1,
-        x: centerX,
-        y: centerY + tableHeight / 2 + gap,
-        chairLong,
-        chairShort,
-      }),
-    ];
-  }
-  const sideCounts = getSideCounts(safeSeats);
-  const chairs: ChairPosition[] = [];
-  addHorizontalSide({
-    chairs,
-    count: sideCounts.top,
-    side: "top",
-    centerX,
-    centerY,
-    tableWidth,
-    tableHeight,
-    chairLong,
-    chairShort,
-    gap,
-  });
-  addVerticalSide({
-    chairs,
-    count: sideCounts.right,
-    side: "right",
-    centerX,
-    centerY,
-    tableWidth,
-    tableHeight,
-    chairLong,
-    chairShort,
-    gap,
-  });
-  addHorizontalSide({
-    chairs,
-    count: sideCounts.bottom,
-    side: "bottom",
-    centerX,
-    centerY,
-    tableWidth,
-    tableHeight,
-    chairLong,
-    chairShort,
-    gap,
-  });
-  addVerticalSide({
-    chairs,
-    count: sideCounts.left,
-    side: "left",
-    centerX,
-    centerY,
-    tableWidth,
-    tableHeight,
-    chairLong,
-    chairShort,
-    gap,
-  });
-  return chairs;
-}
-function getSideCounts(seats: number) {
-  const counts = {
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-  };
-  if (seats === 3) {
+  const radiusX = tableWidth / 2 + chairShort / 2 + chairGap;
+  const radiusY = tableHeight / 2 + chairShort / 2 + chairGap;
+  return Array.from({ length: safeSeats }, (_, index) => {
+    const angle = -90 + (360 / safeSeats) * index;
+    const radian = (angle * Math.PI) / 180;
+    const chairCenterX = centerX + Math.cos(radian) * radiusX;
+    const chairCenterY = centerY + Math.sin(radian) * radiusY;
     return {
-      top: 1,
-      right: 1,
-      bottom: 0,
-      left: 1,
+      index,
+      left: chairCenterX - chairLong / 2,
+      top: chairCenterY - chairShort / 2,
+      width: chairLong,
+      height: chairShort,
+      radius: chairShort,
+      rotation: angle + 90,
     };
-  }
-  if (seats === 4) {
-    return {
-      top: 1,
-      right: 1,
-      bottom: 1,
-      left: 1,
-    };
-  }
-  const order: Array<keyof typeof counts> = ["top", "bottom", "right", "left"];
-  for (let index = 0; index < seats; index += 1) {
-    counts[order[index % order.length]] += 1;
-  }
-  return counts;
+  });
 }
-function addHorizontalSide({
-  chairs,
-  count,
-  side,
-  centerX,
-  centerY,
+function buildRectangleChairPositions({
+  seats,
+  outerWidth,
+  outerHeight,
   tableWidth,
   tableHeight,
   chairLong,
   chairShort,
-  gap,
+  chairGap,
 }: {
-  chairs: ChairPosition[];
-  count: number;
-  side: "top" | "bottom";
-  centerX: number;
-  centerY: number;
+  seats: number;
+  outerWidth: number;
+  outerHeight: number;
   tableWidth: number;
   tableHeight: number;
   chairLong: number;
   chairShort: number;
-  gap: number;
-}) {
-  if (count <= 0) return;
-  const spacing = tableWidth / (count + 1);
-  const baseY =
-    side === "top"
-      ? centerY - tableHeight / 2 - gap - chairShort
-      : centerY + tableHeight / 2 + gap;
-  for (let index = 0; index < count; index += 1) {
-    const x = centerX - tableWidth / 2 + spacing * (index + 1);
+  chairGap: number;
+}): ChairPosition[] {
+  const safeSeats = Math.max(0, Math.min(16, Math.floor(seats || 0)));
+  if (safeSeats === 0) return [];
+  const centerX = outerWidth / 2;
+  const centerY = outerHeight / 2;
+  const ratio = tableWidth / Math.max(1, tableHeight);
+  const isWide = ratio >= 1.75;
+  const isTall = ratio <= 0.58;
+  const sideCounts = getChairSideCounts({ seats: safeSeats, isWide, isTall });
+  const chairs: ChairPosition[] = [];
+  let index = 0;
+  for (const x of distribute(centerX, tableWidth, sideCounts.top)) {
     chairs.push(
       createHorizontalChair({
-        index: chairs.length,
+        index: index++,
         x,
-        y: baseY,
+        y: centerY - tableHeight / 2 - chairGap - chairShort,
         chairLong,
         chairShort,
       }),
     );
   }
-}
-function addVerticalSide({
-  chairs,
-  count,
-  side,
-  centerX,
-  centerY,
-  tableWidth,
-  tableHeight,
-  chairLong,
-  chairShort,
-  gap,
-}: {
-  chairs: ChairPosition[];
-  count: number;
-  side: "left" | "right";
-  centerX: number;
-  centerY: number;
-  tableWidth: number;
-  tableHeight: number;
-  chairLong: number;
-  chairShort: number;
-  gap: number;
-}) {
-  if (count <= 0) return;
-  const spacing = tableHeight / (count + 1);
-  const baseX =
-    side === "left"
-      ? centerX - tableWidth / 2 - gap - chairShort
-      : centerX + tableWidth / 2 + gap;
-  for (let index = 0; index < count; index += 1) {
-    const y = centerY - tableHeight / 2 + spacing * (index + 1);
+  for (const y of distribute(centerY, tableHeight, sideCounts.right)) {
     chairs.push(
       createVerticalChair({
-        index: chairs.length,
-        x: baseX,
+        index: index++,
+        x: centerX + tableWidth / 2 + chairGap,
         y,
         chairLong,
         chairShort,
       }),
     );
   }
+  for (const x of distribute(centerX, tableWidth, sideCounts.bottom)) {
+    chairs.push(
+      createHorizontalChair({
+        index: index++,
+        x,
+        y: centerY + tableHeight / 2 + chairGap,
+        chairLong,
+        chairShort,
+      }),
+    );
+  }
+  for (const y of distribute(centerY, tableHeight, sideCounts.left)) {
+    chairs.push(
+      createVerticalChair({
+        index: index++,
+        x: centerX - tableWidth / 2 - chairGap - chairShort,
+        y,
+        chairLong,
+        chairShort,
+      }),
+    );
+  }
+  return chairs.slice(0, safeSeats);
+}
+function getChairSideCounts({
+  seats,
+  isWide,
+  isTall,
+}: {
+  seats: number;
+  isWide: boolean;
+  isTall: boolean;
+}) {
+  const counts = { top: 0, right: 0, bottom: 0, left: 0 };
+  if (seats <= 0) return counts;
+  if (isWide) {
+    counts.top = Math.ceil(seats / 2);
+    counts.bottom = Math.floor(seats / 2);
+    return counts;
+  }
+  if (isTall) {
+    counts.left = Math.ceil(seats / 2);
+    counts.right = Math.floor(seats / 2);
+    return counts;
+  }
+  for (let index = 0; index < seats; index += 1) {
+    const side = index % 4;
+    if (side === 0) counts.top += 1;
+    if (side === 1) counts.right += 1;
+    if (side === 2) counts.bottom += 1;
+    if (side === 3) counts.left += 1;
+  }
+  return counts;
+}
+function distribute(center: number, length: number, count: number) {
+  if (count <= 0) return [];
+  if (count === 1) return [center];
+  const safePadding = Math.min(length * 0.22, 18);
+  const usable = Math.max(4, length - safePadding * 2);
+  const start = center - usable / 2;
+  return Array.from({ length: count }, (_, index) => {
+    return start + (usable * index) / (count - 1);
+  });
 }
 function createHorizontalChair({
   index,
@@ -407,5 +392,12 @@ function createVerticalChair({
   };
 }
 function clamp(value: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, value));
+  return Math.min(Math.max(value, min), max);
 }
+
+
+
+
+
+
+

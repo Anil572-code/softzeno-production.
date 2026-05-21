@@ -659,7 +659,7 @@ export default function TablesPage() {
               </h2>
               <p className="mt-0.5 truncate text-[11px] font-bold text-[var(--muted)]">
                 {viewMode === "map"
-                  ? currentAreaName + " · " + (editorArea?.canvasSize || "standard") + " · " + (editorArea?.canvasWidth || 1200) + "×" + (editorArea?.canvasHeight || 720)
+                  ? currentAreaName + " Ã‚Â· " + (editorArea?.canvasSize || "standard") + " Ã‚Â· " + (editorArea?.canvasWidth || 1200) + "Ãƒâ€”" + (editorArea?.canvasHeight || 720)
                   : "Quickly select tables from the current filter."}
               </p>
             </div>
@@ -1146,7 +1146,7 @@ function PreviewLayoutObject({
     return (
       <div
         className={[
-          "pointer-events-none absolute z-[45] grid h-full w-full select-none overflow-visible rounded-2xl border transition",
+          "pointer-events-none absolute z-[30] grid h-full w-full select-none overflow-visible rounded-2xl border transition",
           alignClass,
           item.background
             ? getPreviewTextBackgroundClass(item.color)
@@ -1203,7 +1203,7 @@ function PreviewLayoutObject({
   return (
     <div
       className={[
-        "pointer-events-none absolute z-[40] grid select-none place-items-center overflow-visible text-center transition",
+        "pointer-events-none absolute z-[30] grid select-none place-items-center overflow-visible text-center transition",
         iconOnly
           ? "h-full w-full rounded-xl border border-transparent bg-transparent p-0 shadow-none outline-none"
           : "h-full w-full rounded-[18px] border shadow-sm",
@@ -1486,10 +1486,10 @@ function PreviewLayoutObject({
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <p className="min-w-0 text-[11px] font-bold text-[var(--muted)]">
           <span className="font-black text-[var(--foreground)]">{areaName}</span>
-          <span className="mx-1.5 opacity-50">·</span>
+          <span className="mx-1.5 opacity-50">Ã‚Â·</span>
           {canvasLabel}
-          <span className="mx-1.5 opacity-50">·</span>
-          {canvasWidth}×{canvasHeight}
+          <span className="mx-1.5 opacity-50">Ã‚Â·</span>
+          {canvasWidth}Ãƒâ€”{canvasHeight}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex min-w-[220px] items-center gap-2 rounded-xl border border-[var(--border)] bg-white/75 px-3 py-2 shadow-sm shadow-slate-900/[0.03] dark:bg-[var(--panel-soft)]">
@@ -1578,7 +1578,15 @@ function PreviewLayoutObject({
           }}
         >
           {gridVisible ? (
-            <div className="softzeno-floor-grid pointer-events-none absolute inset-0 bg-[size:36px_36px]" />
+            <div
+              className="pointer-events-none absolute inset-0 z-[2]"
+              style={{
+                backgroundImage:
+                  "linear-gradient(to right, var(--floor-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--floor-grid-line) 1px, transparent 1px)",
+                backgroundSize: "36px 36px",
+                backgroundPosition: "0 0",
+              }}
+            />
           ) : null}
           <div className="softzeno-floor-canvas-overlay pointer-events-none absolute inset-0" />
           {zoneObjects.map((item) => (
@@ -1605,11 +1613,11 @@ function PreviewLayoutObject({
                   onSelect(normalizedTable.id);
                 }}
                 className={[
-                  "absolute z-20 touch-none select-none overflow-visible border-0 bg-transparent p-0 outline-none ring-0 transition-transform duration-150",
+                  "absolute z-[80] touch-none select-none overflow-visible border-0 bg-transparent p-0 outline-none ring-0 transition-transform duration-150",
                   "[outline:0!important] [box-shadow:none!important]",
                   "hover:-translate-y-0.5 focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0",
                   "focus:[outline:0!important] focus:[box-shadow:none!important] focus-visible:[outline:0!important] focus-visible:[box-shadow:none!important]",
-                  selected ? "z-30 scale-[1.01]" : "",
+                  selected ? "z-[90] scale-[1.01]" : "",
                 ].join(" ")}
                 style={{
                   left: `${normalizedTable.x}%`,
@@ -1705,7 +1713,7 @@ function TableCard({
           {table.name}
         </p>
         <p className="mt-1 truncate text-[11px] font-bold text-[var(--muted)]">
-          {table.seats} seats · {table.shape}
+          {table.seats} seats Ã‚Â· {table.shape}
         </p>
       </div>
       <div className="relative mt-4 flex items-center justify-between gap-2">
