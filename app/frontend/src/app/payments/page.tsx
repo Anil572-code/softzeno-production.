@@ -33,7 +33,7 @@ import {
   type WheelEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { apiRequest } from "../../services/api";
+import { api } from "../../services/api";
 import {
   ModalFooterActions,
   ModalInfoGrid,
@@ -230,6 +230,19 @@ type BackendPendingModalState = {
   message: string;
   action: BackendPendingAction;
 };
+type PaymentAuditLogRecord = {
+  id: string;
+  businessId?: string;
+  userId?: string | null;
+  userName?: string | null;
+  action: string;
+  entityType: string;
+  entityId: string;
+  reason?: string | null;
+  beforeData?: unknown;
+  afterData?: unknown;
+  createdAt: string;
+};
 /* ─── Local portal/input helpers ──────────────────────────────────────────── */
 function BodyPortal({ children }: { children: ReactNode }) {
   const [mounted, setMounted] = useState(false);
@@ -354,96 +367,7 @@ function toApiArray<T>(value: unknown): T[] {
   }
   return [];
 }
-const softzenoApi = {
-  async billingPayments() {
-    const response = await apiRequest<unknown>("/billing/payments");
-    return {
-      payments: toApiArray<BackendPaymentReceipt>(response),
-    };
-  },
-  async currentCashSession() {
-    const response = await apiRequest<unknown>("/billing/cash-sessions/current");
-    if (response && typeof response === "object" && !Array.isArray(response)) {
-      const record = response as {
-        session?: unknown;
-        currentSession?: unknown;
-        cashSession?: unknown;
-        payments?: unknown;
-        movements?: unknown;
-        data?: unknown;
-        items?: unknown;
-      };
-      return {
-        session: (record.session ||
-          record.currentSession ||
-          record.cashSession ||
-          null) as BackendCashSession | null,
-        payments: toApiArray<BackendPaymentReceipt>(
-          record.payments || record.data || record.items || [],
-        ),
-        movements: toApiArray<BackendCashMovement>(record.movements || []),
-      };
-    }
-    return {
-      session: (response || null) as BackendCashSession | null,
-      payments: [],
-      movements: [],
-    };
-  },
-  async cashSessions() {
-    const response = await apiRequest<unknown>("/billing/cash-sessions");
-    return {
-      sessions: toApiArray<BackendCashSession>(response),
-    };
-  },
-  async openCashSession(payload: { openingCash: number }) {
-    return apiRequest<BackendCashSession>("/billing/cash-sessions/open", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  },
-  async closeCashSession(payload: {
-    countedCash: number;
-    closeNote?: string;
-  }) {
-    return apiRequest<BackendCashSession>("/billing/cash-sessions/close", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  },
-  async markPaymentsSettled(payload: {
-    paymentIds: string[];
-    settlementReference: string;
-    bankName?: string;
-    settlementNote?: string;
-  }) {
-    return apiRequest<unknown>("/billing/payments/settle", {
-      method: "PATCH",
-      body: JSON.stringify(payload),
-    });
-  },
-  async createCashMovement(payload: CreateCashMovementPayload) {
-    return apiRequest<unknown>("/billing/cash-sessions/movements", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  },
-  async voidCashMovement(movementId: string, payload: { reason: string }) {
-    return apiRequest<unknown>(
-      `/billing/cash-sessions/movements/${movementId}/void`,
-      {
-        method: "PATCH",
-        body: JSON.stringify(payload),
-      },
-    );
-  },
-
-  async sourceBillReceipt(sourceReference: string) {
-    return apiRequest<PosBillReceipt>(
-      `/billing/invoices/source/${encodeURIComponent(sourceReference)}/receipt`,
-    );
-  },
-};
+const softzenoApi = api;
 /* ─── Payment helpers ─────────────────────────────────────────────────────── */
 function roundMoney(value: number | string | null | undefined) {
   const numericValue = toNumber(value);
@@ -2949,7 +2873,21 @@ function printCashDrawerStatement(
 /* ─── Main page ───────────────────────────────────────────────────────────── */
 
 export default function PaymentsPage() {
+  const paymentsPageTopRef = useRef<HTMLDivElement | null>(null);
   const [activeView, setActiveView] = useState<PaymentView>("Payments");
+  function switchPaymentView(nextView: PaymentView) {
+    setActiveView(nextView);
+    window.requestAnimationFrame(() => {
+      paymentsPageTopRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth",
+      });
+    });
+  }
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [isBackendLoading, setIsBackendLoading] = useState(true);
   const [backendError, setBackendError] = useState<string | null>(null);
@@ -3001,6 +2939,9 @@ export default function PaymentsPage() {
     tone: "success" | "warning" | "error" | "info";
     message: string;
   } | null>(null);
+  const [paymentAuditLogs, setPaymentAuditLogs] = useState<PaymentAuditLogRecord[]>([]);
+  const [isAuditLoading, setIsAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
   useEffect(() => {
     if (!pageNotice) return;
     const timeout = window.setTimeout(() => {
@@ -3009,7 +2950,9 @@ export default function PaymentsPage() {
     return () => {
       window.clearTimeout(timeout);
     };
-  }, [pageNotice]);  useEffect(() => {
+  }, [pageNotice]);
+
+  useEffect(() => {
     function handlePaymentsButtonFocusCleanup(event: PointerEvent) {
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
@@ -3046,6 +2989,25 @@ export default function PaymentsPage() {
       );
     } finally {
       setIsBackendLoading(false);
+    }
+  }, []);
+
+  const loadPaymentAuditLogs = useCallback(async () => {
+    try {
+      setIsAuditLoading(true);
+      setAuditError(null);
+      const response = await softzenoApi.paymentAuditLogs<{
+        logs?: PaymentAuditLogRecord[];
+      }>();
+      setPaymentAuditLogs(Array.isArray(response?.logs) ? response.logs : []);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Failed to load backend payment audit logs.";
+      setAuditError(message);
+    } finally {
+      setIsAuditLoading(false);
     }
   }, []);
   useEffect(() => {
@@ -3097,11 +3059,12 @@ export default function PaymentsPage() {
 
   async function loadInitialData() {
     try {
-      const [paymentsResponse, currentCashResponse, cashHistoryResponse] =
+      const [paymentsResponse, currentCashResponse, cashHistoryResponse, auditLogsResponse] =
         await Promise.all([
           softzenoApi.billingPayments(),
           softzenoApi.currentCashSession(),
           softzenoApi.cashSessions(),
+          softzenoApi.paymentAuditLogs<{ logs?: PaymentAuditLogRecord[] }>(),
         ]);
 
       if (!isMounted) return;
@@ -3118,6 +3081,9 @@ export default function PaymentsPage() {
         currentPayload.movements.map(mapBackendCashMovementToCashDrawerMovement),
       );
       setCashSessions(unwrapBackendCashSessionRows(cashHistoryResponse));
+      setPaymentAuditLogs(
+        Array.isArray(auditLogsResponse?.logs) ? auditLogsResponse.logs : [],
+      );
     } catch (error) {
       if (!isMounted) return;
 
@@ -3265,7 +3231,7 @@ export default function PaymentsPage() {
     setCountedCash("");
     setCloseNote("");
 
-    await Promise.all([loadCashDrawer(), loadBackendPayments()]);
+    await Promise.all([loadCashDrawer(), loadBackendPayments(), loadPaymentAuditLogs()]);
     setPageNotice({
       tone: "success",
       message: "Cash drawer opened and live backend data refreshed.",
@@ -3308,7 +3274,7 @@ async function handleCloseCashSession() {
     setCountedCash("");
     setCloseNote("");
 
-    await Promise.all([loadCashDrawer(), loadBackendPayments()]);
+    await Promise.all([loadCashDrawer(), loadBackendPayments(), loadPaymentAuditLogs()]);
     setPageNotice({
       tone: "success",
       message: "Cash drawer closed and payment records refreshed.",
@@ -3327,7 +3293,7 @@ async function handleCreateCashMovement(payload: CreateCashMovementPayload) {
     setCashDrawerError(null);
     setPageNotice(null);
     await softzenoApi.createCashMovement(payload);
-    await Promise.all([loadCashDrawer(), loadBackendPayments()]);
+    await Promise.all([loadCashDrawer(), loadBackendPayments(), loadPaymentAuditLogs()]);
     setPageNotice({
       tone: "success",
       message: `${payload.direction} saved and drawer expected cash refreshed.`,
@@ -3353,7 +3319,7 @@ async function handleVoidCashMovement(
     setCashDrawerError(null);
     setPageNotice(null);
     await softzenoApi.voidCashMovement(movement.id, { reason });
-    await Promise.all([loadCashDrawer(), loadBackendPayments()]);
+    await Promise.all([loadCashDrawer(), loadBackendPayments(), loadPaymentAuditLogs()]);
     setPageNotice({
       tone: "success",
       message: `${movement.direction} movement voided with backend reversal entry.`,
@@ -3473,15 +3439,15 @@ async function handleVoidCashMovement(
     const copy: Record<BackendPendingAction, BackendPendingModalState> = {
       refund: {
         action: "refund",
-        title: "Refund endpoint required",
+        title: "Refund action unavailable",
         message:
-          "Refund cannot be processed in frontend state. Add a backend refund endpoint with approval, journal/VAT reversal, and audit persistence before enabling this action.",
+          "Refund is handled by backend payment APIs with reason and audit persistence. Refresh payments and try again if this action is unavailable.",
       },
       void: {
         action: "void",
-        title: "Void endpoint required",
+        title: "Void action unavailable",
         message:
-          "Void cannot be processed in frontend state. Add a backend void endpoint with role approval, reversal record, and immutable audit log before enabling this action.",
+          "Void is handled by backend payment APIs with reason and audit persistence. Refresh payments and try again if this action is unavailable.",
       },
       settlement: {
         action: "settlement",
@@ -3497,9 +3463,9 @@ async function handleVoidCashMovement(
       },
       audit: {
         action: "audit",
-        title: "Audit endpoint required",
+        title: "Audit rules",
         message:
-          "Real audit logs must be loaded from backend. Frontend-only audit records are intentionally disabled.",
+          "Audit logs are loaded from backend PaymentAuditLog records. Refund, void, settlement, cash session, and payment actions must remain immutable and reviewable.",
       },
       settings: {
         action: "settings",
@@ -3521,15 +3487,41 @@ async function handleVoidCashMovement(
     setPageNotice(null);
     setActionConfirm({ payment, action });
   }
-  function confirmPaymentAction(reason: string) {
+  async function confirmPaymentAction(reason: string) {
     if (!actionConfirm) return;
     const { payment, action } = actionConfirm;
     const cleanReason = reason.trim();
     setActionConfirm(null);
-    openBackendPending(
-      action,
-      `Receipt: ${payment.receiptNumber}\nReason: ${cleanReason}`,
-    );
+    setBackendError(null);
+    setPageNotice(null);
+    try {
+      if (action === "void") {
+        await softzenoApi.voidPayment(payment.id, { reason: cleanReason });
+      } else {
+        await softzenoApi.refundPayment(payment.id, { reason: cleanReason });
+      }
+      await Promise.all([loadBackendPayments(), loadCashDrawer(), loadPaymentAuditLogs()]);
+      setSelectedPayment(null);
+      setPageNotice({
+        tone: "success",
+        message:
+          action === "void"
+            ? `Payment ${payment.receiptNumber} was voided and backend audit was saved.`
+            : `Payment ${payment.receiptNumber} was refunded and backend audit was saved.`,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : action === "void"
+            ? "Failed to void payment."
+            : "Failed to refund payment.";
+      setBackendError(message);
+      setPageNotice({
+        tone: "error",
+        message,
+      });
+    }
   }
   function confirmTopPaymentAction() {
     if (!topActionConfirm) return;
@@ -3543,7 +3535,7 @@ async function handleVoidCashMovement(
       printDailyPaymentSummary(totals, filteredPayments.length, filteredPayments);
       return;
     }
-    setActiveView("Settlement");
+    switchPaymentView("Settlement");
   }
   function isPosInvoicePaymentSource(source: unknown) {
   const normalized = String(source ?? "")
@@ -3606,7 +3598,11 @@ async function requestSourceBillReprint(payment: PaymentRecord) {
     });
   }
   return (
-    <div className="w-full min-w-0 pb-12 text-slate-950 dark:text-white">
+    <div
+      ref={paymentsPageTopRef}
+      data-softzeno-payments-page-top
+      className="w-full min-w-0 pb-12 text-slate-950 dark:text-white"
+    >
       <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <div className="flex items-center gap-3">
@@ -3627,6 +3623,7 @@ async function requestSourceBillReprint(payment: PaymentRecord) {
   onClick={() => {
     void loadBackendPayments();
     void loadCashDrawer();
+    void loadPaymentAuditLogs();
   }}
 >
             <RefreshCcw className="h-4 w-4" />
@@ -3703,7 +3700,7 @@ async function requestSourceBillReprint(payment: PaymentRecord) {
         <button
           key={item.key}
           type="button"
-          onClick={() => setActiveView(item.key)}
+          onClick={() => switchPaymentView(item.key)}
           className={`flex min-w-max items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-[13px] font-semibold transition duration-150 active:scale-[0.99] ${
             active
               ? tone.active
@@ -3782,7 +3779,7 @@ async function requestSourceBillReprint(payment: PaymentRecord) {
     cardCandidates={cardSettlementCandidates}
     onView={setSelectedPayment}
     onSettled={async () => {
-      await Promise.all([loadBackendPayments(), loadCashDrawer()]);
+      await Promise.all([loadBackendPayments(), loadCashDrawer(), loadPaymentAuditLogs()]);
       setPageNotice({
         tone: "success",
         message: "Selected QR/Card payments were marked settled and backend data refreshed.",
@@ -3795,6 +3792,10 @@ async function requestSourceBillReprint(payment: PaymentRecord) {
         <AuditWorkspace
           payments={payments}
           correctionPayments={correctionPayments}
+          auditLogs={paymentAuditLogs}
+          isAuditLoading={isAuditLoading}
+          auditError={auditError}
+          onReloadAuditLogs={loadPaymentAuditLogs}
           onBackendPending={() => openBackendPending("audit")}
           onView={setSelectedPayment}
           onReprint={(payment) => { setPageNotice(null); setReprintError(null); setReprintRequest({ payment, reason: "" }); }}
@@ -3808,10 +3809,11 @@ async function requestSourceBillReprint(payment: PaymentRecord) {
         <ReportsWorkspace
           totals={totals}
           paymentCount={payments.length}
-          onOpenPayments={() => setActiveView("Payments")}
-          onOpenCashDrawer={() => setActiveView("Cash Drawer")}
-          onOpenSettlement={() => setActiveView("Settlement")}
-          onOpenAudit={() => setActiveView("Audit")}
+          auditLogs={paymentAuditLogs}
+          onOpenPayments={() => switchPaymentView("Payments")}
+          onOpenCashDrawer={() => switchPaymentView("Cash Drawer")}
+          onOpenSettlement={() => switchPaymentView("Settlement")}
+          onOpenAudit={() => switchPaymentView("Audit")}
           onPrintSummary={() => setTopActionConfirm("print")}
           onExportPayments={() => setTopActionConfirm("export")}
         />
@@ -4424,8 +4426,8 @@ function PaymentActionConfirmModal({
       onClose={onClose}
       description={
         <span>
-          {helperText} This only confirms intent. Backend endpoint and audit
-          persistence are still required before final processing.
+          {helperText} This action will update the backend payment status and
+          save an immutable audit log with your reason.
         </span>
       }
       footer={
@@ -4493,8 +4495,8 @@ function PaymentActionConfirmModal({
             </p>
           ) : (
             <p className="mt-2 text-xs font-medium text-slate-400 dark:text-white/25">
-              Minimum 4 characters. This reason will be sent to backend/audit
-              when the endpoint is ready.
+              Minimum 4 characters. This reason will be saved in the backend
+              payment audit log.
             </p>
           )}
         </div>
@@ -4503,8 +4505,8 @@ function PaymentActionConfirmModal({
           tone={isVoid ? "danger" : "warning"}
         >
           {isVoid
-            ? "Void should not delete payment data. It should create a reversal and keep the original payment immutable for audit."
-            : "Refund should not be one-click. It needs reason, approval, reversal record, and audit trail."}
+            ? "Void will not delete payment data. The original payment remains immutable and the reason is saved in backend audit logs."
+            : "Refund requires a reason and saves refund metadata with backend audit history."}
         </ModalWarning>
       </div>
     </ProfessionalModal>
@@ -4868,7 +4870,7 @@ onSourceBillReprint: (payment: PaymentRecord) => void;
                 />
 
                 <IconBtn
-                  title="Refund backend pending"
+                  title="Refund payment"
                   onClick={() => onRefund(payment)}
                   icon={<RefreshCcw className="h-3.5 w-3.5" />}
                   disabled={
@@ -7064,6 +7066,10 @@ function SettlementConfirmModal({
 function AuditWorkspace({
   payments,
   correctionPayments,
+  auditLogs,
+  isAuditLoading,
+  auditError,
+  onReloadAuditLogs,
   onBackendPending,
   onView,
   onReprint,
@@ -7071,15 +7077,54 @@ function AuditWorkspace({
 }: {
   payments: PaymentRecord[];
   correctionPayments: PaymentRecord[];
+  auditLogs: PaymentAuditLogRecord[];
+  isAuditLoading: boolean;
+  auditError: string | null;
+  onReloadAuditLogs: () => void;
   onBackendPending: () => void;
   onView: (payment: PaymentRecord) => void;
   onReprint: (payment: PaymentRecord) => void;
   onSourceBillReprint: (payment: PaymentRecord) => void;
 }) {
   const [auditSearch, setAuditSearch] = useState("");
+  const [selectedAuditLog, setSelectedAuditLog] =
+    useState<PaymentAuditLogRecord | null>(null);
+  const [isSensitiveReviewOpen, setIsSensitiveReviewOpen] = useState(false);
   const [auditTypeFilter, setAuditTypeFilter] = useState<
-    "All" | "Corrections" | "Settlement Issues" | "Failed"
+    | "All"
+    | "Payment"
+    | "Settlement"
+    | "Cash Drawer"
+    | "Refund/Void"
   >("All");
+  const [auditDateFilter, setAuditDateFilter] =
+    useState<CashDateFilter>("All");
+  const [auditCustomDate, setAuditCustomDate] = useState("");  useEffect(() => {
+    if (!selectedAuditLog) return;
+    function handleAuditDetailEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setSelectedAuditLog(null);
+      }
+    }
+    window.addEventListener("keydown", handleAuditDetailEscape, true);
+    return () => {
+      window.removeEventListener("keydown", handleAuditDetailEscape, true);
+    };
+  }, [selectedAuditLog]);
+  useEffect(() => {
+    if (!isSensitiveReviewOpen) return;
+    function handleSensitiveReviewEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setIsSensitiveReviewOpen(false);
+      }
+    }
+    window.addEventListener("keydown", handleSensitiveReviewEscape, true);
+    return () => {
+      window.removeEventListener("keydown", handleSensitiveReviewEscape, true);
+    };
+  }, [isSensitiveReviewOpen]);
   const sensitivePayments = payments.filter(
     (payment) =>
       payment.status === "Failed" ||
@@ -7087,84 +7132,365 @@ function AuditWorkspace({
       payment.status === "Refunded" ||
       payment.settlementStatus === "Failed" ||
       payment.settlementStatus === "Disputed" ||
-      payment.voidReason ||
-      payment.refundReason,
+      Boolean(payment.voidReason) ||
+      Boolean(payment.refundReason),
   );
-  const filteredAuditRows = sensitivePayments.filter((payment) => {
+  const filteredAuditLogs = auditLogs.filter((log) => {
     const query = auditSearch.trim().toLowerCase();
+    const action = String(log.action ?? "");
+    const entityType = String(log.entityType ?? "");
+    const reason = String(log.reason ?? "");
+    const userName = String(log.userName ?? "");
+    const matchingPayment = payments.find(
+      (payment) => payment.id === log.entityId,
+    );
+    const beforeText =
+      log.beforeData === null || log.beforeData === undefined
+        ? ""
+        : JSON.stringify(log.beforeData);
+    const afterText =
+      log.afterData === null || log.afterData === undefined
+        ? ""
+        : JSON.stringify(log.afterData);
+    const afterData = log.afterData as
+      | {
+          receiptNumber?: string;
+          sourceReference?: string;
+          amount?: string | number;
+          status?: string;
+          settlementStatus?: string;
+          method?: string;
+          accountName?: string | null;
+          receivedByName?: string | null;
+        }
+      | undefined;
+    const searchableText = [
+      action,
+      entityType,
+      log.entityId,
+      reason,
+      userName,
+      beforeText,
+      afterText,
+      afterData?.receiptNumber,
+      afterData?.sourceReference,
+      afterData?.amount,
+      afterData?.status,
+      afterData?.settlementStatus,
+      afterData?.method,
+      afterData?.accountName,
+      afterData?.receivedByName,
+      matchingPayment?.id,
+      matchingPayment?.receiptNumber,
+      matchingPayment?.sourceReference,
+      matchingPayment?.source,
+      matchingPayment?.method,
+      matchingPayment?.amount,
+      matchingPayment?.status,
+      matchingPayment?.settlementStatus,
+      matchingPayment?.accountName,
+      matchingPayment?.receivedBy,
+      matchingPayment?.referenceNumber,
+      matchingPayment?.provider,
+      matchingPayment?.bankName,
+      matchingPayment?.voidReason,
+      matchingPayment?.refundReason,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    const searchTokens = query
+      .split(/\s+/)
+      .map((token) => token.trim())
+      .filter(Boolean);
     const matchesSearch =
-      !query ||
-      payment.receiptNumber.toLowerCase().includes(query) ||
-      payment.sourceReference.toLowerCase().includes(query) ||
-      payment.accountName?.toLowerCase().includes(query) ||
-      payment.receivedBy.toLowerCase().includes(query) ||
-      payment.status.toLowerCase().includes(query) ||
-      payment.settlementStatus.toLowerCase().includes(query);
+      searchTokens.length === 0 ||
+      searchTokens.every((token) => searchableText.includes(token));
     const matchesType =
       auditTypeFilter === "All" ||
-      (auditTypeFilter === "Corrections" &&
-        (payment.status === "Voided" ||
-          payment.status === "Refunded" ||
-          Boolean(payment.voidReason) ||
-          Boolean(payment.refundReason))) ||
-      (auditTypeFilter === "Settlement Issues" &&
-        (payment.settlementStatus === "Failed" ||
-          payment.settlementStatus === "Disputed")) ||
-      (auditTypeFilter === "Failed" && payment.status === "Failed");
-    return matchesSearch && matchesType;
+      (auditTypeFilter === "Payment" && action.startsWith("Payment")) ||
+      (auditTypeFilter === "Settlement" && action.includes("Settled")) ||
+      (auditTypeFilter === "Cash Drawer" && action.startsWith("CashSession")) ||
+      (auditTypeFilter === "Refund/Void" &&
+        (action.includes("Refund") || action.includes("Void")));
+    const matchesDate = matchesCashDateFilter(
+      log.createdAt,
+      auditDateFilter,
+      auditCustomDate,
+    );
+    return matchesSearch && matchesType && matchesDate;
   });
+  const actionTone = (action: string) => {
+    if (action.includes("Refund") || action.includes("Void")) {
+      return "border-red-200 bg-red-50 text-red-700 dark:border-red-400/20 dark:bg-red-500/[0.06] dark:text-red-300";
+    }
+    if (action.includes("Settled")) {
+      return "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/[0.06] dark:text-emerald-300";
+    }
+    if (action.startsWith("CashSession")) {
+      return "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-400/20 dark:bg-sky-500/[0.06] dark:text-sky-300";
+    }
+    return "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-400/20 dark:bg-violet-500/[0.06] dark:text-violet-300";
+  };
+  const getAuditAfterData = (log: PaymentAuditLogRecord) =>
+    log.afterData as
+      | {
+          receiptNumber?: string;
+          sourceReference?: string;
+          amount?: string | number;
+          status?: string;
+          settlementStatus?: string;
+          method?: string;
+        }
+      | undefined;
+  const csvEscape = (value: unknown) => {
+    const text =
+      value === null || value === undefined
+        ? ""
+        : typeof value === "object"
+          ? JSON.stringify(value)
+          : String(value);
+    return `"${text.replace(/"/g, '""')}"`;
+  };
+  const exportAuditCsv = () => {
+    const rows = filteredAuditLogs.map((log) => {
+      const matchingPayment = payments.find((payment) => payment.id === log.entityId);
+      const afterData = getAuditAfterData(log);
+      return [
+        log.createdAt,
+        log.action,
+        log.entityType,
+        log.entityId,
+        afterData?.receiptNumber || matchingPayment?.receiptNumber || "",
+        afterData?.method || matchingPayment?.method || "",
+        afterData?.amount ?? matchingPayment?.amount ?? "",
+        afterData?.status || matchingPayment?.status || "",
+        afterData?.settlementStatus || matchingPayment?.settlementStatus || "",
+        log.reason || "",
+        log.userName || "System",
+      ];
+    });
+    const csv = [
+      [
+        "Created At",
+        "Action",
+        "Entity Type",
+        "Entity ID",
+        "Receipt",
+        "Method",
+        "Amount",
+        "Status",
+        "Settlement",
+        "Reason",
+        "User",
+      ],
+      ...rows,
+    ]
+      .map((row) => row.map(csvEscape).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `softzeno-payment-audit-${stamp}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 500);
+  };
+  const printAuditReport = () => {
+    const rows = filteredAuditLogs
+      .map((log) => {
+        const matchingPayment = payments.find((payment) => payment.id === log.entityId);
+        const afterData = getAuditAfterData(log);
+        return `
+          <tr>
+            <td>${compactDate(log.createdAt)}</td>
+            <td>${log.action}</td>
+            <td>${log.entityType}</td>
+            <td>${afterData?.receiptNumber || matchingPayment?.receiptNumber || log.entityId}</td>
+            <td>${afterData?.status || matchingPayment?.status || "-"}</td>
+            <td>${afterData?.settlementStatus || matchingPayment?.settlementStatus || "-"}</td>
+            <td>${afterData?.amount !== undefined ? formatMoney(afterData.amount) : matchingPayment ? formatMoney(matchingPayment.amount) : "-"}</td>
+            <td>${log.reason || "-"}</td>
+            <td>${log.userName || "System"}</td>
+          </tr>
+        `;
+      })
+      .join("");
+    const win = window.open("", "_blank", "width=900,height=700");
+    if (!win) return;
+    win.document.write(`
+      <!doctype html>
+      <html>
+        <head>
+          <title>Softzeno Payment Audit Report</title>
+          <style>
+            body {
+              font-family: Arial, sans-serif;
+              padding: 24px;
+              color: #111827;
+            }
+            h1 {
+              margin: 0 0 4px;
+              font-size: 22px;
+            }
+            .muted {
+              color: #6b7280;
+              font-size: 12px;
+              margin-bottom: 18px;
+            }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              font-size: 11px;
+            }
+            th, td {
+              border: 1px solid #e5e7eb;
+              padding: 7px;
+              text-align: left;
+              vertical-align: top;
+            }
+            th {
+              background: #f9fafb;
+              font-size: 10px;
+              text-transform: uppercase;
+              letter-spacing: .08em;
+            }
+            @media print {
+              button {
+                display: none;
+              }
+            }
+          </style>
+        </head>
+        <body>
+          <h1>Softzeno Payment Audit Report</h1>
+          <div class="muted">
+            Generated ${new Date().toLocaleString()} · ${filteredAuditLogs.length} rows
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Action</th>
+                <th>Entity</th>
+                <th>Receipt / ID</th>
+                <th>Status</th>
+                <th>Settlement</th>
+                <th>Amount</th>
+                <th>Reason</th>
+                <th>User</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <script>
+            window.onload = function () {
+              window.print();
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    win.document.close();
+  };
+  const JsonBlock = ({
+    title,
+    value,
+  }: {
+    title: string;
+    value: unknown;
+  }) => (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-black/20">
+      <p className="mb-2 text-[11px] font-black uppercase tracking-[0.18em] text-slate-400 dark:text-white/30">
+        {title}
+      </p>
+      <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-white p-3 text-[11px] font-semibold leading-relaxed text-slate-700 dark:bg-black/30 dark:text-white/60">
+        {JSON.stringify(value ?? {}, null, 2)}
+      </pre>
+    </div>
+  );
   return (
     <section className="mt-4 space-y-4">
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[0.7fr_1.3fr]">
-        <Card
-          eyebrow="Audit Control"
-          eyebrowTone="purple"
-          title="Read-only Payment Audit"
-          subtitle="Frontend shows sensitive backend payment states only. Real immutable audit logs must come from backend."
-        >
-          <div className="grid grid-cols-2 gap-2.5">
-            <StatTile label="Payment Records" value={String(payments.length)} />
-            <StatTile
-              label="Sensitive Records"
-              value={String(sensitivePayments.length)}
-              danger={sensitivePayments.length > 0}
-            />
-            <StatTile
-              label="Corrections"
-              value={String(correctionPayments.length)}
-              danger={correctionPayments.length > 0}
-            />
-            <StatTile label="Audit Endpoint" value="Pending" danger />
-          </div>
-          <div className="mt-4 rounded-xl border border-amber-200/70 bg-amber-50/70 p-4 dark:border-amber-400/15 dark:bg-amber-500/[0.06]">
-            <div className="flex items-start gap-3">
-              <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <div>
-                <p className="text-sm font-black text-slate-800 dark:text-white">
-                  Audit backend boundary
-                </p>
-                <p className="mt-1 text-xs font-semibold leading-5 text-amber-700 dark:text-amber-300">
-                  Refunds, voids, reprints, drawer close, settlement changes,
-                  exports, and report prints should be stored as immutable backend
-                  audit logs.
-                </p>
-              </div>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[0.7fr_1.3fr] xl:items-start">
+        <div className="xl:sticky xl:top-24">
+          <Card
+            eyebrow="Audit Control"
+            eyebrowTone="purple"
+            title="Backend Payment Audit"
+            subtitle="Real immutable payment audit logs loaded from backend PaymentAuditLog records."
+          >
+            <div className="grid grid-cols-2 gap-2.5">
+              <StatTile label="Payment Records" value={String(payments.length)} />
+              <StatTile
+                label="Audit Logs"
+                value={String(auditLogs.length)}
+                danger={auditLogs.length === 0}
+              />
+              <StatTile
+                label="Sensitive Records"
+                value={String(sensitivePayments.length)}
+                danger={sensitivePayments.length > 0}
+              />
+              <StatTile
+                label="Corrections"
+                value={String(correctionPayments.length)}
+                danger={correctionPayments.length > 0}
+              />
             </div>
-          </div>
-          <div className="mt-4">
-            <Btn variant="secondary" onClick={onBackendPending}>
-              <FileSpreadsheet className="h-4 w-4" />
-              View Backend Requirement
-            </Btn>
-          </div>
-        </Card>
+            <div className="mt-4 grid grid-cols-1 gap-2">
+              <Btn variant="secondary" onClick={onReloadAuditLogs}>
+                <RefreshCcw
+                  className={`h-4 w-4 ${isAuditLoading ? "animate-spin" : ""}`}
+                />
+                Reload Audit Logs
+              </Btn>
+              <Btn variant="secondary" onClick={exportAuditCsv}>
+                <FileSpreadsheet className="h-4 w-4" />
+                Export Audit CSV
+              </Btn>
+              <Btn variant="secondary" onClick={printAuditReport}>
+                <Printer className="h-4 w-4" />
+                Print Audit Report
+              </Btn>
+              <button
+                type="button"
+                onClick={() => setIsSensitiveReviewOpen(true)}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-400/25 bg-red-500/[0.08] px-4 text-sm font-black text-red-400 transition hover:border-red-400/45 hover:bg-red-500/[0.12] active:scale-[0.98] dark:border-red-400/20 dark:bg-red-500/[0.07] dark:text-red-300 dark:hover:bg-red-500/[0.11]"
+              >
+                <AlertTriangle className="h-4 w-4" />
+                <span>Sensitive Review</span>
+                <span className="rounded-full border border-red-400/25 bg-red-500/[0.10] px-2 py-0.5 text-[11px] font-black text-red-300">
+                  {sensitivePayments.length}
+                </span>
+              </button>
+              <Btn variant="purple" onClick={onBackendPending}>
+                <FileSpreadsheet className="h-4 w-4" />
+                Audit Rules
+              </Btn>
+            </div>
+            {auditError ? (
+              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 dark:border-red-400/20 dark:bg-red-500/[0.06] dark:text-red-300">
+                {auditError}
+              </div>
+            ) : null}
+          </Card>
+        </div>
+
         <Card
-          eyebrow="Review Queue"
-          eyebrowTone="red"
-          title="Sensitive Payment Records"
-          subtitle="Only records needing review are shown here. No edit or delete actions are allowed in Audit."
+          eyebrow="Immutable Logs"
+          eyebrowTone="cyan"
+          title="Payment Audit Log Timeline"
+          subtitle="Void, refund, settlement, payment creation, and cash session changes from backend."
+          headerRight={
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-black text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/40">
+              {filteredAuditLogs.length} rows
+            </span>
+          }
         >
-          <div className="mb-3 grid grid-cols-1 gap-2.5 md:grid-cols-[1fr_220px]">
+          <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-[1fr_180px_180px_auto]">
             <div className="flex h-11 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 transition focus-within:border-violet-400 focus-within:bg-white focus-within:ring-3 focus-within:ring-violet-500/10 dark:border-white/10 dark:bg-white/[0.03] dark:focus-within:border-violet-400/40 dark:focus-within:bg-white/[0.05]">
               <Search className="h-4 w-4 shrink-0 text-slate-400 dark:text-white/25" />
               <HydrationSafeInput
@@ -7172,83 +7498,346 @@ function AuditWorkspace({
                 onChange={(event: ChangeEvent<HTMLInputElement>) =>
                   setAuditSearch(event.target.value)
                 }
-                placeholder="Search audit receipts, source refs, users..."
+                placeholder="Search action, entity, reason, user..."
                 className="w-full bg-transparent text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400/70 dark:text-white dark:placeholder:text-white/25"
               />
             </div>
-            <SelectMenu<"All" | "Corrections" | "Settlement Issues" | "Failed">
+            <SelectMenu
               label=""
               value={auditTypeFilter}
               options={[
-                { label: "All review records", value: "All" },
-                { label: "Corrections", value: "Corrections" },
-                { label: "Settlement Issues", value: "Settlement Issues" },
-                { label: "Failed Payments", value: "Failed" },
+                { label: "All logs", value: "All" },
+                { label: "Payment", value: "Payment" },
+                { label: "Settlement", value: "Settlement" },
+                { label: "Cash Drawer", value: "Cash Drawer" },
+                { label: "Refund / Void", value: "Refund/Void" },
               ]}
-              onChange={setAuditTypeFilter}
+              onChange={(value) =>
+                setAuditTypeFilter(
+                  value as
+                    | "All"
+                    | "Payment"
+                    | "Settlement"
+                    | "Cash Drawer"
+                    | "Refund/Void",
+                )
+              }
+            />            <PaymentDateFilterDropdown
+              value={auditDateFilter}
+              customDate={auditCustomDate}
+              onChange={setAuditDateFilter}
+              onCustomDateChange={setAuditCustomDate}
             />
+            <button
+              type="button"
+              onClick={() => {
+                setAuditSearch("");
+                setAuditTypeFilter("All");
+                setAuditDateFilter("All");
+                setAuditCustomDate("");
+              }}
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-600 transition hover:bg-slate-50 active:scale-[0.98] dark:border-white/10 dark:bg-white/[0.04] dark:text-white/55 dark:hover:bg-white/[0.07]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset
+            </button>
           </div>
-          <div className="space-y-2">
-            {filteredAuditRows.slice(0, 20).map((payment) => (
-              <div
-                key={payment.id}
-                className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-white/[0.05] dark:bg-white/[0.02]"
-              >
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <StatusBadge status={payment.status} />
-                      <StatusBadge status={payment.settlementStatus} />
-                    </div>
-                    <p className="mt-2 truncate text-sm font-black text-slate-900 dark:text-white">
-                      {payment.receiptNumber}
-                    </p>
-                    <p className="mt-0.5 truncate text-xs font-semibold text-slate-400 dark:text-white/30">
-                      {payment.source} · {payment.sourceReference} ·{" "}
-                      {compactDate(payment.receivedAt)}
-                    </p>
-                    {payment.voidReason || payment.refundReason ? (
-                      <p className="mt-1 line-clamp-2 text-xs font-semibold text-red-600 dark:text-red-300">
-                        {payment.voidReason || payment.refundReason}
+          <div className="mt-4 space-y-2.5">
+            {isAuditLoading ? (
+              <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm font-bold text-sky-700 dark:border-sky-400/20 dark:bg-sky-500/[0.06] dark:text-sky-300">
+                Loading backend audit logs…
+              </div>
+            ) : null}
+            {filteredAuditLogs.map((log) => {
+              const matchingPayment = payments.find(
+                (payment) => payment.id === log.entityId,
+              );
+              const afterData = getAuditAfterData(log);
+              return (
+                <div
+                  key={log.id}
+                  className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-white/[0.05] dark:bg-white/[0.02]"
+                >
+                  <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-black ${actionTone(
+                            log.action,
+                          )}`}
+                        >
+                          {log.action}
+                        </span>
+                        <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/40">
+                          {log.entityType}
+                        </span>
+                      </div>
+                      <p className="mt-2 truncate text-sm font-black text-slate-900 dark:text-white">
+                        {afterData?.receiptNumber ||
+                          matchingPayment?.receiptNumber ||
+                          log.entityId}
                       </p>
-                    ) : null}
+                      <p className="mt-1 text-xs font-semibold text-slate-400 dark:text-white/30">
+                        {compactDate(log.createdAt)} · {log.userName || "System"}
+                      </p>
+                      {log.reason ? (
+                        <p className="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-black/20 dark:text-white/55">
+                          {log.reason}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                      <IconBtn
+                        title="View audit log detail"
+                        onClick={() => setSelectedAuditLog(log)}
+                        icon={<Eye className="h-3.5 w-3.5" />}
+                      />
+                      {matchingPayment ? (
+                        <>
+                          <IconBtn
+                            title="View payment"
+                            onClick={() => onView(matchingPayment)}
+                            icon={<ReceiptText className="h-3.5 w-3.5" />}
+                          />
+                          <IconBtn
+                            title="View original POS bill"
+                            onClick={() => onSourceBillReprint(matchingPayment)}
+                            icon={<FileSpreadsheet className="h-3.5 w-3.5" />}
+                          />
+                          <IconBtn
+                            title="Print payment receipt"
+                            onClick={() => onReprint(matchingPayment)}
+                            icon={<Printer className="h-3.5 w-3.5" />}
+                          />
+                        </>
+                      ) : null}
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center justify-end gap-1">
-                    <IconBtn
-                      title="View detail"
-                      onClick={() => onView(payment)}
-                      icon={<Eye className="h-3.5 w-3.5" />}
-                    />
-                    <IconBtn
-                      title="View original POS bill"
-                      onClick={() => onSourceBillReprint(payment)}
-                      icon={<ReceiptText className="h-3.5 w-3.5" />}
-                    />
-                    <IconBtn
-                      title="Print payment receipt"
-                      onClick={() => onReprint(payment)}
-                      icon={<Printer className="h-3.5 w-3.5" />}
-                    />
+                  <div className="mt-3 grid grid-cols-2 gap-2 text-xs md:grid-cols-4">
+                    <div>
+                      <p className="font-bold text-slate-400 dark:text-white/25">
+                        Entity ID
+                      </p>
+                      <p className="mt-0.5 truncate font-black text-slate-700 dark:text-white/65">
+                        {log.entityId}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-bold text-slate-400 dark:text-white/25">
+                        Status
+                      </p>
+                      <p className="mt-0.5 truncate font-black text-slate-700 dark:text-white/65">
+                        {afterData?.status || matchingPayment?.status || "—"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-bold text-slate-400 dark:text-white/25">
+                        Settlement
+                      </p>
+                      <p className="mt-0.5 truncate font-black text-slate-700 dark:text-white/65">
+                        {afterData?.settlementStatus ||
+                          matchingPayment?.settlementStatus ||
+                          "—"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-bold text-slate-400 dark:text-white/25">
+                        Amount
+                      </p>
+                      <p className="mt-0.5 truncate font-black text-slate-700 dark:text-white/65">
+                        {afterData?.amount !== undefined
+                          ? formatMoney(afterData.amount)
+                          : matchingPayment
+                            ? formatMoney(matchingPayment.amount)
+                            : "—"}
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-            {filteredAuditRows.length === 0 ? (
+              );
+            })}
+            {!isAuditLoading && filteredAuditLogs.length === 0 ? (
               <EmptyState
-                title="No audit review records"
-                message="Sensitive records, voids, refunds, disputes, and failed payments will appear here."
+                title="No backend audit logs found"
+                message="Try another filter or perform a payment action such as void, refund, or settlement."
               />
             ) : null}
           </div>
         </Card>
       </div>
-    </section>
+      {isSensitiveReviewOpen ? (
+        <div
+          className="fixed inset-0 z-[999] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setIsSensitiveReviewOpen(false);
+            }
+          }}
+        >
+          <div className="max-h-[88vh] w-full max-w-6xl overflow-hidden rounded-3xl border border-red-400/15 bg-white shadow-2xl shadow-black/30 dark:bg-[#080b12]">
+            <div className="flex items-start justify-between gap-4 border-b border-red-400/10 bg-red-500/[0.035] p-5">
+              <div>
+                <p className="text-[11px] font-black uppercase tracking-[0.22em] text-red-400">
+                  Sensitive Review
+                </p>
+                <h3 className="mt-1 text-xl font-black text-slate-950 dark:text-white">
+                  Payment Correction Review
+                </h3>
+                <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-white/40">
+                  All void, refund, failed, and disputed payment records from backend payment status.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsSensitiveReviewOpen(false)}
+                className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-black text-slate-500 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/60 dark:hover:bg-white/[0.08]"
+              >
+                Close
+              </button>
+            </div>
+            <div className="max-h-[calc(88vh-96px)] overflow-auto p-5">
+              <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <StatTile label="Sensitive Records" value={String(sensitivePayments.length)} danger />
+                <StatTile label="Corrections" value={String(correctionPayments.length)} danger={correctionPayments.length > 0} />
+                <StatTile
+                  label="Refunded"
+                  value={String(sensitivePayments.filter((payment) => payment.status === "Refunded").length)}
+                />
+                <StatTile
+                  label="Voided"
+                  value={String(sensitivePayments.filter((payment) => payment.status === "Voided").length)}
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+                {sensitivePayments.map((payment) => (
+                  <div
+                    key={payment.id}
+                    className="rounded-2xl border border-red-400/15 bg-red-500/[0.035] p-4 dark:bg-red-500/[0.04]"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-base font-black text-slate-950 dark:text-white">
+                          {payment.receiptNumber}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs font-semibold text-slate-500 dark:text-white/35">
+                          {payment.sourceReference} · {compactDate(payment.receivedAt)}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 gap-1">
+                        <IconBtn
+                          title="View payment"
+                          onClick={() => onView(payment)}
+                          icon={<Eye className="h-3.5 w-3.5" />}
+                        />
+                        <IconBtn
+                          title="View original POS bill"
+                          onClick={() => onSourceBillReprint(payment)}
+                          icon={<ReceiptText className="h-3.5 w-3.5" />}
+                        />
+                        <IconBtn
+                          title="Print receipt"
+                          onClick={() => onReprint(payment)}
+                          icon={<Printer className="h-3.5 w-3.5" />}
+                        />
+                      </div>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      <StatusBadge status={payment.status} />
+                      <StatusBadge status={payment.settlementStatus} />
+                      <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-black text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/45">
+                        {payment.method}
+                      </span>
+                      <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-black text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/45">
+                        {formatMoney(payment.amount)}
+                      </span>
+                    </div>
+                    {(payment.voidReason || payment.refundReason) ? (
+                      <p className="mt-3 rounded-xl border border-red-400/20 bg-red-500/[0.07] px-3 py-2 text-xs font-bold text-red-500 dark:text-red-300">
+                        {payment.voidReason || payment.refundReason}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
+                {sensitivePayments.length === 0 ? (
+                  <div className="xl:col-span-2">
+                    <EmptyState
+                      title="No sensitive payment records"
+                      message="Void, refund, failed, or disputed payments will appear here."
+                    />
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {selectedAuditLog ? (
+        <div
+          className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedAuditLog(null);
+            }
+          }}
+        >
+          <div className="max-h-[88vh] w-full max-w-5xl overflow-hidden rounded-3xl border border-white/10 bg-white shadow-2xl dark:bg-[#080b12]">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 p-5 dark:border-white/10">
+              <div>
+                <p className="text-[11px] font-black uppercase tracking-[0.22em] text-violet-500">
+                  Audit Log Detail
+                </p>
+                <h3 className="mt-1 text-xl font-black text-slate-950 dark:text-white">
+                  {selectedAuditLog.action}
+                </h3>
+                <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-white/40">
+                  {selectedAuditLog.entityType} · {selectedAuditLog.entityId}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedAuditLog(null)}
+                className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-black text-slate-500 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/60 dark:hover:bg-white/[0.08]"
+              >
+                Close
+              </button>
+            </div>
+            <div className="max-h-[calc(88vh-96px)] overflow-auto p-5">
+              <div className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
+                <StatTile label="Action" value={selectedAuditLog.action} />
+                <StatTile label="Entity" value={selectedAuditLog.entityType} />
+                <StatTile
+                  label="User"
+                  value={selectedAuditLog.userName || "System"}
+                />
+                <StatTile
+                  label="Created"
+                  value={compactDate(selectedAuditLog.createdAt)}
+                />
+              </div>
+              {selectedAuditLog.reason ? (
+                <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-800 dark:border-amber-400/20 dark:bg-amber-500/[0.07] dark:text-amber-200">
+                  {selectedAuditLog.reason}
+                </div>
+              ) : null}
+              <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+                <JsonBlock title="Before Data" value={selectedAuditLog.beforeData} />
+                <JsonBlock title="After Data" value={selectedAuditLog.afterData} />
+              </div>
+            </div>
+          </div>
+        </div>
+      ):null}
+      </section>
   );
 }
-
 function ReportsWorkspace({
   totals,
   paymentCount,
+  auditLogs,
   onOpenPayments,
   onOpenCashDrawer,
   onOpenSettlement,
@@ -7268,6 +7857,7 @@ function ReportsWorkspace({
     failedOrDisputedCount: number;
   };
   paymentCount: number;
+  auditLogs: PaymentAuditLogRecord[];
   onOpenPayments: () => void;
   onOpenCashDrawer: () => void;
   onOpenSettlement: () => void;
@@ -7275,55 +7865,66 @@ function ReportsWorkspace({
   onPrintSummary: () => void;
   onExportPayments: () => void;
 }) {
+  const refundLogCount = auditLogs.filter((log) =>
+    log.action.toLowerCase().includes("refund"),
+  ).length;
+  const voidLogCount = auditLogs.filter((log) =>
+    log.action.toLowerCase().includes("void"),
+  ).length;
+  const settlementLogCount = auditLogs.filter((log) =>
+    log.action.toLowerCase().includes("settled"),
+  ).length;
+  const cashDrawerLogCount = auditLogs.filter((log) =>
+    log.action.toLowerCase().startsWith("cashsession"),
+  ).length;
+  const correctionLogCount = refundLogCount + voidLogCount;
+  const actionButtonBase =
+    "inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border px-4 text-sm font-black transition active:scale-[0.99]";
   return (
-    <section className="mt-5">
+    <section className="mt-4 space-y-4">
       <Card
         eyebrow="Reports"
-        eyebrowTone="blue"
-        title="Backend Payment Summary"
-        subtitle="These summaries are computed from /billing/payments. Official reports should be generated by backend."
+        eyebrowTone="cyan"
+        title="Payments & Audit Overview"
+        subtitle="Compact backend summary of payments, settlements, and audit activity."
       >
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <KpiCard
-            title="Daily Payment"
+            title="Total Received"
             value={formatMoney(totals.totalReceived)}
             helper="Cash + QR + Card"
-            badge="Backend"
+            badge="Today"
             tone="emerald"
             icon={<ReceiptText className="h-5 w-5" />}
             onClick={onOpenPayments}
           />
-
           <KpiCard
             title="Cash In"
             value={formatMoney(totals.cashIn)}
-            helper="Received cash"
+            helper="Cash collected"
             badge="Drawer"
             tone="blue"
             icon={<Banknote className="h-5 w-5" />}
             onClick={onOpenCashDrawer}
           />
-
           <KpiCard
-            title="Cash Out"
-            value={formatMoney(totals.cashOut)}
-            helper="Supplier/staff/refund out"
-            badge="Outflow"
-            tone="red"
-            icon={<Landmark className="h-5 w-5" />}
+            title="Net Cash"
+            value={formatMoney(totals.netCash)}
+            helper="Cash in - cash out"
+            badge="Live"
+            tone={totals.netCash < 0 ? "red" : "emerald"}
+            icon={<Banknote className="h-5 w-5" />}
             onClick={onOpenCashDrawer}
           />
-
           <KpiCard
             title="Pending Settlement"
             value={formatMoney(totals.pendingSettlement)}
             helper="QR/Card pending"
-            badge="Settlement"
+            badge="Queue"
             tone="orange"
             icon={<ShieldCheck className="h-5 w-5" />}
             onClick={onOpenSettlement}
           />
-
           <KpiCard
             title="QR Total"
             value={formatMoney(totals.qrTotal)}
@@ -7333,7 +7934,6 @@ function ReportsWorkspace({
             icon={<QrCode className="h-5 w-5" />}
             onClick={onOpenSettlement}
           />
-
           <KpiCard
             title="Card Total"
             value={formatMoney(totals.cardTotal)}
@@ -7343,40 +7943,158 @@ function ReportsWorkspace({
             icon={<CreditCard className="h-5 w-5" />}
             onClick={onOpenSettlement}
           />
-
           <KpiCard
-            title="Void / Refund"
+            title="Adjustments"
             value={formatMoney(totals.refundVoidAmount)}
-            helper="Correction records"
+            helper="Refund / void impact"
             badge="Audit"
             tone="red"
             icon={<RefreshCcw className="h-5 w-5" />}
             onClick={onOpenAudit}
           />
-
           <KpiCard
             title="Audit Alerts"
             value={String(totals.failedOrDisputedCount)}
-            helper="Failed/disputed count"
+            helper="Sensitive records"
             badge="Watch"
             tone="orange"
             icon={<AlertTriangle className="h-5 w-5" />}
             onClick={onOpenAudit}
           />
         </div>
-
-        <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <StatTile label="Payment Records" value={String(paymentCount)} />
-          <StatTile label="Net Cash" value={formatMoney(totals.netCash)} danger={totals.netCash < 0} />
-          <StatTile label="Backend Source" value="/billing/payments" />
-          <StatTile label="Mock Data" value="Removed" />
+        <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[1.45fr_0.75fr]">
+          <div className="rounded-2xl border border-white/8 bg-white/[0.02] p-4 dark:border-white/8 dark:bg-white/[0.02]">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-red-400">
+                  Audit Snapshot
+                </p>
+                <h3 className="mt-1 text-[17px] font-black leading-tight text-slate-900 dark:text-white">
+                  Immutable backend audit summary
+                </h3>
+                <p className="mt-1 text-xs font-medium text-slate-500 dark:text-white/40">
+                  Compact view of refund, void, settlement, and cash drawer logs.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenAudit}
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-red-400/20 bg-red-500/[0.07] px-4 text-xs font-black text-red-300 transition hover:border-red-400/35 hover:bg-red-500/[0.12]"
+              >
+                Open Audit
+              </button>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+              <StatTile label="Payments" value={String(paymentCount)} />
+              <StatTile label="Audit Logs" value={String(auditLogs.length)} />
+              <StatTile
+                label="Refunds"
+                value={String(refundLogCount)}
+                danger={refundLogCount > 0}
+              />
+              <StatTile
+                label="Voids"
+                value={String(voidLogCount)}
+                danger={voidLogCount > 0}
+              />
+              <StatTile
+                label="Settlements"
+                value={String(settlementLogCount)}
+              />
+              <StatTile
+                label="Cash Sessions"
+                value={String(cashDrawerLogCount)}
+              />
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <div className="inline-flex items-center gap-2 rounded-xl border border-amber-400/15 bg-amber-500/[0.05] px-3 py-2 text-xs font-black text-amber-300">
+                <span className="uppercase tracking-[0.16em] text-[10px]">
+                  Corrections
+                </span>
+                <span className="text-sm">{correctionLogCount}</span>
+              </div>
+              <div className="inline-flex items-center gap-2 rounded-xl border border-red-400/15 bg-red-500/[0.05] px-3 py-2 text-xs font-black text-red-300">
+                <span className="uppercase tracking-[0.16em] text-[10px]">
+                  Review Needed
+                </span>
+                <span className="text-sm">
+                  {totals.failedOrDisputedCount}
+                </span>
+              </div>
+              <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/15 bg-emerald-500/[0.05] px-3 py-2 text-xs font-black text-emerald-300">
+                <span className="uppercase tracking-[0.16em] text-[10px]">
+                  Status
+                </span>
+                <span className="text-sm">Ready</span>
+              </div>
+            </div>
+          </div>
+          <div className="rounded-2xl border border-white/8 bg-white/[0.02] p-4 dark:border-white/8 dark:bg-white/[0.02]">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-400">
+              Actions
+            </p>
+            <h3 className="mt-1 text-[17px] font-black leading-tight text-slate-900 dark:text-white">
+              Quick report actions
+            </h3>
+            <p className="mt-1 text-xs font-medium text-slate-500 dark:text-white/40">
+              Export, print, and jump directly to each payment workspace.
+            </p>
+            <div className="mt-4 grid grid-cols-1 gap-2">
+              <button
+                type="button"
+                onClick={onExportPayments}
+                className={`${actionButtonBase} border-cyan-400/20 bg-cyan-500/[0.08] text-cyan-300 hover:border-cyan-400/35 hover:bg-cyan-500/[0.12]`}
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                Export Payments CSV
+              </button>
+              <button
+                type="button"
+                onClick={onPrintSummary}
+                className={`${actionButtonBase} border-slate-300/12 bg-slate-500/[0.08] text-slate-200 hover:border-slate-300/25 hover:bg-slate-500/[0.12]`}
+              >
+                <Printer className="h-4 w-4" />
+                Print Payment Summary
+              </button>
+              <button
+                type="button"
+                onClick={onOpenPayments}
+                className={`${actionButtonBase} border-emerald-400/20 bg-emerald-500/[0.08] text-emerald-300 hover:border-emerald-400/35 hover:bg-emerald-500/[0.12]`}
+              >
+                <ReceiptText className="h-4 w-4" />
+                Open Payments
+              </button>
+              <button
+                type="button"
+                onClick={onOpenCashDrawer}
+                className={`${actionButtonBase} border-sky-400/20 bg-sky-500/[0.08] text-sky-300 hover:border-sky-400/35 hover:bg-sky-500/[0.12]`}
+              >
+                <Banknote className="h-4 w-4" />
+                Open Cash Drawer
+              </button>
+              <button
+                type="button"
+                onClick={onOpenSettlement}
+                className={`${actionButtonBase} border-amber-400/20 bg-amber-500/[0.08] text-amber-300 hover:border-amber-400/35 hover:bg-amber-500/[0.12]`}
+              >
+                <ShieldCheck className="h-4 w-4" />
+                Open Settlement
+              </button>
+              <button
+                type="button"
+                onClick={onOpenAudit}
+                className={`${actionButtonBase} border-red-400/20 bg-red-500/[0.08] text-red-300 hover:border-red-400/35 hover:bg-red-500/[0.12]`}
+              >
+                <AlertTriangle className="h-4 w-4" />
+                Open Audit Review
+              </button>
+            </div>
+          </div>
         </div>
       </Card>
     </section>
   );
 }
-
-/* ─── Shared panels ───────────────────────────────────────────────────────── */
 function CashDateFilterControls({
   value,
   customDate,

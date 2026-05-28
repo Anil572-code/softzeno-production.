@@ -33,7 +33,7 @@ import {
   type WheelEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { apiRequest } from "../../services/api";
+import { api } from "../../services/api";
 import {
   ModalFooterActions,
   ModalInfoGrid,
@@ -230,6 +230,19 @@ type BackendPendingModalState = {
   message: string;
   action: BackendPendingAction;
 };
+type PaymentAuditLogRecord = {
+  id: string;
+  businessId?: string;
+  userId?: string | null;
+  userName?: string | null;
+  action: string;
+  entityType: string;
+  entityId: string;
+  reason?: string | null;
+  beforeData?: unknown;
+  afterData?: unknown;
+  createdAt: string;
+};
 /* ─── Local portal/input helpers ──────────────────────────────────────────── */
 function BodyPortal({ children }: { children: ReactNode }) {
   const [mounted, setMounted] = useState(false);
@@ -354,96 +367,7 @@ function toApiArray<T>(value: unknown): T[] {
   }
   return [];
 }
-const softzenoApi = {
-  async billingPayments() {
-    const response = await apiRequest<unknown>("/billing/payments");
-    return {
-      payments: toApiArray<BackendPaymentReceipt>(response),
-    };
-  },
-  async currentCashSession() {
-    const response = await apiRequest<unknown>("/billing/cash-sessions/current");
-    if (response && typeof response === "object" && !Array.isArray(response)) {
-      const record = response as {
-        session?: unknown;
-        currentSession?: unknown;
-        cashSession?: unknown;
-        payments?: unknown;
-        movements?: unknown;
-        data?: unknown;
-        items?: unknown;
-      };
-      return {
-        session: (record.session ||
-          record.currentSession ||
-          record.cashSession ||
-          null) as BackendCashSession | null,
-        payments: toApiArray<BackendPaymentReceipt>(
-          record.payments || record.data || record.items || [],
-        ),
-        movements: toApiArray<BackendCashMovement>(record.movements || []),
-      };
-    }
-    return {
-      session: (response || null) as BackendCashSession | null,
-      payments: [],
-      movements: [],
-    };
-  },
-  async cashSessions() {
-    const response = await apiRequest<unknown>("/billing/cash-sessions");
-    return {
-      sessions: toApiArray<BackendCashSession>(response),
-    };
-  },
-  async openCashSession(payload: { openingCash: number }) {
-    return apiRequest<BackendCashSession>("/billing/cash-sessions/open", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  },
-  async closeCashSession(payload: {
-    countedCash: number;
-    closeNote?: string;
-  }) {
-    return apiRequest<BackendCashSession>("/billing/cash-sessions/close", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  },
-  async markPaymentsSettled(payload: {
-    paymentIds: string[];
-    settlementReference: string;
-    bankName?: string;
-    settlementNote?: string;
-  }) {
-    return apiRequest<unknown>("/billing/payments/settle", {
-      method: "PATCH",
-      body: JSON.stringify(payload),
-    });
-  },
-  async createCashMovement(payload: CreateCashMovementPayload) {
-    return apiRequest<unknown>("/billing/cash-sessions/movements", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  },
-  async voidCashMovement(movementId: string, payload: { reason: string }) {
-    return apiRequest<unknown>(
-      `/billing/cash-sessions/movements/${movementId}/void`,
-      {
-        method: "PATCH",
-        body: JSON.stringify(payload),
-      },
-    );
-  },
-
-  async sourceBillReceipt(sourceReference: string) {
-    return apiRequest<PosBillReceipt>(
-      `/billing/invoices/source/${encodeURIComponent(sourceReference)}/receipt`,
-    );
-  },
-};
+const softzenoApi = api;
 /* ─── Payment helpers ─────────────────────────────────────────────────────── */
 function roundMoney(value: number | string | null | undefined) {
   const numericValue = toNumber(value);
@@ -3001,7 +2925,18 @@ export default function PaymentsPage() {
     tone: "success" | "warning" | "error" | "info";
     message: string;
   } | null>(null);
+  const [paymentAuditLogs, setPaymentAuditLogs] = useState<PaymentAuditLogRecord[]>([]);
+  const [isAuditLoading, setIsAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
   useEffect(() => {
+    if (!pageNotice) return;
+    const timeout = window.setTimeout(() => {
+      setPageNotice(null);
+    }, 6000);
+    return () => {
+      window.clearTimeout(timeout);
+    };
+  }, [pageNotice]);  useEffect(() => {
     function handlePaymentsButtonFocusCleanup(event: PointerEvent) {
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
@@ -3038,6 +2973,23 @@ export default function PaymentsPage() {
       );
     } finally {
       setIsBackendLoading(false);
+    }
+  }, []);  const loadPaymentAuditLogs = useCallback(async () => {
+    try {
+      setIsAuditLoading(true);
+      setAuditError(null);
+      const response = await softzenoApi.paymentAuditLogs<{
+        logs?: PaymentAuditLogRecord[];
+      }>();
+      setPaymentAuditLogs(Array.isArray(response?.logs) ? response.logs : []);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Failed to load backend payment audit logs.";
+      setAuditError(message);
+    } finally {
+      setIsAuditLoading(false);
     }
   }, []);
   useEffect(() => {
@@ -3089,11 +3041,12 @@ export default function PaymentsPage() {
 
   async function loadInitialData() {
     try {
-      const [paymentsResponse, currentCashResponse, cashHistoryResponse] =
+      const [paymentsResponse, currentCashResponse, cashHistoryResponse, auditLogsResponse] =
         await Promise.all([
           softzenoApi.billingPayments(),
           softzenoApi.currentCashSession(),
           softzenoApi.cashSessions(),
+          softzenoApi.paymentAuditLogs<{ logs?: PaymentAuditLogRecord[] }>(),
         ]);
 
       if (!isMounted) return;
@@ -3110,6 +3063,9 @@ export default function PaymentsPage() {
         currentPayload.movements.map(mapBackendCashMovementToCashDrawerMovement),
       );
       setCashSessions(unwrapBackendCashSessionRows(cashHistoryResponse));
+      setPaymentAuditLogs(
+        Array.isArray(auditLogsResponse?.logs) ? auditLogsResponse.logs : [],
+      );
     } catch (error) {
       if (!isMounted) return;
 
@@ -3513,15 +3469,41 @@ async function handleVoidCashMovement(
     setPageNotice(null);
     setActionConfirm({ payment, action });
   }
-  function confirmPaymentAction(reason: string) {
+  async function confirmPaymentAction(reason: string) {
     if (!actionConfirm) return;
     const { payment, action } = actionConfirm;
     const cleanReason = reason.trim();
     setActionConfirm(null);
-    openBackendPending(
-      action,
-      `Receipt: ${payment.receiptNumber}\nReason: ${cleanReason}`,
-    );
+    setBackendError(null);
+    setPageNotice(null);
+    try {
+      if (action === "void") {
+        await softzenoApi.voidPayment(payment.id, { reason: cleanReason });
+      } else {
+        await softzenoApi.refundPayment(payment.id, { reason: cleanReason });
+      }
+      await Promise.all([loadBackendPayments(), loadCashDrawer(), loadPaymentAuditLogs()]);
+      setSelectedPayment(null);
+      setPageNotice({
+        tone: "success",
+        message:
+          action === "void"
+            ? `Payment ${payment.receiptNumber} was voided and backend audit was saved.`
+            : `Payment ${payment.receiptNumber} was refunded and backend audit was saved.`,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : action === "void"
+            ? "Failed to void payment."
+            : "Failed to refund payment.";
+      setBackendError(message);
+      setPageNotice({
+        tone: "error",
+        message,
+      });
+    }
   }
   function confirmTopPaymentAction() {
     if (!topActionConfirm) return;
@@ -3619,6 +3601,7 @@ async function requestSourceBillReprint(payment: PaymentRecord) {
   onClick={() => {
     void loadBackendPayments();
     void loadCashDrawer();
+    void loadPaymentAuditLogs();
   }}
 >
             <RefreshCcw className="h-4 w-4" />
@@ -3774,7 +3757,7 @@ async function requestSourceBillReprint(payment: PaymentRecord) {
     cardCandidates={cardSettlementCandidates}
     onView={setSelectedPayment}
     onSettled={async () => {
-      await Promise.all([loadBackendPayments(), loadCashDrawer()]);
+      await Promise.all([loadBackendPayments(), loadCashDrawer(), loadPaymentAuditLogs()]);
       setPageNotice({
         tone: "success",
         message: "Selected QR/Card payments were marked settled and backend data refreshed.",
@@ -3787,6 +3770,10 @@ async function requestSourceBillReprint(payment: PaymentRecord) {
         <AuditWorkspace
           payments={payments}
           correctionPayments={correctionPayments}
+          auditLogs={paymentAuditLogs}
+          isAuditLoading={isAuditLoading}
+          auditError={auditError}
+          onReloadAuditLogs={loadPaymentAuditLogs}
           onBackendPending={() => openBackendPending("audit")}
           onView={setSelectedPayment}
           onReprint={(payment) => { setPageNotice(null); setReprintError(null); setReprintRequest({ payment, reason: "" }); }}
@@ -7056,6 +7043,10 @@ function SettlementConfirmModal({
 function AuditWorkspace({
   payments,
   correctionPayments,
+  auditLogs,
+  isAuditLoading,
+  auditError,
+  onReloadAuditLogs,
   onBackendPending,
   onView,
   onReprint,
@@ -7063,15 +7054,52 @@ function AuditWorkspace({
 }: {
   payments: PaymentRecord[];
   correctionPayments: PaymentRecord[];
+  auditLogs: PaymentAuditLogRecord[];
+  isAuditLoading: boolean;
+  auditError: string | null;
+  onReloadAuditLogs: () => void;
   onBackendPending: () => void;
   onView: (payment: PaymentRecord) => void;
   onReprint: (payment: PaymentRecord) => void;
   onSourceBillReprint: (payment: PaymentRecord) => void;
 }) {
   const [auditSearch, setAuditSearch] = useState("");
+  const [selectedAuditLog, setSelectedAuditLog] =
+    useState<PaymentAuditLogRecord | null>(null);
+  const [isSensitiveReviewOpen, setIsSensitiveReviewOpen] = useState(false);
   const [auditTypeFilter, setAuditTypeFilter] = useState<
-    "All" | "Corrections" | "Settlement Issues" | "Failed"
+    | "All"
+    | "Payment"
+    | "Settlement"
+    | "Cash Drawer"
+    | "Refund/Void"
   >("All");
+  useEffect(() => {
+    if (!selectedAuditLog) return;
+    function handleAuditDetailEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setSelectedAuditLog(null);
+      }
+    }
+    window.addEventListener("keydown", handleAuditDetailEscape, true);
+    return () => {
+      window.removeEventListener("keydown", handleAuditDetailEscape, true);
+    };
+  }, [selectedAuditLog]);
+  useEffect(() => {
+    if (!isSensitiveReviewOpen) return;
+    function handleSensitiveReviewEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setIsSensitiveReviewOpen(false);
+      }
+    }
+    window.addEventListener("keydown", handleSensitiveReviewEscape, true);
+    return () => {
+      window.removeEventListener("keydown", handleSensitiveReviewEscape, true);
+    };
+  }, [isSensitiveReviewOpen]);
   const sensitivePayments = payments.filter(
     (payment) =>
       payment.status === "Failed" ||
@@ -7079,84 +7107,403 @@ function AuditWorkspace({
       payment.status === "Refunded" ||
       payment.settlementStatus === "Failed" ||
       payment.settlementStatus === "Disputed" ||
-      payment.voidReason ||
-      payment.refundReason,
+      Boolean(payment.voidReason) ||
+      Boolean(payment.refundReason),
   );
-  const filteredAuditRows = sensitivePayments.filter((payment) => {
+  const filteredAuditLogs = auditLogs.filter((log) => {
     const query = auditSearch.trim().toLowerCase();
+    const action = String(log.action ?? "");
+    const entityType = String(log.entityType ?? "");
+    const reason = String(log.reason ?? "");
+    const userName = String(log.userName ?? "");
+    const matchingPayment = payments.find(
+      (payment) => payment.id === log.entityId,
+    );
+    const beforeText =
+      log.beforeData === null || log.beforeData === undefined
+        ? ""
+        : JSON.stringify(log.beforeData);
+    const afterText =
+      log.afterData === null || log.afterData === undefined
+        ? ""
+        : JSON.stringify(log.afterData);
+    const afterData = log.afterData as
+      | {
+          receiptNumber?: string;
+          sourceReference?: string;
+          amount?: string | number;
+          status?: string;
+          settlementStatus?: string;
+          method?: string;
+          accountName?: string | null;
+          receivedByName?: string | null;
+        }
+      | undefined;
+    const searchableText = [
+      action,
+      entityType,
+      log.entityId,
+      reason,
+      userName,
+      beforeText,
+      afterText,
+      afterData?.receiptNumber,
+      afterData?.sourceReference,
+      afterData?.amount,
+      afterData?.status,
+      afterData?.settlementStatus,
+      afterData?.method,
+      afterData?.accountName,
+      afterData?.receivedByName,
+      matchingPayment?.id,
+      matchingPayment?.receiptNumber,
+      matchingPayment?.sourceReference,
+      matchingPayment?.source,
+      matchingPayment?.method,
+      matchingPayment?.amount,
+      matchingPayment?.status,
+      matchingPayment?.settlementStatus,
+      matchingPayment?.accountName,
+      matchingPayment?.receivedBy,
+      matchingPayment?.referenceNumber,
+      matchingPayment?.provider,
+      matchingPayment?.bankName,
+      matchingPayment?.voidReason,
+      matchingPayment?.refundReason,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    const searchTokens = query
+      .split(/\s+/)
+      .map((token) => token.trim())
+      .filter(Boolean);
     const matchesSearch =
-      !query ||
-      payment.receiptNumber.toLowerCase().includes(query) ||
-      payment.sourceReference.toLowerCase().includes(query) ||
-      payment.accountName?.toLowerCase().includes(query) ||
-      payment.receivedBy.toLowerCase().includes(query) ||
-      payment.status.toLowerCase().includes(query) ||
-      payment.settlementStatus.toLowerCase().includes(query);
+      searchTokens.length === 0 ||
+      searchTokens.every((token) => searchableText.includes(token));
     const matchesType =
       auditTypeFilter === "All" ||
-      (auditTypeFilter === "Corrections" &&
-        (payment.status === "Voided" ||
-          payment.status === "Refunded" ||
-          Boolean(payment.voidReason) ||
-          Boolean(payment.refundReason))) ||
-      (auditTypeFilter === "Settlement Issues" &&
-        (payment.settlementStatus === "Failed" ||
-          payment.settlementStatus === "Disputed")) ||
-      (auditTypeFilter === "Failed" && payment.status === "Failed");
+      (auditTypeFilter === "Payment" && action.startsWith("Payment")) ||
+      (auditTypeFilter === "Settlement" && action.includes("Settled")) ||
+      (auditTypeFilter === "Cash Drawer" && action.startsWith("CashSession")) ||
+      (auditTypeFilter === "Refund/Void" &&
+        (action.includes("Refund") || action.includes("Void")));
     return matchesSearch && matchesType;
   });
+  const actionTone = (action: string) => {
+    if (action.includes("Refund") || action.includes("Void")) {
+      return "border-red-200 bg-red-50 text-red-700 dark:border-red-400/20 dark:bg-red-500/[0.06] dark:text-red-300";
+    }
+    if (action.includes("Settled")) {
+      return "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/[0.06] dark:text-emerald-300";
+    }
+    if (action.startsWith("CashSession")) {
+      return "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-400/20 dark:bg-sky-500/[0.06] dark:text-sky-300";
+    }
+    return "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-400/20 dark:bg-violet-500/[0.06] dark:text-violet-300";
+  };
+  const getAuditAfterData = (log: PaymentAuditLogRecord) =>
+    log.afterData as
+      | {
+          receiptNumber?: string;
+          sourceReference?: string;
+          amount?: string | number;
+          status?: string;
+          settlementStatus?: string;
+          method?: string;
+        }
+      | undefined;
+  const csvEscape = (value: unknown) => {
+    const text =
+      value === null || value === undefined
+        ? ""
+        : typeof value === "object"
+          ? JSON.stringify(value)
+          : String(value);
+    return `"${text.replace(/"/g, '""')}"`;
+  };
+  const exportAuditCsv = () => {
+    const rows = filteredAuditLogs.map((log) => {
+      const matchingPayment = payments.find((payment) => payment.id === log.entityId);
+      const afterData = getAuditAfterData(log);
+      return [
+        log.createdAt,
+        log.action,
+        log.entityType,
+        log.entityId,
+        afterData?.receiptNumber || matchingPayment?.receiptNumber || "",
+        afterData?.method || matchingPayment?.method || "",
+        afterData?.amount ?? matchingPayment?.amount ?? "",
+        afterData?.status || matchingPayment?.status || "",
+        afterData?.settlementStatus || matchingPayment?.settlementStatus || "",
+        log.reason || "",
+        log.userName || "System",
+      ];
+    });
+    const csv = [
+      [
+        "Created At",
+        "Action",
+        "Entity Type",
+        "Entity ID",
+        "Receipt",
+        "Method",
+        "Amount",
+        "Status",
+        "Settlement",
+        "Reason",
+        "User",
+      ],
+      ...rows,
+    ]
+      .map((row) => row.map(csvEscape).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `softzeno-payment-audit-${stamp}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 500);
+  };
+  const printAuditReport = () => {
+    const rows = filteredAuditLogs
+      .map((log) => {
+        const matchingPayment = payments.find((payment) => payment.id === log.entityId);
+        const afterData = getAuditAfterData(log);
+        return `
+          <tr>
+            <td>${compactDate(log.createdAt)}</td>
+            <td>${log.action}</td>
+            <td>${log.entityType}</td>
+            <td>${afterData?.receiptNumber || matchingPayment?.receiptNumber || log.entityId}</td>
+            <td>${afterData?.status || matchingPayment?.status || "-"}</td>
+            <td>${afterData?.settlementStatus || matchingPayment?.settlementStatus || "-"}</td>
+            <td>${afterData?.amount !== undefined ? formatMoney(afterData.amount) : matchingPayment ? formatMoney(matchingPayment.amount) : "-"}</td>
+            <td>${log.reason || "-"}</td>
+            <td>${log.userName || "System"}</td>
+          </tr>
+        `;
+      })
+      .join("");
+    const win = window.open("", "_blank", "width=900,height=700");
+    if (!win) return;
+    win.document.write(`
+      <!doctype html>
+      <html>
+        <head>
+          <title>Softzeno Payment Audit Report</title>
+          <style>
+            body {
+              font-family: Arial, sans-serif;
+              padding: 24px;
+              color: #111827;
+            }
+            h1 {
+              margin: 0 0 4px;
+              font-size: 22px;
+            }
+            .muted {
+              color: #6b7280;
+              font-size: 12px;
+              margin-bottom: 18px;
+            }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              font-size: 11px;
+            }
+            th, td {
+              border: 1px solid #e5e7eb;
+              padding: 7px;
+              text-align: left;
+              vertical-align: top;
+            }
+            th {
+              background: #f9fafb;
+              font-size: 10px;
+              text-transform: uppercase;
+              letter-spacing: .08em;
+            }
+            @media print {
+              button {
+                display: none;
+              }
+            }
+          </style>
+        </head>
+        <body>
+          <h1>Softzeno Payment Audit Report</h1>
+          <div class="muted">
+            Generated ${new Date().toLocaleString()} · ${filteredAuditLogs.length} rows
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Action</th>
+                <th>Entity</th>
+                <th>Receipt / ID</th>
+                <th>Status</th>
+                <th>Settlement</th>
+                <th>Amount</th>
+                <th>Reason</th>
+                <th>User</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <script>
+            window.onload = function () {
+              window.print();
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    win.document.close();
+  };
+  const JsonBlock = ({
+    title,
+    value,
+  }: {
+    title: string;
+    value: unknown;
+  }) => (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-black/20">
+      <p className="mb-2 text-[11px] font-black uppercase tracking-[0.18em] text-slate-400 dark:text-white/30">
+        {title}
+      </p>
+      <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-white p-3 text-[11px] font-semibold leading-relaxed text-slate-700 dark:bg-black/30 dark:text-white/60">
+        {JSON.stringify(value ?? {}, null, 2)}
+      </pre>
+    </div>
+  );
   return (
     <section className="mt-4 space-y-4">
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[0.7fr_1.3fr]">
-        <Card
-          eyebrow="Audit Control"
-          eyebrowTone="purple"
-          title="Read-only Payment Audit"
-          subtitle="Frontend shows sensitive backend payment states only. Real immutable audit logs must come from backend."
-        >
-          <div className="grid grid-cols-2 gap-2.5">
-            <StatTile label="Payment Records" value={String(payments.length)} />
-            <StatTile
-              label="Sensitive Records"
-              value={String(sensitivePayments.length)}
-              danger={sensitivePayments.length > 0}
-            />
-            <StatTile
-              label="Corrections"
-              value={String(correctionPayments.length)}
-              danger={correctionPayments.length > 0}
-            />
-            <StatTile label="Audit Endpoint" value="Pending" danger />
-          </div>
-          <div className="mt-4 rounded-xl border border-amber-200/70 bg-amber-50/70 p-4 dark:border-amber-400/15 dark:bg-amber-500/[0.06]">
-            <div className="flex items-start gap-3">
-              <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[0.7fr_1.3fr] xl:items-start">
+        <div className="xl:sticky xl:top-24">
+          <Card
+            eyebrow="Audit Control"
+            eyebrowTone="purple"
+            title="Backend Payment Audit"
+            subtitle="Real immutable payment audit logs loaded from backend PaymentAuditLog records."
+          >
+            <div className="grid grid-cols-2 gap-2.5">
+              <StatTile label="Payment Records" value={String(payments.length)} />
+              <StatTile
+                label="Audit Logs"
+                value={String(auditLogs.length)}
+                danger={auditLogs.length === 0}
+              />
+              <StatTile
+                label="Sensitive Records"
+                value={String(sensitivePayments.length)}
+                danger={sensitivePayments.length > 0}
+              />
+              <StatTile
+                label="Corrections"
+                value={String(correctionPayments.length)}
+                danger={correctionPayments.length > 0}
+              />
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-2">
+              <Btn variant="secondary" onClick={onReloadAuditLogs}>
+                <RefreshCcw
+                  className={`h-4 w-4 ${isAuditLoading ? "animate-spin" : ""}`}
+                />
+                Reload Audit Logs
+              </Btn>
+              <Btn variant="secondary" onClick={exportAuditCsv}>
+                <FileSpreadsheet className="h-4 w-4" />
+                Export Audit CSV
+              </Btn>
+              <Btn variant="secondary" onClick={printAuditReport}>
+                <Printer className="h-4 w-4" />
+                Print Audit Report
+              </Btn>
+              <button
+                type="button"
+                onClick={() => setIsSensitiveReviewOpen(true)}
+                className="group relative inline-flex h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-xl border border-red-400/30 bg-gradient-to-r from-red-500/15 via-rose-500/10 to-red-500/15 px-4 text-sm font-black text-red-500 shadow-[0_14px_35px_rgba(239,68,68,0.12)] transition hover:border-red-300/50 hover:from-red-500/20 hover:via-rose-500/15 hover:to-red-500/20 active:scale-[0.98] dark:border-red-400/25 dark:text-red-300"
+              >
+                <span className="absolute inset-0 opacity-0 transition group-hover:opacity-100">
+                  <span className="absolute -right-8 -top-8 h-20 w-20 rounded-full bg-red-400/20 blur-2xl" />
+                </span>
+                <AlertTriangle className="relative h-4 w-4" />
+                <span className="relative">
+                  Sensitive Review
+                </span>
+                <span className="relative rounded-full border border-red-400/25 bg-red-500/10 px-2 py-0.5 text-[11px] font-black">
+                  {sensitivePayments.length}
+                </span>
+              </button>
+              <Btn variant="purple" onClick={onBackendPending}>
+                <FileSpreadsheet className="h-4 w-4" />
+                Audit Rules
+              </Btn>
+            </div>
+            {auditError ? (
+              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 dark:border-red-400/20 dark:bg-red-500/[0.06] dark:text-red-300">
+                {auditError}
+              </div>
+            ) : null}
+          </Card>          <button
+            type="button"
+            onClick={() => setIsSensitiveReviewOpen(true)}
+            className="mt-4 group relative w-full overflow-hidden rounded-2xl border border-red-400/25 bg-gradient-to-br from-red-500/15 via-red-500/[0.07] to-rose-500/10 p-4 text-left shadow-[0_18px_55px_rgba(239,68,68,0.10)] transition hover:border-red-300/45 hover:from-red-500/20 hover:to-rose-500/15 active:scale-[0.99] dark:border-red-400/20 dark:from-red-500/[0.13] dark:via-red-500/[0.06] dark:to-rose-500/[0.09]"
+          >
+            <div className="absolute right-[-36px] top-[-36px] h-28 w-28 rounded-full bg-red-400/10 blur-2xl transition group-hover:bg-red-400/20" />
+            <div className="relative flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-black text-slate-800 dark:text-white">
-                  Audit backend boundary
+                <p className="text-[11px] font-black uppercase tracking-[0.22em] text-red-400">
+                  Sensitive Review
                 </p>
-                <p className="mt-1 text-xs font-semibold leading-5 text-amber-700 dark:text-amber-300">
-                  Refunds, voids, reprints, drawer close, settlement changes,
-                  exports, and report prints should be stored as immutable backend
-                  audit logs.
+                <h3 className="mt-1 text-base font-black text-slate-950 dark:text-white">
+                  Open Payment Correction Review
+                </h3>
+                <p className="mt-1 text-xs font-bold text-slate-500 dark:text-white/35">
+                  Void, refund, failed, and disputed records
+                </p>
+              </div>
+              <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl border border-red-400/25 bg-red-500/10 text-red-400">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+            </div>
+            <div className="relative mt-4 grid grid-cols-2 gap-2">
+              <div className="rounded-xl border border-red-400/15 bg-white/60 px-3 py-2 dark:bg-black/20">
+                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-red-400">
+                  Sensitive
+                </p>
+                <p className="mt-1 text-lg font-black text-red-500">
+                  {sensitivePayments.length}
+                </p>
+              </div>
+              <div className="rounded-xl border border-amber-400/15 bg-white/60 px-3 py-2 dark:bg-black/20">
+                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-400">
+                  Corrections
+                </p>
+                <p className="mt-1 text-lg font-black text-amber-400">
+                  {correctionPayments.length}
                 </p>
               </div>
             </div>
-          </div>
-          <div className="mt-4">
-            <Btn variant="secondary" onClick={onBackendPending}>
-              <FileSpreadsheet className="h-4 w-4" />
-              View Backend Requirement
-            </Btn>
-          </div>
-        </Card>
+          </button></div>
         <Card
-          eyebrow="Review Queue"
-          eyebrowTone="red"
-          title="Sensitive Payment Records"
-          subtitle="Only records needing review are shown here. No edit or delete actions are allowed in Audit."
+          eyebrow="Immutable Logs"
+          eyebrowTone="cyan"
+          title="Payment Audit Log Timeline"
+          subtitle="Void, refund, settlement, payment creation, and cash session changes from backend."
+          headerRight={
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-black text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/40">
+              {filteredAuditLogs.length} rows
+            </span>
+          }
         >
-          <div className="mb-3 grid grid-cols-1 gap-2.5 md:grid-cols-[1fr_220px]">
+          <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-[1fr_180px_auto]">
             <div className="flex h-11 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 transition focus-within:border-violet-400 focus-within:bg-white focus-within:ring-3 focus-within:ring-violet-500/10 dark:border-white/10 dark:bg-white/[0.03] dark:focus-within:border-violet-400/40 dark:focus-within:bg-white/[0.05]">
               <Search className="h-4 w-4 shrink-0 text-slate-400 dark:text-white/25" />
               <HydrationSafeInput
@@ -7164,1557 +7511,335 @@ function AuditWorkspace({
                 onChange={(event: ChangeEvent<HTMLInputElement>) =>
                   setAuditSearch(event.target.value)
                 }
-                placeholder="Search audit receipts, source refs, users..."
+                placeholder="Search action, entity, reason, user..."
                 className="w-full bg-transparent text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400/70 dark:text-white dark:placeholder:text-white/25"
               />
             </div>
-            <SelectMenu<"All" | "Corrections" | "Settlement Issues" | "Failed">
+            <SelectMenu
               label=""
               value={auditTypeFilter}
               options={[
-                { label: "All review records", value: "All" },
-                { label: "Corrections", value: "Corrections" },
-                { label: "Settlement Issues", value: "Settlement Issues" },
-                { label: "Failed Payments", value: "Failed" },
+                { label: "All logs", value: "All" },
+                { label: "Payment", value: "Payment" },
+                { label: "Settlement", value: "Settlement" },
+                { label: "Cash Drawer", value: "Cash Drawer" },
+                { label: "Refund / Void", value: "Refund/Void" },
               ]}
-              onChange={setAuditTypeFilter}
+              onChange={(value) =>
+                setAuditTypeFilter(
+                  value as
+                    | "All"
+                    | "Payment"
+                    | "Settlement"
+                    | "Cash Drawer"
+                    | "Refund/Void",
+                )
+              }
             />
+            <button
+              type="button"
+              onClick={() => {
+                setAuditSearch("");
+                setAuditTypeFilter("All");
+              }}
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-600 transition hover:bg-slate-50 active:scale-[0.98] dark:border-white/10 dark:bg-white/[0.04] dark:text-white/55 dark:hover:bg-white/[0.07]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset
+            </button>
           </div>
-          <div className="space-y-2">
-            {filteredAuditRows.slice(0, 20).map((payment) => (
-              <div
-                key={payment.id}
-                className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-white/[0.05] dark:bg-white/[0.02]"
-              >
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <StatusBadge status={payment.status} />
-                      <StatusBadge status={payment.settlementStatus} />
-                    </div>
-                    <p className="mt-2 truncate text-sm font-black text-slate-900 dark:text-white">
-                      {payment.receiptNumber}
-                    </p>
-                    <p className="mt-0.5 truncate text-xs font-semibold text-slate-400 dark:text-white/30">
-                      {payment.source} · {payment.sourceReference} ·{" "}
-                      {compactDate(payment.receivedAt)}
-                    </p>
-                    {payment.voidReason || payment.refundReason ? (
-                      <p className="mt-1 line-clamp-2 text-xs font-semibold text-red-600 dark:text-red-300">
-                        {payment.voidReason || payment.refundReason}
+          <div className="mt-4 space-y-2.5">
+            {isAuditLoading ? (
+              <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm font-bold text-sky-700 dark:border-sky-400/20 dark:bg-sky-500/[0.06] dark:text-sky-300">
+                Loading backend audit logs…
+              </div>
+            ) : null}
+            {filteredAuditLogs.map((log) => {
+              const matchingPayment = payments.find(
+                (payment) => payment.id === log.entityId,
+              );
+              const afterData = getAuditAfterData(log);
+              return (
+                <div
+                  key={log.id}
+                  className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-white/[0.05] dark:bg-white/[0.02]"
+                >
+                  <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-black ${actionTone(
+                            log.action,
+                          )}`}
+                        >
+                          {log.action}
+                        </span>
+                        <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/40">
+                          {log.entityType}
+                        </span>
+                      </div>
+                      <p className="mt-2 truncate text-sm font-black text-slate-900 dark:text-white">
+                        {afterData?.receiptNumber ||
+                          matchingPayment?.receiptNumber ||
+                          log.entityId}
                       </p>
-                    ) : null}
+                      <p className="mt-1 text-xs font-semibold text-slate-400 dark:text-white/30">
+                        {compactDate(log.createdAt)} · {log.userName || "System"}
+                      </p>
+                      {log.reason ? (
+                        <p className="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-black/20 dark:text-white/55">
+                          {log.reason}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                      <IconBtn
+                        title="View audit log detail"
+                        onClick={() => setSelectedAuditLog(log)}
+                        icon={<Eye className="h-3.5 w-3.5" />}
+                      />
+                      {matchingPayment ? (
+                        <>
+                          <IconBtn
+                            title="View payment"
+                            onClick={() => onView(matchingPayment)}
+                            icon={<ReceiptText className="h-3.5 w-3.5" />}
+                          />
+                          <IconBtn
+                            title="View original POS bill"
+                            onClick={() => onSourceBillReprint(matchingPayment)}
+                            icon={<FileSpreadsheet className="h-3.5 w-3.5" />}
+                          />
+                          <IconBtn
+                            title="Print payment receipt"
+                            onClick={() => onReprint(matchingPayment)}
+                            icon={<Printer className="h-3.5 w-3.5" />}
+                          />
+                        </>
+                      ) : null}
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center justify-end gap-1">
-                    <IconBtn
-                      title="View detail"
-                      onClick={() => onView(payment)}
-                      icon={<Eye className="h-3.5 w-3.5" />}
-                    />
-                    <IconBtn
-                      title="View original POS bill"
-                      onClick={() => onSourceBillReprint(payment)}
-                      icon={<ReceiptText className="h-3.5 w-3.5" />}
-                    />
-                    <IconBtn
-                      title="Print payment receipt"
-                      onClick={() => onReprint(payment)}
-                      icon={<Printer className="h-3.5 w-3.5" />}
-                    />
+                  <div className="mt-3 grid grid-cols-2 gap-2 text-xs md:grid-cols-4">
+                    <div>
+                      <p className="font-bold text-slate-400 dark:text-white/25">
+                        Entity ID
+                      </p>
+                      <p className="mt-0.5 truncate font-black text-slate-700 dark:text-white/65">
+                        {log.entityId}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-bold text-slate-400 dark:text-white/25">
+                        Status
+                      </p>
+                      <p className="mt-0.5 truncate font-black text-slate-700 dark:text-white/65">
+                        {afterData?.status || matchingPayment?.status || "—"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-bold text-slate-400 dark:text-white/25">
+                        Settlement
+                      </p>
+                      <p className="mt-0.5 truncate font-black text-slate-700 dark:text-white/65">
+                        {afterData?.settlementStatus ||
+                          matchingPayment?.settlementStatus ||
+                          "—"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-bold text-slate-400 dark:text-white/25">
+                        Amount
+                      </p>
+                      <p className="mt-0.5 truncate font-black text-slate-700 dark:text-white/65">
+                        {afterData?.amount !== undefined
+                          ? formatMoney(afterData.amount)
+                          : matchingPayment
+                            ? formatMoney(matchingPayment.amount)
+                            : "—"}
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-            {filteredAuditRows.length === 0 ? (
+              );
+            })}
+            {!isAuditLoading && filteredAuditLogs.length === 0 ? (
               <EmptyState
-                title="No audit review records"
-                message="Sensitive records, voids, refunds, disputes, and failed payments will appear here."
+                title="No backend audit logs found"
+                message="Try another filter or perform a payment action such as void, refund, or settlement."
               />
             ) : null}
           </div>
         </Card>
       </div>
-    </section>
-  );
-}
-function SettlementConfirmModal({
-  method,
-  payments,
-  total,
-  selectedIds,
-  reference,
-  bankName,
-  settlementDate,
-  note,
-  error,
-  isSubmitting,
-  onReferenceChange,
-  onBankNameChange,
-  onSettlementDateChange,
-  onNoteChange,
-  onTogglePayment,
-  onClose,
-  onConfirm,
-}: {
-  method: "QR" | "Card";
-  payments: PaymentRecord[];
-  total: number;
-  selectedIds: string[];
-  reference: string;
-  bankName: string;
-  settlementDate: string;
-  note: string;
-  error: string | null;
-  isSubmitting: boolean;
-  onReferenceChange: (value: string) => void;
-  onBankNameChange: (value: string) => void;
-  onSettlementDateChange: (value: string) => void;
-  onNoteChange: (value: string) => void;
-  onTogglePayment: (paymentId: string) => void;
-  onClose: () => void;
-  onConfirm: () => void;
-}) {
-  const [isFinalConfirmOpen, setIsFinalConfirmOpen] = useState(false);
-
-  useEffect(() => {
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-
-      event.preventDefault();
-
-      if (isSubmitting) return;
-
-      if (isFinalConfirmOpen) {
-        setIsFinalConfirmOpen(false);
-        return;
-      }
-
-      onClose();
-    }
-
-    document.addEventListener("keydown", handleEscape);
-
-    return () => {
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [isFinalConfirmOpen, isSubmitting, onClose]);
-
-  function requestFinalConfirm() {
-    if (isSubmitting || selectedIds.length === 0) return;
-    setIsFinalConfirmOpen(true);
-  }
-
-  function confirmFinalSettlement() {
-    if (isSubmitting) return;
-
-    setIsFinalConfirmOpen(false);
-    onConfirm();
-  }
-
-  return (
-    <BodyPortal>
-      <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
-        <button
-          type="button"
-          aria-label="Close"
-          onClick={onClose}
-          className="absolute inset-0 bg-slate-950/60 backdrop-blur-[2px]"
-        />
-
-        <div className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-2xl dark:border-white/[0.08] dark:bg-[#080c14]">
-          <div className="flex items-start justify-between gap-4 border-b border-slate-100 p-5 dark:border-white/[0.07]">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-violet-600 dark:text-violet-400">
-                Settlement Batch
-              </p>
-              <h2 className="mt-1.5 text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                Mark {method} Payments Settled
-              </h2>
-              <p className="mt-1 text-xs font-medium text-slate-400 dark:text-white/30">
-                {selectedIds.length} selected · Total {formatMoney(total)}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-500 transition hover:bg-slate-100 disabled:opacity-40 dark:border-white/10 dark:bg-white/[0.05] dark:text-white/50 dark:hover:bg-white/[0.08]"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-5">
-            {error ? (
-              <div className="mb-4 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm font-semibold text-red-700 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                {error}
-              </div>
-            ) : null}
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <FieldLabel>Settlement Reference</FieldLabel>
-                <HydrationSafeInput
-                  value={reference}
-                  onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                    onReferenceChange(event.target.value)
-                  }
-                  placeholder="Bank / statement reference"
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-900 outline-none transition placeholder:text-slate-400/70 focus:border-violet-400 focus:ring-3 focus:ring-violet-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-white/25 dark:focus:border-violet-400/50"
-                />
-              </div>
-
-              <div>
-                <FieldLabel>Bank Name</FieldLabel>
-                <HydrationSafeInput
-                  value={bankName}
-                  onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                    onBankNameChange(event.target.value)
-                  }
-                  placeholder="e.g. Nabil Bank, Global IME"
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-900 outline-none transition placeholder:text-slate-400/70 focus:border-violet-400 focus:ring-3 focus:ring-violet-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-white/25 dark:focus:border-violet-400/50"
-                />
-              </div>
-
-              <div>
-                <FieldLabel>Settlement Date</FieldLabel>
-                <input
-                  type="date"
-                  value={settlementDate}
-                  onChange={(event) => onSettlementDateChange(event.target.value)}
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-900 outline-none transition focus:border-violet-400 focus:ring-3 focus:ring-violet-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:[color-scheme:dark]"
-                />
-              </div>
-
-              <StatTile label="Selected Total" value={formatMoney(total)} />
-            </div>
-
-            <div className="mt-4">
-              <FieldLabel>Settlement Note</FieldLabel>
-              <textarea
-                rows={3}
-                value={note}
-                onChange={(event) => onNoteChange(event.target.value)}
-                placeholder="Optional settlement note..."
-                className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-400/70 focus:border-violet-400 focus:ring-3 focus:ring-violet-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-white/25 dark:focus:border-violet-400/50"
-              />
-            </div>
-
-            <div className="mt-4 overflow-hidden rounded-2xl border border-slate-100 bg-slate-50/60 dark:border-white/[0.05] dark:bg-white/[0.02]">
-              <div className="border-b border-slate-100 px-4 py-3 text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 dark:border-white/[0.05] dark:text-white/25">
-                Selected Receipts
-              </div>
-
-              <div className="divide-y divide-slate-100 dark:divide-white/[0.04]">
-                {manualMovements.map((movement) => (
-                  <div
-                    key={movement.id}
-                    className="grid w-full grid-cols-1 gap-2 px-4 py-3.5 text-left lg:grid-cols-[1.1fr_1fr_0.8fr_0.8fr] lg:items-center"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-black text-slate-900 dark:text-white">
-                        Manual Movement
-                      </p>
-                      <p className="mt-0.5 truncate text-[11px] font-medium text-slate-400 dark:text-white/25">
-                        {movement.counterpartyName || "No counterparty"} · {movement.userName || "Staff"}
-                      </p>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-slate-700 dark:text-white/65">
-                        {movement.reason}
-                      </p>
-                      <p className="mt-0.5 truncate text-[11px] font-medium text-slate-400 dark:text-white/25">
-                        {movement.referenceNumber || "No reference"}
-                        {movement.note ? ` · ${movement.note}` : ""}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold text-slate-700 dark:text-white/65">
-                        {compactDate(movement.createdAt)}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-slate-400 dark:text-white/25">
-                        Manual
-                      </p>
-                    </div>
-                    <p
-                      className={`text-left text-sm font-black lg:text-right ${
-                        isCashIn
-                          ? "text-emerald-700 dark:text-emerald-300"
-                          : "text-red-700 dark:text-red-300"
-                      }`}
-                    >
-                      {formatMoney(movement.amount)}
-                    </p>
-                  </div>
-                ))}
-                {payments.map((payment) => (
-                  <button
-                    key={payment.id}
-                    type="button"
-                    onClick={() => onTogglePayment(payment.id)}
-                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-white dark:hover:bg-white/[0.03]"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-black text-slate-900 dark:text-white">
-                        {payment.receiptNumber}
-                      </p>
-                      <p className="mt-0.5 truncate text-[11px] font-medium text-slate-400 dark:text-white/25">
-                        {payment.sourceReference} · {payment.provider || payment.bankName || method}
-                      </p>
-                    </div>
-
-                    <p className="shrink-0 text-sm font-black text-slate-900 dark:text-white">
-                      {formatMoney(getSettlementEligibleAmount(payment, method))}
-                    </p>
-                  </button>
-                ))}
-
-                {payments.length + manualMovements.length === 0 ? (
-                  <EmptyState
-                    title="No selected payments"
-                    message="Select at least one payment before confirming settlement."
-                  />
-                ) : null}
-              </div>
-            </div>
-          </div>
-
-          <div className="grid shrink-0 grid-cols-2 gap-3 border-t border-slate-100 p-5 dark:border-white/[0.07]">
-  <button
-    type="button"
-    disabled={isSubmitting}
-    onClick={onClose}
-    className="inline-flex h-12 items-center justify-center rounded-2xl border border-slate-200/80 bg-slate-100 px-5 text-sm font-black text-slate-700 shadow-sm shadow-slate-300/10 transition hover:border-slate-300 hover:bg-slate-200/80 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-white/78 dark:hover:border-white/[0.12] dark:hover:bg-white/[0.08]"
-  >
-    Cancel
-  </button>
-  <button
-    type="button"
-    disabled={isSubmitting || selectedIds.length === 0}
-    onClick={requestFinalConfirm}
-    className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-emerald-400/25 bg-gradient-to-r from-emerald-500 to-teal-500 px-5 text-sm font-black text-white shadow-[0_14px_34px_rgba(16,185,129,0.24)] transition hover:from-emerald-400 hover:to-teal-400 hover:shadow-[0_16px_38px_rgba(16,185,129,0.30)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:border-emerald-300/20 dark:from-emerald-500 dark:to-teal-500"
-  >
-    <ShieldCheck className="h-4 w-4" />
-    {isSubmitting ? "Settling..." : "Confirm Settlement"}
-  </button>
-</div>
-        </div>
-        {isFinalConfirmOpen ? (
-          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
-            <button
-              type="button"
-              aria-label="Close final confirmation"
-              onClick={() => setIsFinalConfirmOpen(false)}
-              className="absolute inset-0 bg-slate-950/70 backdrop-blur-[2px]"
-            />
-
-            <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-2xl shadow-slate-950/20 dark:border-white/[0.08] dark:bg-[#080c14] dark:shadow-black/60">
-              <div className="border-b border-slate-100 p-5 dark:border-white/[0.07]">
-                <p className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-600 dark:text-emerald-400">
-                  Final Confirmation
-                </p>
-
-                <h3 className="mt-2 text-xl font-black tracking-tight text-slate-900 dark:text-white">
-                  Confirm bank settlement?
-                </h3>
-
-                <p className="mt-2 text-sm font-medium leading-6 text-slate-500 dark:text-white/40">
-                  This will mark {selectedIds.length} {method} receipt
-                  {selectedIds.length === 1 ? "" : "s"} as settled for{" "}
-                  <span className="font-black text-slate-900 dark:text-white">
-                    {formatMoney(total)}
-                  </span>
-                  . This action will be saved to backend settlement records.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 p-5">
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={() => setIsFinalConfirmOpen(false)}
-                  className="inline-flex h-12 items-center justify-center rounded-2xl border border-red-200/80 bg-red-50 px-5 text-sm font-black text-red-700 shadow-sm shadow-red-500/5 transition hover:border-red-300 hover:bg-red-100 hover:shadow-red-500/10 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300 dark:hover:border-red-400/30 dark:hover:bg-red-500/15"
-                >
-                  Go Back
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={confirmFinalSettlement}
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50 px-5 text-sm font-black text-emerald-700 shadow-sm shadow-emerald-500/10 transition hover:border-emerald-300 hover:bg-emerald-100 hover:shadow-emerald-500/15 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-300 dark:hover:border-emerald-400/35 dark:hover:bg-emerald-500/18"
-                >
-                  <ShieldCheck className="h-4 w-4" />
-                  Yes, Settle
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : null}
-      </div>
-    </BodyPortal>
-  );
-}
-
-function ManualCashMovementPanel({
-  movements,
-}: {
-  movements: CashDrawerMovement[];
-}) {
-  const latestMovements = movements.slice(0, 8);
-  const manualCashIn = movements
-    .filter((movement) => movement.direction === "Cash In")
-    .reduce((sum, movement) => sum + movement.amount, 0);
-  const manualCashOut = movements
-    .filter((movement) => movement.direction === "Cash Out")
-    .reduce((sum, movement) => sum + movement.amount, 0);
-  return (
-    <div className="mb-3 rounded-2xl border border-slate-100 bg-slate-50/60 p-4 dark:border-white/[0.05] dark:bg-white/[0.02]">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <p className="text-sm font-black text-slate-900 dark:text-white">
-            Manual Drawer Movements
-          </p>
-          <p className="mt-1 text-xs font-medium leading-5 text-slate-500 dark:text-white/35">
-            Petty cash, urgent purchases, owner withdrawals, bank deposits, and drawer corrections from backend.
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
-          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200/70 bg-emerald-50 px-3 py-1.5 text-[11px] font-black text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            In {formatMoney(manualCashIn)}
-          </span>
-          <span className="inline-flex items-center gap-2 rounded-full border border-red-200/70 bg-red-50 px-3 py-1.5 text-[11px] font-black text-red-700 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-            Out {formatMoney(manualCashOut)}
-          </span>
-        </div>
-      </div>
-      <div className="mt-3 space-y-2">
-        {latestMovements.map((movement) => (
-          <div
-            key={movement.id}
-            className="flex flex-col gap-2 rounded-xl border border-white bg-white px-3 py-2.5 text-xs dark:border-white/[0.05] dark:bg-black/20 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <div className="min-w-0">
-              <p className="truncate font-black text-slate-800 dark:text-white/80">
-                {movement.reason}
-                {movement.counterpartyName ? ` · ${movement.counterpartyName}` : ""}
-              </p>
-              <p className="mt-0.5 truncate font-medium text-slate-400 dark:text-white/25">
-                {compactDate(movement.createdAt)} · {movement.userName || "Staff"}
-                {movement.referenceNumber ? ` · Ref ${movement.referenceNumber}` : ""}
-              </p>
-            </div>
-            <span
-              className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-black ${
-                movement.direction === "Cash In"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300"
-                  : "border-red-200 bg-red-50 text-red-700 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300"
-              }`}
-            >
-              {movement.direction === "Cash In" ? "+" : "-"}
-              {formatMoney(movement.amount)}
-            </span>
-          </div>
-        ))}
-        {latestMovements.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-200 bg-white/60 px-3 py-4 text-center text-xs font-semibold text-slate-400 dark:border-white/[0.06] dark:bg-white/[0.02] dark:text-white/25">
-            No manual drawer movement recorded for this session.
-          </p>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-function CreateCashMovementModal({
-  type,
-  onSubmit,
-  onClose,
-}: {
-  type: CashMovementModalType;
-  onSubmit: (payload: CreateCashMovementPayload) => Promise<void>;
-  onClose: () => void;
-}) {
-  const isCashOut = type === "Cash Out";
-  const [amount, setAmount] = useState("");
-  const [reason, setReason] = useState(
-    isCashOut ? "Kitchen Emergency Purchase" : "Extra Cash Added",
-  );
-  const [counterpartyName, setCounterpartyName] = useState("");
-  const [referenceNumber, setReferenceNumber] = useState("");
-  const [note, setNote] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-  const reasonOptions = isCashOut
-    ? [
-        "Kitchen Emergency Purchase",
-        "Market Purchase",
-        "Petty Cash Expense",
-        "Staff Advance",
-        "Supplier Cash Payment",
-        "Owner Withdrawal",
-        "Bank Deposit",
-        "Cash Transfer To Safe",
-        "Delivery Change",
-        "Other",
-      ]
-    : [
-        "Extra Cash Added",
-        "Owner Deposit",
-        "Safe Transfer In",
-        "Cash Correction",
-        "Customer Balance Received",
-        "Other",
-      ];
-  const parsedAmount = toNumber(amount);
-  const isFormComplete =
-    parsedAmount > 0 &&
-    reason.trim().length > 0 &&
-    counterpartyName.trim().length > 0 &&
-    referenceNumber.trim().length > 0 &&
-    (reason !== "Other" || note.trim().length > 0);
-  useEffect(() => {
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      if (isSaving) return;
-      if (isConfirmOpen) {
-        setIsConfirmOpen(false);
-        return;
-      }
-      onClose();
-    }
-    document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [isConfirmOpen, isSaving, onClose]);
-  function requestConfirm() {
-    if (isSaving) return;
-    if (!isFormComplete) {
-      setError(
-        reason === "Other"
-          ? "Amount, reason, paid/received person, reference, and note are required."
-          : "Amount, reason, paid/received person, and reference are required.",
-      );
-      return;
-    }
-    setError(null);
-    setIsConfirmOpen(true);
-  }
-  async function handleSubmit() {
-    if (!isFormComplete) {
-      requestConfirm();
-      return;
-    }
-    try {
-      setIsSaving(true);
-      setError(null);
-      await onSubmit({
-        direction: type,
-        amount: parsedAmount,
-        reason: reason.trim(),
-        counterpartyName: counterpartyName.trim(),
-        referenceNumber: referenceNumber.trim(),
-        note: note.trim() || undefined,
-      });
-      setIsConfirmOpen(false);
-      onClose();
-    } catch (submitError) {
-      setIsConfirmOpen(false);
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "Failed to save drawer movement.",
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  }
-  return (
-    <Modal
-      title={isCashOut ? "Add Cash Out" : "Add Cash In"}
-      eyebrow="Drawer Movement"
-      onClose={onClose}
-      tone={isCashOut ? "red" : "blue"}
-      wide
-    >
-      <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 text-sm font-medium leading-6 text-slate-600 dark:border-white/[0.07] dark:bg-white/[0.03] dark:text-white/45">
-        {isCashOut
-          ? "Use this when staff takes cash from drawer for urgent purchase, petty expense, bank deposit, owner withdrawal, staff advance, or cash transfer."
-          : "Use this when extra cash is added to drawer, owner deposits cash, safe transfer comes in, or a cash correction is needed."}
-      </div>
-      {error ? (
-        <div className="mt-4 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm font-bold text-red-700 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{error}</span>
-        </div>
-      ) : null}
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div>
-          <FieldLabel>Amount</FieldLabel>
-          <HydrationSafeInput
-            type="number"
-            value={amount}
-            onChange={(event: ChangeEvent<HTMLInputElement>) => {
-              setError(null);
-              setAmount(event.target.value);
-            }}
-            placeholder="Enter amount"
-            className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-900 outline-none transition placeholder:text-slate-400/70 focus:border-emerald-400 focus:ring-3 focus:ring-emerald-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-white/25 dark:focus:border-emerald-400/50"
-          />
-        </div>
-        <div>
-          <SelectMenu
-            label="Reason"
-            value={reason}
-            options={reasonOptions.map((option) => ({
-              label: option,
-              value: option,
-            }))}
-            onChange={(nextReason) => {
-              setError(null);
-              setReason(nextReason);
-            }}
-          />
-        </div>
-        <div>
-          <FieldLabel>{isCashOut ? "Paid To" : "Received From"}</FieldLabel>
-          <HydrationSafeInput
-            value={counterpartyName}
-            onChange={(event: ChangeEvent<HTMLInputElement>) => {
-              setError(null);
-              setCounterpartyName(event.target.value);
-            }}
-            placeholder={isCashOut ? "Staff / supplier / owner" : "Owner / cashier / safe"}
-            className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-900 outline-none transition placeholder:text-slate-400/70 focus:border-emerald-400 focus:ring-3 focus:ring-emerald-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-white/25 dark:focus:border-emerald-400/50"
-          />
-        </div>
-        <div>
-          <FieldLabel>Reference</FieldLabel>
-          <HydrationSafeInput
-            value={referenceNumber}
-            onChange={(event: ChangeEvent<HTMLInputElement>) => {
-              setError(null);
-              setReferenceNumber(event.target.value);
-            }}
-            placeholder="Bill no / voucher no"
-            className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-900 outline-none transition placeholder:text-slate-400/70 focus:border-emerald-400 focus:ring-3 focus:ring-emerald-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-white/25 dark:focus:border-emerald-400/50"
-          />
-        </div>
-      </div>
-      <div className="mt-3">
-        <FieldLabel>{reason === "Other" ? "Note Required" : "Note"}</FieldLabel>
-        <textarea
-          rows={3}
-          value={note}
-          onChange={(event) => {
-            setError(null);
-            setNote(event.target.value);
+      {isSensitiveReviewOpen ? (
+        <div
+          className="fixed inset-0 z-[88] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setIsSensitiveReviewOpen(false);
+            }
           }}
-          placeholder={isCashOut ? "Example: Bought vegetables for kitchen emergency..." : "Example: Owner added extra cash to drawer..."}
-          className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-400/70 focus:border-emerald-400 focus:ring-3 focus:ring-emerald-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-white/25 dark:focus:border-emerald-400/50"
-        />
-      </div>
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        <Btn variant="secondary" disabled={isSaving} onClick={onClose}>
-          Cancel
-        </Btn>
-        <button
-          type="button"
-          disabled={!isFormComplete || isSaving}
-          onClick={requestConfirm}
-          className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-black transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-35 ${
-            isCashOut
-              ? "border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/15"
-              : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/15"
-          }`}
         >
-          {isCashOut ? (
-            <Landmark className="h-4 w-4" />
-          ) : (
-            <Banknote className="h-4 w-4" />
-          )}
-          {isSaving ? "Saving..." : `Save ${type}`}
-        </button>
-      </div>
-      {isConfirmOpen ? (
-        <BodyPortal>
-          <div className="fixed inset-0 z-[140] flex items-center justify-center p-4">
-            <button
-              type="button"
-              aria-label="Close confirmation"
-              onClick={() => setIsConfirmOpen(false)}
-              className="absolute inset-0 bg-slate-950/70 backdrop-blur-[2px]"
-            />
-            <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-2xl shadow-slate-950/20 dark:border-white/[0.08] dark:bg-[#080c14] dark:shadow-black/60">
-              <div className="border-b border-slate-100 p-5 dark:border-white/[0.07]">
-                <p
-                  className={`text-[10px] font-black uppercase tracking-[0.22em] ${
-                    isCashOut
-                      ? "text-red-600 dark:text-red-400"
-                      : "text-emerald-600 dark:text-emerald-400"
-                  }`}
-                >
-                  Final Confirmation
+          <div className="max-h-[88vh] w-full max-w-6xl overflow-hidden rounded-3xl border border-red-400/20 bg-white shadow-2xl dark:bg-[#080b12]">
+            <div className="flex items-start justify-between gap-4 border-b border-red-400/15 bg-gradient-to-r from-red-500/[0.08] to-transparent p-5">
+              <div>
+                <p className="text-[11px] font-black uppercase tracking-[0.22em] text-red-400">
+                  Sensitive Review
                 </p>
-                <h3 className="mt-2 text-xl font-black tracking-tight text-slate-900 dark:text-white">
-                  Confirm {type}?
+                <h3 className="mt-1 text-xl font-black text-slate-950 dark:text-white">
+                  Payment Correction Review
                 </h3>
-                <p className="mt-2 text-sm font-medium leading-6 text-slate-500 dark:text-white/40">
-                  This will record{" "}
-                  <span className="font-black text-slate-900 dark:text-white">
-                    {formatMoney(parsedAmount)}
-                  </span>{" "}
-                  as {type.toLowerCase()} for{" "}
-                  <span className="font-black text-slate-900 dark:text-white">
-                    {reason}
-                  </span>
-                  . The drawer expected cash will update from backend.
+                <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-white/40">
+                  All void, refund, failed, and disputed payment records from backend payment status.
                 </p>
-                <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs font-semibold text-slate-500 dark:border-white/[0.06] dark:bg-white/[0.03] dark:text-white/35">
-                  <div className="flex justify-between gap-3 py-1">
-                    <span>{isCashOut ? "Paid To" : "Received From"}</span>
-                    <span className="text-right font-black text-slate-800 dark:text-white/75">
-                      {counterpartyName}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-3 py-1">
-                    <span>Reference</span>
-                    <span className="text-right font-black text-slate-800 dark:text-white/75">
-                      {referenceNumber}
-                    </span>
-                  </div>
-                </div>
               </div>
-              <div className="grid grid-cols-2 gap-3 p-5">
-                <button
-                  type="button"
-                  disabled={isSaving}
-                  onClick={() => setIsConfirmOpen(false)}
-                  className="inline-flex h-12 items-center justify-center rounded-2xl border border-red-200/80 bg-red-50 px-5 text-sm font-black text-red-700 transition hover:border-red-300 hover:bg-red-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/15"
-                >
-                  Go Back
-                </button>
-                <button
-                  type="button"
-                  disabled={isSaving}
-                  onClick={handleSubmit}
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50 px-5 text-sm font-black text-emerald-700 shadow-sm shadow-emerald-500/10 transition hover:border-emerald-300 hover:bg-emerald-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:border-emerald-400/20 dark:bg-emerald-500/[0.08] dark:text-emerald-300 dark:shadow-none dark:hover:border-emerald-400/30 dark:hover:bg-emerald-500/[0.12]"
-                >
-                  <ShieldCheck className="h-4 w-4" />
-                  {isSaving ? "Saving..." : "Yes, Save"}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setIsSensitiveReviewOpen(false)}
+                className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-black text-slate-500 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/60 dark:hover:bg-white/[0.08]"
+              >
+                Close
+              </button>
             </div>
-          </div>
-        </BodyPortal>
-      ) : null}
-    </Modal>
-  );
-}
-function SettlementWorkspace({
-  qrCandidates,
-  cardCandidates,
-  onView,
-  onSettled,
-}: {
-  qrCandidates: PaymentRecord[];
-  cardCandidates: PaymentRecord[];
-  onView: (payment: PaymentRecord) => void;
-  onSettled: () => Promise<void>;
-}) {
-  const [selectedQrIds, setSelectedQrIds] = useState<string[]>([]);
-const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
-const [settlementModalMethod, setSettlementModalMethod] =
-  useState<"QR" | "Card" | null>(null);
-  const [settlementReference, setSettlementReference] = useState("");
-  const [settlementBankName, setSettlementBankName] = useState("");
-  const [settlementDate, setSettlementDate] = useState(() =>
-    new Date().toISOString().slice(0, 10),
-  );
-  const [settlementNote, setSettlementNote] = useState("");
-  const [isSettling, setIsSettling] = useState(false);
-  const [settlementError, setSettlementError] = useState<string | null>(null);
-
-  const qrTotal = qrCandidates.reduce(
-    (sum, payment) => sum + getSettlementEligibleAmount(payment, "QR"),
-    0,
-  );
-  const cardTotal = cardCandidates.reduce(
-    (sum, payment) => sum + getSettlementEligibleAmount(payment, "Card"),
-    0,
-  );
-
-  const modalSelectedIds =
-  settlementModalMethod === "QR"
-    ? selectedQrIds
-    : settlementModalMethod === "Card"
-      ? selectedCardIds
-      : [];
-
-const activeCandidates =
-  settlementModalMethod === "QR"
-    ? qrCandidates
-    : settlementModalMethod === "Card"
-      ? cardCandidates
-      : [];
-
-const selectedPayments = activeCandidates.filter((payment) =>
-  modalSelectedIds.includes(payment.id),
-);
-
-  const selectedTotal = selectedPayments.reduce(
-    (sum, payment) =>
-      sum +
-      getSettlementEligibleAmount(
-        payment,
-        settlementModalMethod === "Card" ? "Card" : "QR",
-      ),
-    0,
-  );
-
-  function openSettlementModal(method: "QR" | "Card") {
-  const ids = method === "QR" ? selectedQrIds : selectedCardIds;
-
-  if (ids.length === 0) return;
-
-  setSettlementModalMethod(method);
-  setSettlementReference("");
-  setSettlementBankName("");
-  setSettlementDate(new Date().toISOString().slice(0, 10));
-  setSettlementNote("");
-  setSettlementError(null);
-}
-
-  function closeSettlementModal() {
-  if (isSettling) return;
-
-  setSettlementModalMethod(null);
-  setSettlementReference("");
-  setSettlementBankName("");
-  setSettlementDate(new Date().toISOString().slice(0, 10));
-  setSettlementNote("");
-  setSettlementError(null);
-}
-
-  async function confirmSettlement() {
-    if (!settlementModalMethod) return;
-
-    const reference = settlementReference.trim();
-
-    if (!reference) {
-      setSettlementError("Settlement reference is required.");
-      return;
-    }
-
-    if (modalSelectedIds.length === 0) {
-  setSettlementError("Select at least one payment to settle.");
-  return;
-}
-
-    try {
-      setIsSettling(true);
-      setSettlementError(null);
-
-      const combinedSettlementNote = [
-        settlementDate ? `Settlement date: ${settlementDate}` : "",
-        settlementNote.trim(),
-      ]
-        .filter(Boolean)
-        .join("\n");
-      await softzenoApi.markPaymentsSettled({
-        paymentIds: modalSelectedIds,
-        settlementReference: reference,
-        bankName: settlementBankName.trim() || undefined,
-        settlementNote: combinedSettlementNote || undefined,
-      });
-
-      await onSettled();
-      if (settlementModalMethod === "QR") {
-  setSelectedQrIds([]);
-}
-
-if (settlementModalMethod === "Card") {
-  setSelectedCardIds([]);
-}
-      closeSettlementModal();
-    } catch (error) {
-      setSettlementError(
-        error instanceof Error
-          ? error.message
-          : "Failed to mark selected payments as settled.",
-      );
-    } finally {
-      setIsSettling(false);
-    }
-  }
-
-  return (
-    <section className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-2">
-      <SettlementQueue
-        title="QR Settlement Queue"
-        method="QR"
-        payments={qrCandidates}
-        total={qrTotal}
-        selectedIds={selectedQrIds}
-        selectedTotal={qrCandidates
-  .filter((payment) => selectedQrIds.includes(payment.id))
-  .reduce(
-    (sum, payment) => sum + getSettlementEligibleAmount(payment, "QR"),
-    0,
-  )}
-        activeMethod="QR"
-        onView={onView}
-        onToggle={(paymentId) => {
-  setSelectedQrIds((current) =>
-    current.includes(paymentId)
-      ? current.filter((id) => id !== paymentId)
-      : [...current, paymentId],
-  );
-}}
-        onOpenBatch={() => openSettlementModal("QR")}
-      />
-
-      <SettlementQueue
-        title="Card Settlement Queue"
-        method="Card"
-        payments={cardCandidates}
-        total={cardTotal}
-        selectedIds={selectedCardIds}
-  selectedTotal={cardCandidates
-  .filter((payment) => selectedCardIds.includes(payment.id))
-  .reduce(
-    (sum, payment) => sum + getSettlementEligibleAmount(payment, "Card"),
-    0,
-  )}
-        activeMethod="Card"
-        onView={onView}
-        onToggle={(paymentId) => {
-  setSelectedCardIds((current) =>
-    current.includes(paymentId)
-      ? current.filter((id) => id !== paymentId)
-      : [...current, paymentId],
-  );
-}}
-        onOpenBatch={() => openSettlementModal("Card")}
-      />
-
-      <Card
-        eyebrow="Settlement Batches"
-        eyebrowTone="purple"
-        title="Settlement History"
-        subtitle="Settled QR/Card payments are saved with reference, bank, settled date, and audit trail."
-        className="xl:col-span-2"
-      >
-        <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/60 p-4 dark:border-emerald-400/15 dark:bg-emerald-500/10">
-          <div className="flex items-start gap-3">
-            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <div>
-              <h3 className="text-sm font-black text-slate-900 dark:text-white">
-                Backend settlement is active
-              </h3>
-              <p className="mt-1 text-sm font-medium leading-6 text-emerald-700 dark:text-emerald-300">
-                Pending QR/Card payments can now be marked settled with bank reference and audit persistence.
-              </p>
-            </div>
-          </div>
-        </div>
-      </Card>
-
-      {settlementModalMethod ? (
-  <SettlementConfirmModal
-    method={settlementModalMethod}
-          payments={selectedPayments}
-          total={selectedTotal}
-          selectedIds={modalSelectedIds}
-          reference={settlementReference}
-          bankName={settlementBankName}
-          settlementDate={settlementDate}
-          note={settlementNote}
-          error={settlementError}
-          isSubmitting={isSettling}
-          onReferenceChange={setSettlementReference}
-          onBankNameChange={setSettlementBankName}
-          onSettlementDateChange={setSettlementDate}
-          onNoteChange={setSettlementNote}
-          onTogglePayment={(paymentId) => {
-  if (settlementModalMethod === "QR") {
-    setSelectedQrIds((current) =>
-      current.includes(paymentId)
-        ? current.filter((id) => id !== paymentId)
-        : [...current, paymentId],
-    );
-    return;
-  }
-
-  if (settlementModalMethod === "Card") {
-    setSelectedCardIds((current) =>
-      current.includes(paymentId)
-        ? current.filter((id) => id !== paymentId)
-        : [...current, paymentId],
-    );
-  }
-}}
-          onClose={closeSettlementModal}
-          onConfirm={confirmSettlement}
-        />
-      ) : null}
-    </section>
-  );
-}
-
-function SettlementQueue({
-  title,
-  method,
-  payments,
-  total,
-  selectedIds,
-  selectedTotal,
-  activeMethod,
-  onView,
-  onToggle,
-  onOpenBatch,
-}: {
-  title: string;
-  method: "QR" | "Card";
-  payments: PaymentRecord[];
-  total: number;
-  selectedIds: string[];
-  selectedTotal: number;
-  activeMethod: "QR" | "Card" | null;
-  onView: (payment: PaymentRecord) => void;
-  onToggle: (paymentId: string) => void;
-  onOpenBatch: () => void;
-}) {
-  const isActiveMethod = activeMethod === method;
-  const selectedCount = isActiveMethod ? selectedIds.length : 0;
-
-  return (
-    <Card
-      eyebrow={`${method} Queue`}
-      eyebrowTone={method === "QR" ? "purple" : "cyan"}
-      title={title}
-      subtitle={`Manually select ${method} receipts to settle as one batch.`}
-      headerRight={
-        <div className="flex flex-col items-end gap-1">
-          <span className="rounded-xl border border-amber-200/70 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700 dark:border-amber-400/15 dark:bg-amber-500/10 dark:text-amber-300">
-            {formatMoney(total)}
-          </span>
-
-          {selectedCount > 0 ? (
-            <span className="text-[11px] font-bold text-violet-600 dark:text-violet-300">
-              {selectedCount} selected · {formatMoney(selectedTotal)}
-            </span>
-          ) : (
-            <span className="text-[11px] font-bold text-slate-400 dark:text-white/25">
-              No receipts selected
-            </span>
-          )}
-        </div>
-      }
-    >
-      <div className="overflow-hidden rounded-2xl border border-slate-100 bg-slate-50/40 dark:border-white/[0.05] dark:bg-white/[0.015]">
-        <div className="grid grid-cols-[44px_minmax(0,1fr)_110px] items-center border-b border-slate-100 px-3 py-3 text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 dark:border-white/[0.05] dark:text-white/25">
-          <span>Select</span>
-          <span>Receipt</span>
-          <span className="text-right">Amount</span>
-        </div>
-
-        <div className="divide-y divide-slate-100 dark:divide-white/[0.04]">
-          {payments.map((payment) => {
-            const checked = isActiveMethod && selectedIds.includes(payment.id);
-
-            return (
-              <div
-  key={payment.id}
-  role="button"
-  tabIndex={0}
-  onClick={() => onView(payment)}
-  onKeyDown={(event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      onView(payment);
-    }
-  }}
-  className={`grid cursor-pointer grid-cols-[44px_minmax(0,1fr)_110px] items-center gap-3 px-3 py-3.5 transition ${
-    checked
-      ? "bg-violet-50/80 dark:bg-violet-500/10"
-      : "hover:bg-white dark:hover:bg-white/[0.03]"
-  }`}
->
-  <button
-    type="button"
-    aria-label={checked ? "Unselect payment" : "Select payment"}
-    onClick={(event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      onToggle(payment.id);
-    }}
-    className={`flex h-6 w-6 items-center justify-center rounded-md border transition ${
-      checked
-        ? "border-violet-500 bg-violet-500 text-white"
-        : "border-slate-300 bg-white text-transparent hover:border-violet-400 dark:border-white/20 dark:bg-white/[0.04]"
-    }`}
-  >
-    <CheckCircle2 className="h-4 w-4" />
-  </button>
-
-  <div className="min-w-0">
-    <p className="truncate text-sm font-black text-slate-900 dark:text-white">
-      {payment.receiptNumber}
-    </p>
-    <p className="mt-0.5 truncate text-[11px] font-semibold text-slate-500 dark:text-white/35">
-      {payment.sourceReference}
-    </p>
-    <p className="mt-0.5 truncate text-[11px] font-medium text-slate-400 dark:text-white/25">
-      {payment.accountName || "Direct"} ·{" "}
-      {payment.referenceNumber || "No ref"} ·{" "}
-      {payment.provider || payment.bankName || "No provider"} ·{" "}
-      {compactDate(payment.receivedAt)}
-    </p>
-  </div>
-
-  <div className="text-right">
-    <p className="text-sm font-black text-slate-900 dark:text-white">
-      {formatMoney(getSettlementEligibleAmount(payment, method))}
-    </p>
-    <StatusBadge status={payment.settlementStatus} className="mt-1.5" />
-  </div>
-</div>
-            );
-          })}
-
-          {payments.length === 0 ? (
-            <EmptyState
-              title={`No pending ${method} settlement`}
-              message="Pending QR/Card records from backend will appear here."
-            />
-          ) : null}
-        </div>
-      </div>
-
-      <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50/60 p-3.5 dark:border-white/[0.05] dark:bg-white/[0.02]">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-black text-slate-900 dark:text-white">
-              {selectedCount} receipt{selectedCount === 1 ? "" : "s"} selected
-            </p>
-            <p className="mt-0.5 text-xs font-medium text-slate-400 dark:text-white/30">
-              Selected total: {formatMoney(selectedTotal)}
-            </p>
-          </div>
-
-          <Btn
-            variant={method === "QR" ? "purple" : "green"}
-            disabled={payments.length === 0 || selectedCount === 0}
-            onClick={onOpenBatch}
-          >
-            <ShieldCheck className="h-4 w-4" />
-            Settle Selected {method}
-          </Btn>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-function SettlementConfirmModal({
-  method,
-  payments,
-  total,
-  selectedIds,
-  reference,
-  bankName,
-  settlementDate,
-  note,
-  error,
-  isSubmitting,
-  onReferenceChange,
-  onBankNameChange,
-  onSettlementDateChange,
-  onNoteChange,
-  onTogglePayment,
-  onClose,
-  onConfirm,
-}: {
-  method: "QR" | "Card";
-  payments: PaymentRecord[];
-  total: number;
-  selectedIds: string[];
-  reference: string;
-  bankName: string;
-  settlementDate: string;
-  note: string;
-  error: string | null;
-  isSubmitting: boolean;
-  onReferenceChange: (value: string) => void;
-  onBankNameChange: (value: string) => void;
-  onSettlementDateChange: (value: string) => void;
-  onNoteChange: (value: string) => void;
-  onTogglePayment: (paymentId: string) => void;
-  onClose: () => void;
-  onConfirm: () => void;
-}) {
-  const [isFinalConfirmOpen, setIsFinalConfirmOpen] = useState(false);
-
-  useEffect(() => {
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-
-      event.preventDefault();
-
-      if (isSubmitting) return;
-
-      if (isFinalConfirmOpen) {
-        setIsFinalConfirmOpen(false);
-        return;
-      }
-
-      onClose();
-    }
-
-    document.addEventListener("keydown", handleEscape);
-
-    return () => {
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [isFinalConfirmOpen, isSubmitting, onClose]);
-
-  function requestFinalConfirm() {
-    if (isSubmitting || selectedIds.length === 0) return;
-    setIsFinalConfirmOpen(true);
-  }
-
-  function confirmFinalSettlement() {
-    if (isSubmitting) return;
-
-    setIsFinalConfirmOpen(false);
-    onConfirm();
-  }
-
-  return (
-    <BodyPortal>
-      <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
-        <button
-          type="button"
-          aria-label="Close"
-          onClick={onClose}
-          className="absolute inset-0 bg-slate-950/60 backdrop-blur-[2px]"
-        />
-
-        <div className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-2xl dark:border-white/[0.08] dark:bg-[#080c14]">
-          <div className="flex items-start justify-between gap-4 border-b border-slate-100 p-5 dark:border-white/[0.07]">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-violet-600 dark:text-violet-400">
-                Settlement Batch
-              </p>
-              <h2 className="mt-1.5 text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                Mark {method} Payments Settled
-              </h2>
-              <p className="mt-1 text-xs font-medium text-slate-400 dark:text-white/30">
-                {selectedIds.length} selected · Total {formatMoney(total)}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-500 transition hover:bg-slate-100 disabled:opacity-40 dark:border-white/10 dark:bg-white/[0.05] dark:text-white/50 dark:hover:bg-white/[0.08]"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-5">
-            {error ? (
-              <div className="mb-4 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm font-semibold text-red-700 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                {error}
-              </div>
-            ) : null}
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <FieldLabel>Settlement Reference</FieldLabel>
-                <HydrationSafeInput
-                  value={reference}
-                  onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                    onReferenceChange(event.target.value)
-                  }
-                  placeholder="Bank / statement reference"
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-900 outline-none transition placeholder:text-slate-400/70 focus:border-violet-400 focus:ring-3 focus:ring-violet-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-white/25 dark:focus:border-violet-400/50"
+            <div className="max-h-[calc(88vh-96px)] overflow-auto p-5">
+              <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <StatTile label="Sensitive Records" value={String(sensitivePayments.length)} danger />
+                <StatTile label="Corrections" value={String(correctionPayments.length)} danger={correctionPayments.length > 0} />
+                <StatTile
+                  label="Refunded"
+                  value={String(sensitivePayments.filter((payment) => payment.status === "Refunded").length)}
+                />
+                <StatTile
+                  label="Voided"
+                  value={String(sensitivePayments.filter((payment) => payment.status === "Voided").length)}
                 />
               </div>
-
-              <div>
-                <FieldLabel>Bank Name</FieldLabel>
-                <HydrationSafeInput
-                  value={bankName}
-                  onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                    onBankNameChange(event.target.value)
-                  }
-                  placeholder="e.g. Nabil Bank, Global IME"
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-900 outline-none transition placeholder:text-slate-400/70 focus:border-violet-400 focus:ring-3 focus:ring-violet-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-white/25 dark:focus:border-violet-400/50"
-                />
-              </div>
-
-              <div>
-                <FieldLabel>Settlement Date</FieldLabel>
-                <input
-                  type="date"
-                  value={settlementDate}
-                  onChange={(event) => onSettlementDateChange(event.target.value)}
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-900 outline-none transition focus:border-violet-400 focus:ring-3 focus:ring-violet-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:[color-scheme:dark]"
-                />
-              </div>
-
-              <StatTile label="Selected Total" value={formatMoney(total)} />
-            </div>
-
-            <div className="mt-4">
-              <FieldLabel>Settlement Note</FieldLabel>
-              <textarea
-                rows={3}
-                value={note}
-                onChange={(event) => onNoteChange(event.target.value)}
-                placeholder="Optional settlement note..."
-                className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-400/70 focus:border-violet-400 focus:ring-3 focus:ring-violet-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-white/25 dark:focus:border-violet-400/50"
-              />
-            </div>
-
-            <div className="mt-4 overflow-hidden rounded-2xl border border-slate-100 bg-slate-50/60 dark:border-white/[0.05] dark:bg-white/[0.02]">
-              <div className="border-b border-slate-100 px-4 py-3 text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 dark:border-white/[0.05] dark:text-white/25">
-                Selected Receipts
-              </div>
-
-              <div className="divide-y divide-slate-100 dark:divide-white/[0.04]">{payments.map((payment) => (
-                  <button
+              <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+                {sensitivePayments.map((payment) => (
+                  <div
                     key={payment.id}
-                    type="button"
-                    onClick={() => onTogglePayment(payment.id)}
-                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-white dark:hover:bg-white/[0.03]"
+                    className="rounded-2xl border border-red-400/15 bg-red-500/[0.035] p-4 dark:bg-red-500/[0.04]"
                   >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-black text-slate-900 dark:text-white">
-                        {payment.receiptNumber}
-                      </p>
-                      <p className="mt-0.5 truncate text-[11px] font-medium text-slate-400 dark:text-white/25">
-                        {payment.sourceReference} · {payment.provider || payment.bankName || method}
-                      </p>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-base font-black text-slate-950 dark:text-white">
+                          {payment.receiptNumber}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs font-semibold text-slate-500 dark:text-white/35">
+                          {payment.sourceReference} · {compactDate(payment.receivedAt)}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 gap-1">
+                        <IconBtn
+                          title="View payment"
+                          onClick={() => onView(payment)}
+                          icon={<Eye className="h-3.5 w-3.5" />}
+                        />
+                        <IconBtn
+                          title="View original POS bill"
+                          onClick={() => onSourceBillReprint(payment)}
+                          icon={<ReceiptText className="h-3.5 w-3.5" />}
+                        />
+                        <IconBtn
+                          title="Print receipt"
+                          onClick={() => onReprint(payment)}
+                          icon={<Printer className="h-3.5 w-3.5" />}
+                        />
+                      </div>
                     </div>
-
-                    <p className="shrink-0 text-sm font-black text-slate-900 dark:text-white">
-                      {formatMoney(getSettlementEligibleAmount(payment, method))}
-                    </p>
-                  </button>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      <StatusBadge status={payment.status} />
+                      <StatusBadge status={payment.settlementStatus} />
+                      <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-black text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/45">
+                        {payment.method}
+                      </span>
+                      <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-black text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/45">
+                        {formatMoney(payment.amount)}
+                      </span>
+                    </div>
+                    {(payment.voidReason || payment.refundReason) ? (
+                      <p className="mt-3 rounded-xl border border-red-400/20 bg-red-500/[0.07] px-3 py-2 text-xs font-bold text-red-500 dark:text-red-300">
+                        {payment.voidReason || payment.refundReason}
+                      </p>
+                    ) : null}
+                  </div>
                 ))}
-
-                {payments.length === 0 ? (
-                  <EmptyState
-                    title="No selected payments"
-                    message="Select at least one payment before confirming settlement."
-                  />
+                {sensitivePayments.length === 0 ? (
+                  <div className="xl:col-span-2">
+                    <EmptyState
+                      title="No sensitive payment records"
+                      message="Void, refund, failed, or disputed payments will appear here."
+                    />
+                  </div>
                 ) : null}
               </div>
             </div>
           </div>
-
-          <div className="grid shrink-0 grid-cols-2 gap-3 border-t border-slate-100 p-5 dark:border-white/[0.07]">
-  <button
-    type="button"
-    disabled={isSubmitting}
-    onClick={onClose}
-    className="inline-flex h-12 items-center justify-center rounded-2xl border border-slate-200/80 bg-slate-100 px-5 text-sm font-black text-slate-700 shadow-sm shadow-slate-300/10 transition hover:border-slate-300 hover:bg-slate-200/80 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-white/78 dark:hover:border-white/[0.12] dark:hover:bg-white/[0.08]"
-  >
-    Cancel
-  </button>
-  <button
-    type="button"
-    disabled={isSubmitting || selectedIds.length === 0}
-    onClick={requestFinalConfirm}
-    className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-emerald-400/25 bg-gradient-to-r from-emerald-500 to-teal-500 px-5 text-sm font-black text-white shadow-[0_14px_34px_rgba(16,185,129,0.24)] transition hover:from-emerald-400 hover:to-teal-400 hover:shadow-[0_16px_38px_rgba(16,185,129,0.30)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:border-emerald-300/20 dark:from-emerald-500 dark:to-teal-500"
-  >
-    <ShieldCheck className="h-4 w-4" />
-    {isSubmitting ? "Settling..." : "Confirm Settlement"}
-  </button>
-</div>
         </div>
-        {isFinalConfirmOpen ? (
-          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
-            <button
-              type="button"
-              aria-label="Close final confirmation"
-              onClick={() => setIsFinalConfirmOpen(false)}
-              className="absolute inset-0 bg-slate-950/70 backdrop-blur-[2px]"
-            />
-
-            <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-2xl shadow-slate-950/20 dark:border-white/[0.08] dark:bg-[#080c14] dark:shadow-black/60">
-              <div className="border-b border-slate-100 p-5 dark:border-white/[0.07]">
-                <p className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-600 dark:text-emerald-400">
-                  Final Confirmation
+      ) : null}
+      {selectedAuditLog ? (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedAuditLog(null);
+            }
+          }}
+        >
+          <div className="max-h-[88vh] w-full max-w-5xl overflow-hidden rounded-3xl border border-white/10 bg-white shadow-2xl dark:bg-[#080b12]">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 p-5 dark:border-white/10">
+              <div>
+                <p className="text-[11px] font-black uppercase tracking-[0.22em] text-violet-500">
+                  Audit Log Detail
                 </p>
-
-                <h3 className="mt-2 text-xl font-black tracking-tight text-slate-900 dark:text-white">
-                  Confirm bank settlement?
+                <h3 className="mt-1 text-xl font-black text-slate-950 dark:text-white">
+                  {selectedAuditLog.action}
                 </h3>
-
-                <p className="mt-2 text-sm font-medium leading-6 text-slate-500 dark:text-white/40">
-                  This will mark {selectedIds.length} {method} receipt
-                  {selectedIds.length === 1 ? "" : "s"} as settled for{" "}
-                  <span className="font-black text-slate-900 dark:text-white">
-                    {formatMoney(total)}
-                  </span>
-                  . This action will be saved to backend settlement records.
+                <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-white/40">
+                  {selectedAuditLog.entityType} · {selectedAuditLog.entityId}
                 </p>
               </div>
-
-              <div className="grid grid-cols-2 gap-3 p-5">
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={() => setIsFinalConfirmOpen(false)}
-                  className="inline-flex h-12 items-center justify-center rounded-2xl border border-red-200/80 bg-red-50 px-5 text-sm font-black text-red-700 shadow-sm shadow-red-500/5 transition hover:border-red-300 hover:bg-red-100 hover:shadow-red-500/10 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300 dark:hover:border-red-400/30 dark:hover:bg-red-500/15"
-                >
-                  Go Back
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={confirmFinalSettlement}
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50 px-5 text-sm font-black text-emerald-700 shadow-sm shadow-emerald-500/10 transition hover:border-emerald-300 hover:bg-emerald-100 hover:shadow-emerald-500/15 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-300 dark:hover:border-emerald-400/35 dark:hover:bg-emerald-500/18"
-                >
-                  <ShieldCheck className="h-4 w-4" />
-                  Yes, Settle
-                </button>
+              <button
+                type="button"
+                onClick={() => setSelectedAuditLog(null)}
+                className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-black text-slate-500 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/60 dark:hover:bg-white/[0.08]"
+              >
+                Close
+              </button>
+            </div>
+            <div className="max-h-[calc(88vh-96px)] overflow-auto p-5">
+              <div className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
+                <StatTile label="Action" value={selectedAuditLog.action} />
+                <StatTile label="Entity" value={selectedAuditLog.entityType} />
+                <StatTile
+                  label="User"
+                  value={selectedAuditLog.userName || "System"}
+                />
+                <StatTile
+                  label="Created"
+                  value={compactDate(selectedAuditLog.createdAt)}
+                />
+              </div>
+              {selectedAuditLog.reason ? (
+                <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-800 dark:border-amber-400/20 dark:bg-amber-500/[0.07] dark:text-amber-200">
+                  {selectedAuditLog.reason}
+                </div>
+              ) : null}
+              <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+                <JsonBlock title="Before Data" value={selectedAuditLog.beforeData} />
+                <JsonBlock title="After Data" value={selectedAuditLog.afterData} />
               </div>
             </div>
           </div>
-        ) : null}
-      </div>
-    </BodyPortal>
-  );
-}
-
-function AuditWorkspace({
-  payments,
-  correctionPayments,
-  onBackendPending,
-  onView,
-  onReprint,
-}: {
-  payments: PaymentRecord[];
-  correctionPayments: PaymentRecord[];
-  onBackendPending: () => void;
-  onView: (payment: PaymentRecord) => void;
-  onReprint: (payment: PaymentRecord) => void;
-}) {
-  const sensitivePayments = payments.filter(
-    (payment) =>
-      payment.status === "Failed" ||
-      payment.status === "Voided" ||
-      payment.status === "Refunded" ||
-      payment.settlementStatus === "Failed" ||
-      payment.settlementStatus === "Disputed",
-  );
-
-  return (
-    <section className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-[0.65fr_1.35fr]">
-      <Card
-        eyebrow="Audit Summary"
-        eyebrowTone="blue"
-        title="Backend Audit Status"
-        subtitle="No frontend mock audit logs. Only backend-returned sensitive payment states are shown."
-      >
-        <div className="grid grid-cols-2 gap-2.5">
-          <StatTile label="Payment Records" value={String(payments.length)} />
-          <StatTile label="Sensitive Records" value={String(sensitivePayments.length)} danger={sensitivePayments.length > 0} />
-          <StatTile label="Corrections" value={String(correctionPayments.length)} danger={correctionPayments.length > 0} />
-          <StatTile label="Audit Logs" value="Backend pending" danger />
         </div>
-
-        <div className="mt-4 flex items-start gap-3 rounded-xl border border-amber-200/70 bg-amber-50/60 p-4 dark:border-amber-400/15 dark:bg-amber-500/10">
-          <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <div>
-            <p className="text-sm font-bold text-slate-800 dark:text-white">
-              Audit backend required
-            </p>
-            <p className="mt-1 text-xs font-medium leading-5 text-amber-700 dark:text-amber-300">
-              Reprints, refunds, voids, drawer close, and settlement changes
-              need immutable backend audit records.
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-4">
-          <Btn variant="secondary" onClick={onBackendPending}>
-            <FileSpreadsheet className="h-4 w-4" />
-            Audit Endpoint Pending
-          </Btn>
-        </div>
-      </Card>
-
-      <Card
-        eyebrow="Sensitive Records"
-        eyebrowTone="purple"
-        title="Payment Review"
-        subtitle="Failed, refunded, voided, disputed, and correction records."
-      >
-        <div className="space-y-2.5">
-          {sensitivePayments.map((payment) => (
-            <div
-              key={payment.id}
-              className="rounded-xl border border-slate-100 bg-slate-50/60 p-4 dark:border-white/[0.05] dark:bg-white/[0.02]"
-            >
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0">
-                  <p className="font-bold text-slate-900 dark:text-white">
-                    {payment.receiptNumber}
-                  </p>
-                  <p className="mt-0.5 text-sm font-medium leading-5 text-slate-500 dark:text-white/35">
-                    {payment.source} · {payment.sourceReference} ·{" "}
-                    {payment.accountName || "Direct"}
-                  </p>
-                </div>
-
-                <div className="flex shrink-0 flex-wrap gap-1.5">
-                  <StatusBadge status={payment.status} />
-                  <StatusBadge status={payment.settlementStatus} />
-                </div>
-              </div>
-
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Btn variant="secondary" onClick={() => onView(payment)}>
-                  <Eye className="h-4 w-4" />
-                  View
-                </Btn>
-
-                <Btn variant="secondary" onClick={() => onReprint(payment)}>
-                  <Printer className="h-4 w-4" />
-                  Reprint
-                </Btn>
-              </div>
-            </div>
-          ))}
-
-          {sensitivePayments.length === 0 ? (
-            <EmptyState
-              title="No sensitive backend records"
-              message="Failed, refunded, voided, and disputed records will appear here."
-            />
-          ) : null}
-        </div>
-      </Card>
+      ) : null}
     </section>
   );
 }
-
 function ReportsWorkspace({
   totals,
   paymentCount,
@@ -8722,6 +7847,8 @@ function ReportsWorkspace({
   onOpenCashDrawer,
   onOpenSettlement,
   onOpenAudit,
+  onPrintSummary,
+  onExportPayments,
 }: {
   totals: {
     totalReceived: number;
@@ -8739,6 +7866,8 @@ function ReportsWorkspace({
   onOpenCashDrawer: () => void;
   onOpenSettlement: () => void;
   onOpenAudit: () => void;
+  onPrintSummary: () => void;
+  onExportPayments: () => void;
 }) {
   return (
     <section className="mt-5">

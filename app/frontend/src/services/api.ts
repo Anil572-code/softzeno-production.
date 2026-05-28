@@ -420,6 +420,102 @@ export const api = {
   logout() {
     authStorage.clear();
   },
+  billingPayments() {
+    return apiRequest<unknown>("/billing/payments", {
+      method: "GET",
+    });
+  },
+  currentCashSession() {
+    return apiRequest<unknown>("/billing/cash-sessions/current", {
+      method: "GET",
+    });
+  },
+  cashSessions() {
+    return apiRequest<unknown>("/billing/cash-sessions", {
+      method: "GET",
+    });
+  },
+  openCashSession(payload: { openingCash: number }) {
+    return apiRequest<unknown>("/billing/cash-sessions/open", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  closeCashSession(payload: { countedCash: number; closeNote?: string }) {
+    return apiRequest<unknown>("/billing/cash-sessions/close", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  markPaymentsSettled(payload: {
+    paymentIds: string[];
+    settlementReference: string;
+    bankName?: string;
+    settlementNote?: string;
+  }) {
+    return apiRequest<unknown>("/billing/payments/settle", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+  createCashMovement(payload: {
+    direction: string;
+    amount: number;
+    reason: string;
+    counterpartyName?: string;
+    referenceNumber?: string;
+    note?: string;
+  }) {
+    return apiRequest<unknown>("/billing/cash-sessions/movements", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  voidCashMovement(movementId: string, payload: { reason: string }) {
+    return apiRequest<unknown>(
+      `/billing/cash-sessions/movements/${encodeURIComponent(movementId)}/void`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+  voidPayment(paymentId: string, payload: { reason: string }) {
+    return apiRequest<unknown>(
+      `/billing/payments/${encodeURIComponent(paymentId)}/void`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+  refundPayment(
+    paymentId: string,
+    payload: {
+      reason: string;
+      amount?: number;
+    },
+  ) {
+    return apiRequest<unknown>(
+      `/billing/payments/${encodeURIComponent(paymentId)}/refund`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+  paymentAuditLogs<TLogs = unknown>() {
+    return apiRequest<TLogs>("/billing/payments/audit-logs", {
+      method: "GET",
+    });
+  },  sourceBillReceipt<TReceipt = any>(sourceReference: string) {
+    return apiRequest<TReceipt>(
+      `/billing/invoices/source/${encodeURIComponent(sourceReference)}/receipt`,
+      {
+        method: "GET",
+      },
+    );
+  },
     inventoryEnsureDefaults() {
     return apiRequest<{
       message: string;
@@ -713,3 +809,4 @@ export const api = {
     });
   },
 };
+

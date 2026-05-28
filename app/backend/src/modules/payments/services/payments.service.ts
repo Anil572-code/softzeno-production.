@@ -22,6 +22,7 @@ import { CloseCashSessionDto } from '../dto/close-cash-session.dto';
 import { CreateCashMovementDto } from '../dto/create-cash-movement.dto';
 import { OpenCashSessionDto } from '../dto/open-cash-session.dto';
 import { PayOrderDto, PayOrderPartDto } from '../dto/pay-order.dto';
+import { PaymentActionDto } from '../dto/payment-action.dto';
 import { SettlePaymentsDto } from '../dto/settle-payments.dto';
 import { VoidCashMovementDto } from '../dto/void-cash-movement.dto';
 @Injectable()
@@ -1115,7 +1116,240 @@ export class PaymentsService {
       };
     });
   }
+  private async logPaymentAudit(
+    tx: Prisma.TransactionClient,
+    payload: {
+      businessId: string;
+      userId?: string;
+      userName?: string;
+      action: PaymentAuditAction;
+      entityType: string;
+      entityId: string;
+      reason?: string;
+      beforeData?: Prisma.InputJsonValue;
+      afterData?: Prisma.InputJsonValue;
+    },
+  ) {
+    await tx.paymentAuditLog.create({
+      data: {
+        businessId: payload.businessId,
+        userId: payload.userId,
+        userName: payload.userName,
+        action: payload.action,
+        entityType: payload.entityType,
+        entityId: payload.entityId,
+        reason: payload.reason,
+        beforeData: payload.beforeData ?? undefined,
+        afterData: payload.afterData ?? undefined,
+      },
+    });
+  }  private getPaymentCashComponent(payment: {
+    method: PaymentMethod;
+    amount: Prisma.Decimal | number | string;
+    parts?: Array<{
+      method: PaymentMethod;
+      amount: Prisma.Decimal | number | string;
+    }>;
+  }) {
+    if (Array.isArray(payment.parts) && payment.parts.length > 0) {
+      return payment.parts
+        .filter((part) => part.method === PaymentMethod.Cash)
+        .reduce(
+          (sum, part) => sum.plus(new Prisma.Decimal(part.amount)),
+          new Prisma.Decimal(0),
+        );
+    }
+    if (payment.method === PaymentMethod.Cash) {
+      return new Prisma.Decimal(payment.amount);
+    }
+    return new Prisma.Decimal(0);
+  }
+  private validatePaymentActionReason(reason: unknown, label: string) {
+    const cleanReason = this.cleanText(reason);
+    if (!cleanReason || cleanReason.length < 4) {
+      throw new BadRequestException(`${label} reason must be at least 4 characters`);
+    }
+    return cleanReason;
+  }
+  async voidPayment(
+    businessId: string,
+    userId: string,
+    paymentId: string,
+    body: PaymentActionDto,
+  ) {
+    const reason = this.validatePaymentActionReason(body?.reason, 'Void');
+    const userName = await this.getUserName(userId);
+    return this.prisma.$transaction(async (tx) => {
+      const payment = await tx.paymentReceipt.findFirst({
+        where: {
+          id: paymentId,
+          businessId,
+        },
+        include: {
+          parts: true,
+        },
+      });
+      if (!payment) {
+        throw new NotFoundException('Payment receipt not found');
+      }
+      if (payment.status === PaymentStatus.Voided) {
+        throw new BadRequestException('Payment receipt is already voided');
+      }
+      if (payment.status === PaymentStatus.Refunded) {
+        throw new BadRequestException('Refunded payment cannot be voided');
+      }
+      if (payment.status === PaymentStatus.Failed) {
+        throw new BadRequestException('Failed payment cannot be voided');
+      }
+      if (payment.settlementStatus === PaymentSettlementStatus.Settled) {
+        throw new BadRequestException(
+          'Settled QR/Card payments must be refunded, not voided',
+        );
+      }
+      const beforeData = this.serializePayment(payment);
+      const updatedPayment = await tx.paymentReceipt.update({
+        where: {
+          id: payment.id,
+        },
+        data: {
+          status: PaymentStatus.Voided,
+          voidReason: reason,
+          voidedById: userId,
+          voidedAt: new Date(),
+          note: payment.note
+            ? `${payment.note} | Voided: ${reason}`
+            : `Voided: ${reason}`,
+        },
+        include: {
+          parts: true,
+        },
+      });
+      await this.logPaymentAudit(tx, {
+        businessId,
+        userId,
+        userName,
+        action: PaymentAuditAction.PaymentVoided,
+        entityType: 'PaymentReceipt',
+        entityId: payment.id,
+        reason,
+        beforeData,
+        afterData: this.serializePayment(updatedPayment),
+      });
+      return {
+        message: 'Payment receipt voided successfully. Original record was not deleted.',
+        payment: this.serializePayment(updatedPayment),
+      };
+    });
+  }
+  async refundPayment(
+    businessId: string,
+    userId: string,
+    paymentId: string,
+    body: PaymentActionDto,
+  ) {
+    const reason = this.validatePaymentActionReason(body?.reason, 'Refund');
+    const userName = await this.getUserName(userId);
+    return this.prisma.$transaction(async (tx) => {
+      const payment = await tx.paymentReceipt.findFirst({
+        where: {
+          id: paymentId,
+          businessId,
+        },
+        include: {
+          parts: true,
+        },
+      });
+      if (!payment) {
+        throw new NotFoundException('Payment receipt not found');
+      }
+      if (payment.status === PaymentStatus.Refunded) {
+        throw new BadRequestException('Payment receipt is already refunded');
+      }
+      if (payment.status === PaymentStatus.Voided) {
+        throw new BadRequestException('Voided payment cannot be refunded');
+      }
+      if (payment.status === PaymentStatus.Failed) {
+        throw new BadRequestException('Failed payment cannot be refunded');
+      }
+      if (payment.method === PaymentMethod.Credit) {
+        throw new BadRequestException('Credit payment refund must be handled through ledger');
+      }
+      const requestedAmount =
+        body?.amount === undefined || body?.amount === null
+          ? new Prisma.Decimal(payment.amount)
+          : new Prisma.Decimal(body.amount);
+      if (requestedAmount.lessThanOrEqualTo(0)) {
+        throw new BadRequestException('Refund amount must be greater than zero');
+      }
+      if (requestedAmount.greaterThan(new Prisma.Decimal(payment.amount))) {
+        throw new BadRequestException('Refund amount cannot exceed payment amount');
+      }
+      const beforeData = this.serializePayment(payment);
+      const updatedPayment = await tx.paymentReceipt.update({
+        where: {
+          id: payment.id,
+        },
+        data: {
+          status: PaymentStatus.Refunded,
+          refundReason: reason,
+          refundedById: userId,
+          refundedAt: new Date(),
+          refundedAmount: requestedAmount,
+          note: payment.note
+            ? `${payment.note} | Refunded: ${reason}`
+            : `Refunded: ${reason}`,
+        },
+        include: {
+          parts: true,
+        },
+      });
+      await this.logPaymentAudit(tx, {
+        businessId,
+        userId,
+        userName,
+        action: PaymentAuditAction.PaymentRefunded,
+        entityType: 'PaymentReceipt',
+        entityId: payment.id,
+        reason,
+        beforeData,
+        afterData: this.serializePayment(updatedPayment),
+      });
+      return {
+        message: 'Payment receipt refunded successfully. Original record was not deleted.',
+        payment: this.serializePayment(updatedPayment),
+      };
+    });
+  }
+  async getPaymentAuditLogs(businessId: string) {
+    const logs = await this.prisma.paymentAuditLog.findMany({
+      where: {
+        businessId,
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+      take: 250,
+    });
+    return {
+      logs: logs.map((log) => ({
+        id: log.id,
+        businessId: log.businessId,
+        userId: log.userId,
+        userName: log.userName,
+        action: log.action,
+        entityType: log.entityType,
+        entityId: log.entityId,
+        reason: log.reason,
+        beforeData: log.beforeData,
+        afterData: log.afterData,
+        createdAt: log.createdAt,
+      })),
+    };
+  }
 }
+
+
+
 
 
 

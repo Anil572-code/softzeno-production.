@@ -16,6 +16,7 @@ import { CloseCashSessionDto } from '../dto/close-cash-session.dto';
 import { CreateCashMovementDto } from '../dto/create-cash-movement.dto';
 import { OpenCashSessionDto } from '../dto/open-cash-session.dto';
 import { PayOrderDto } from '../dto/pay-order.dto';
+import { PaymentActionDto } from '../dto/payment-action.dto';
 import { SettlePaymentsDto } from '../dto/settle-payments.dto';
 import { VoidCashMovementDto } from '../dto/void-cash-movement.dto';
 import { PaymentsService } from '../services/payments.service';
@@ -121,6 +122,41 @@ export class PaymentsController {
       body,
     );
   }
+  @Get('payments/audit-logs')
+  @Roles('OWNER', 'MANAGER', 'ACCOUNTANT')
+  getPaymentAuditLogs(@Req() req: AuthRequest) {
+    return this.paymentsService.getPaymentAuditLogs(req.user.businessId);
+  }
+  @Patch('payments/:paymentId/void')
+  @Roles('OWNER', 'MANAGER', 'ACCOUNTANT')
+  voidPayment(
+    @Req() req: AuthRequest,
+    @Param('paymentId') paymentId: string,
+    @Body() body: PaymentActionDto,
+  ) {
+    return this.paymentsService.voidPayment(
+      req.user.businessId,
+      req.user.userId,
+      paymentId,
+      body,
+    );
+  }
+  @Patch('payments/:paymentId/refund')
+  @Roles('OWNER', 'MANAGER', 'ACCOUNTANT')
+  refundPayment(
+    @Req() req: AuthRequest,
+    @Param('paymentId') paymentId: string,
+    @Body() body: PaymentActionDto,
+  ) {
+    return this.paymentsService.refundPayment(
+      req.user.businessId,
+      req.user.userId,
+      paymentId,
+      body,
+    );
+  }
 }
+
+
 
 
