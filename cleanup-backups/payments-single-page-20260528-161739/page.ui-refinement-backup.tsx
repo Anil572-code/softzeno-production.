@@ -1,0 +1,4710 @@
+﻿"use client";
+
+import {
+  AlertTriangle,
+  Banknote,
+  CheckCircle2,
+  ChevronDown,
+  CreditCard,
+  Eye,
+  FileSpreadsheet,
+  Landmark,
+  LockKeyhole,
+  Printer,
+  QrCode,
+  ReceiptText,
+  RefreshCcw,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  SplitSquareHorizontal,
+  Trash2,
+  WalletCards,
+  X,
+} from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
+
+import { apiRequest } from "../../services/api";
+
+/* ──────────────────────────────────────────────────────────────────────────────
+   Backend-only Payments page
+   - No mockPaymentStore import
+   - /billing/payments is the source of truth
+   - Backend-missing modules are shown as pending/disabled, not faked
+────────────────────────────────────────────────────────────────────────────── */
+
+type PaymentView =
+  | "Payments"
+  | "Cash Drawer"
+  | "Settlement"
+  | "Audit"
+  | "Reports";
+
+type PaymentMethod = "Cash" | "QR" | "Card" | "Credit" | "Mixed";
+
+type PaymentSource =
+  | "POS Invoice"
+  | "Ledger Collection"
+  | "Supplier Payment"
+  | "Staff Settlement"
+  | "Manual";
+
+type PaymentStatus =
+  | "Pending"
+  | "Completed"
+  | "Voided"
+  | "Refunded"
+  | "Partially Settled"
+  | "Settled"
+  | "Failed";
+
+type SettlementStatus =
+  | "Not Required"
+  | "Pending"
+  | "Processing"
+  | "Partially Settled"
+  | "Settled"
+  | "Failed"
+  | "Disputed";
+
+type PaymentProvider =
+  | "eSewa"
+  | "Khalti"
+  | "Fonepay"
+  | "IME Pay"
+  | "Bank QR"
+  | "Card POS"
+  | "Other";
+
+type PaymentDirection = "Cash In" | "Cash Out" | "No Cash Impact";
+type CashMovementModalType = "Cash In" | "Cash Out";
+
+type CashDateFilter = "Today" | "This Week" | "This Month" | "All" | "Custom";
+
+type SelectOption<T extends string> = {
+  label: string;
+  value: T;
+};
+
+type BackendPaymentPart = {
+  id: string;
+  method: string;
+  amount: number | string;
+  referenceNumber?: string | null;
+  provider?: string | null;
+  bankName?: string | null;
+};
+
+type BackendPaymentReceipt = {
+  id: string;
+  receiptNumber: string;
+  source: string;
+  sourceReference: string;
+  accountId?: string | null;
+  accountName?: string | null;
+  method: string;
+  amount: number | string;
+  receivedAmount?: number | string | null;
+  changeReturn?: number | string | null;
+  referenceNumber?: string | null;
+  provider?: string | null;
+  bankName?: string | null;
+  terminalId?: string;
+  status: string;
+  settlementStatus: string;
+  receivedByName: string;
+  receivedAt: string;
+  cashSessionId?: string | null;
+  parts?: BackendPaymentPart[];
+  settlementBatchId?: string | null;
+  settlementReference?: string | null;
+  settledAt?: string | null;
+  settledByName?: string | null;
+  settlementNote?: string | null;
+  voidReason?: string | null;
+  voidedById?: string | null;
+  voidedAt?: string | null;
+  refundReason?: string | null;
+  refundedById?: string | null;
+  refundedAt?: string | null;
+  refundedAmount?: number | string | null;
+};
+
+type BackendCashSession = {
+  id: string;
+  sessionNumber: string;
+  status: "OPEN" | "CLOSED" | string;
+  terminalId?: string | null;
+  openingCash: number | string;
+  expectedCash: number | string;
+  countedCash?: number | string | null;
+  cashIn?: number | string | null;
+  cashOut?: number | string | null;
+  difference?: number | string | null;
+  openedAt: string;
+  closedAt?: string | null;
+  openedByName?: string | null;
+};
+
+function toApiArray<T>(value: unknown): T[] {
+  if (Array.isArray(value)) return value as T[];
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    if (Array.isArray(record.data)) return record.data as T[];
+    if (Array.isArray(record.items)) return record.items as T[];
+    if (Array.isArray(record.results)) return record.results as T[];
+    if (Array.isArray(record.payments)) return record.payments as T[];
+    if (Array.isArray(record.sessions)) return record.sessions as T[];
+  }
+  return [];
+}
+
+const softzenoApi = {
+  async billingPayments() {
+    const response = await apiRequest<unknown>("/billing/payments");
+    return {
+      payments: toApiArray<BackendPaymentReceipt>(response),
+    };
+  },
+  async currentCashSession() {
+    const response = await apiRequest<unknown>("/billing/cash-sessions/current");
+    if (response && typeof response === "object" && !Array.isArray(response)) {
+      const record = response as {
+        session?: unknown;
+        currentSession?: unknown;
+        cashSession?: unknown;
+        payments?: unknown;
+        data?: unknown;
+        items?: unknown;
+      };
+      return {
+        session: (record.session || record.currentSession || record.cashSession || null) as BackendCashSession | null,
+        payments: toApiArray<BackendPaymentReceipt>(record.payments || record.data || record.items || []),
+      };
+    }
+    return {
+      session: (response || null) as BackendCashSession | null,
+      payments: [],
+    };
+  },
+  async cashSessions() {
+    const response = await apiRequest<unknown>("/billing/cash-sessions");
+    return {
+      sessions: toApiArray<BackendCashSession>(response),
+    };
+  },
+  async openCashSession(payload: { openingCash: number }) {
+    return apiRequest<BackendCashSession>("/billing/cash-sessions/open", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  async closeCashSession(payload: { countedCash: number; closeNote?: string }) {
+    return apiRequest<BackendCashSession>("/billing/cash-sessions/close", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  async markPaymentsSettled(payload: {
+    paymentIds: string[];
+    settlementReference: string;
+    bankName?: string;
+    settlementNote?: string;
+  }) {
+    return apiRequest<unknown>("/billing/payments/settle", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+};
+function BodyPortal({ children }: { children: ReactNode }) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted || typeof document === "undefined") return null;
+  return createPortal(children, document.body);
+}
+
+type HydrationSafeInputProps = InputHTMLAttributes<HTMLInputElement>;
+
+function HydrationSafeInput(props: HydrationSafeInputProps) {
+  return <input {...props} />;
+}
+
+
+type PaymentPart = {
+  id: string;
+  method: Exclude<PaymentMethod, "Credit" | "Mixed">;
+  amount: number;
+  referenceNumber?: string;
+  provider?: PaymentProvider;
+  bankName?: string;
+};
+
+type PaymentRecord = {
+  id: string;
+  receiptNumber: string;
+  source: PaymentSource;
+  sourceReference: string;
+  accountId?: string;
+  accountName?: string;
+  method: PaymentMethod;
+  amount: number;
+  receivedAmount?: number;
+  changeReturn?: number;
+  referenceNumber?: string;
+  provider?: PaymentProvider;
+  bankName?: string;
+  terminalId?: string;
+  status: PaymentStatus;
+  settlementStatus: SettlementStatus;
+  receivedBy: string;
+  receivedAt: string;
+  cashSessionId?: string;
+  parts?: PaymentPart[];
+  settlementBatchId?: string;
+settlementReference?: string;
+settledAt?: string;
+settledBy?: string;
+settlementNote?: string;
+voidReason?: string;
+  voidedBy?: string;
+  voidedAt?: string;
+  refundReason?: string;
+  refundedBy?: string;
+  refundedAt?: string;
+  refundedAmount?: number;
+  note?: string;
+};
+
+type BackendPendingAction =
+  | "refund"
+  | "void"
+  | "settlement"
+  | "cash-drawer"
+  | "audit"
+  | "settings";
+
+type BackendPendingModalState = {
+  title: string;
+  message: string;
+  action: BackendPendingAction;
+};
+
+const paymentMethodOptions: SelectOption<"All" | PaymentMethod>[] = [
+  { label: "All methods", value: "All" },
+  { label: "Cash", value: "Cash" },
+  { label: "QR", value: "QR" },
+  { label: "Card", value: "Card" },
+  { label: "Credit", value: "Credit" },
+  { label: "Mixed", value: "Mixed" },
+];
+
+const paymentStatusOptions: SelectOption<"All" | PaymentStatus>[] = [
+  { label: "All status", value: "All" },
+  { label: "Pending", value: "Pending" },
+  { label: "Completed", value: "Completed" },
+  { label: "Partially Settled", value: "Partially Settled" },
+  { label: "Settled", value: "Settled" },
+  { label: "Refunded", value: "Refunded" },
+  { label: "Voided", value: "Voided" },
+  { label: "Failed", value: "Failed" },
+];
+
+const settlementStatusOptions: SelectOption<"All" | SettlementStatus>[] = [
+  { label: "All settlement", value: "All" },
+  { label: "Not Required", value: "Not Required" },
+  { label: "Pending", value: "Pending" },
+  { label: "Processing", value: "Processing" },
+  { label: "Partially Settled", value: "Partially Settled" },
+  { label: "Settled", value: "Settled" },
+  { label: "Failed", value: "Failed" },
+  { label: "Disputed", value: "Disputed" },
+];
+
+const sourceOptions: SelectOption<"All" | PaymentSource>[] = [
+  { label: "All sources", value: "All" },
+  { label: "POS Invoice", value: "POS Invoice" },
+  { label: "Ledger Collection", value: "Ledger Collection" },
+  { label: "Supplier Payment", value: "Supplier Payment" },
+  { label: "Staff Settlement", value: "Staff Settlement" },
+  { label: "Manual", value: "Manual" },
+];
+
+const viewItems: { key: PaymentView; label: string; icon: ReactNode }[] = [
+  {
+    key: "Payments",
+    label: "Payments",
+    icon: <ReceiptText className="h-4 w-4" />,
+  },
+  {
+    key: "Cash Drawer",
+    label: "Cash Drawer",
+    icon: <Banknote className="h-4 w-4" />,
+  },
+  {
+    key: "Settlement",
+    label: "Settlement",
+    icon: <ShieldCheck className="h-4 w-4" />,
+  },
+  {
+    key: "Audit",
+    label: "Audit",
+    icon: <FileSpreadsheet className="h-4 w-4" />,
+  },
+  {
+    key: "Reports",
+    label: "Reports",
+    icon: <WalletCards className="h-4 w-4" />,
+  },
+];
+const viewToneStyles: Record<
+  PaymentView,
+  {
+    active: string;
+    icon: string;
+    dot: string;
+  }
+> = {
+  Payments: {
+    active:
+      "border-emerald-300/50 bg-emerald-50 text-emerald-700 shadow-sm shadow-emerald-100/70 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:shadow-none",
+    icon: "text-emerald-600 dark:text-emerald-300",
+    dot: "bg-emerald-500",
+  },
+  "Cash Drawer": {
+    active:
+      "border-sky-300/50 bg-sky-50 text-sky-700 shadow-sm shadow-sky-100/70 dark:border-sky-400/20 dark:bg-sky-500/10 dark:text-sky-300 dark:shadow-none",
+    icon: "text-sky-600 dark:text-sky-300",
+    dot: "bg-sky-500",
+  },
+  Settlement: {
+    active:
+      "border-amber-300/60 bg-amber-50 text-amber-700 shadow-sm shadow-amber-100/70 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-300 dark:shadow-none",
+    icon: "text-amber-600 dark:text-amber-300",
+    dot: "bg-amber-500",
+  },
+  Audit: {
+    active:
+      "border-violet-300/50 bg-violet-50 text-violet-700 shadow-sm shadow-violet-100/70 dark:border-violet-400/20 dark:bg-violet-500/10 dark:text-violet-300 dark:shadow-none",
+    icon: "text-violet-600 dark:text-violet-300",
+    dot: "bg-violet-500",
+  },
+  Reports: {
+    active:
+      "border-cyan-300/50 bg-cyan-50 text-cyan-700 shadow-sm shadow-cyan-100/70 dark:border-cyan-400/20 dark:bg-cyan-500/10 dark:text-cyan-300 dark:shadow-none",
+    icon: "text-cyan-600 dark:text-cyan-300",
+    dot: "bg-cyan-500",
+  },
+};
+
+/* ─── Helpers ──────────────────────────────────────────────────────────────── */
+
+function roundMoney(value: number | string | null | undefined) {
+  const numericValue = toNumber(value);
+  return Math.round((numericValue + Number.EPSILON) * 100) / 100;
+}
+
+function formatMoney(value: number | string | null | undefined) {
+  const numericValue = toNumber(value);
+  return `Rs. ${numericValue.toLocaleString("en-IN", {
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function toNumber(value: string | number | null | undefined, fallback = 0) {
+  const parsed = typeof value === "number" ? value : Number(value ?? fallback);
+  if (Number.isNaN(parsed)) return fallback;
+  return parsed;
+}
+
+function toPositiveNumber(value: string | number | null | undefined, fallback = 0) {
+  return Math.max(toNumber(value, fallback), 0);
+}
+
+function asString(value: unknown) {
+  return String(value ?? "");
+}
+
+function normalizeBackendSettlementStatus(
+  status: BackendPaymentReceipt["settlementStatus"],
+): SettlementStatus {
+  const value = asString(status);
+
+  if (value === "NotRequired") return "Not Required";
+  if (value === "PartiallySettled") return "Partially Settled";
+
+  const allowed: SettlementStatus[] = [
+    "Not Required",
+    "Pending",
+    "Processing",
+    "Partially Settled",
+    "Settled",
+    "Failed",
+    "Disputed",
+  ];
+
+  return allowed.includes(value as SettlementStatus)
+    ? (value as SettlementStatus)
+    : "Pending";
+}
+
+function normalizeBackendSource(source: BackendPaymentReceipt["source"]): PaymentSource {
+  const value = asString(source);
+
+  if (value === "PosInvoice") return "POS Invoice";
+  if (value === "LedgerCollection") return "Ledger Collection";
+  if (value === "SupplierPayment") return "Supplier Payment";
+  if (value === "StaffSettlement") return "Staff Settlement";
+
+  const allowed: PaymentSource[] = [
+    "POS Invoice",
+    "Ledger Collection",
+    "Supplier Payment",
+    "Staff Settlement",
+    "Manual",
+  ];
+
+  return allowed.includes(value as PaymentSource) ? (value as PaymentSource) : "Manual";
+}
+
+function normalizeBackendStatus(status: BackendPaymentReceipt["status"]): PaymentStatus {
+  const value = asString(status);
+
+  if (value === "PartiallySettled") return "Partially Settled";
+
+  const allowed: PaymentStatus[] = [
+    "Pending",
+    "Completed",
+    "Voided",
+    "Refunded",
+    "Partially Settled",
+    "Settled",
+    "Failed",
+  ];
+
+  return allowed.includes(value as PaymentStatus)
+    ? (value as PaymentStatus)
+    : "Pending";
+}
+
+function normalizeBackendMethod(method: BackendPaymentReceipt["method"]): PaymentMethod {
+  const value = asString(method);
+  const allowed: PaymentMethod[] = ["Cash", "QR", "Card", "Credit", "Mixed"];
+
+  return allowed.includes(value as PaymentMethod) ? (value as PaymentMethod) : "Cash";
+}
+
+function normalizeBackendProvider(
+  provider: string | null | undefined,
+): PaymentProvider | undefined {
+  const value = provider ?? undefined;
+  const allowedProviders: PaymentProvider[] = [
+    "eSewa",
+    "Khalti",
+    "Fonepay",
+    "IME Pay",
+    "Bank QR",
+    "Card POS",
+    "Other",
+  ];
+
+  if (!value) return undefined;
+
+  return allowedProviders.includes(value as PaymentProvider)
+    ? (value as PaymentProvider)
+    : "Other";
+}
+
+function isPaymentPartMethod(
+  method: BackendPaymentReceipt["method"],
+): method is "Cash" | "QR" | "Card" {
+  const value = asString(method);
+  return value === "Cash" || value === "QR" || value === "Card";
+}
+
+function mapBackendPaymentToPaymentRecord(
+  payment: BackendPaymentReceipt,
+): PaymentRecord {
+  return {
+    id: payment.id,
+    receiptNumber: payment.receiptNumber,
+    source: normalizeBackendSource(payment.source),
+    sourceReference: payment.sourceReference,
+    accountId: payment.accountId ?? undefined,
+    accountName: payment.accountName ?? undefined,
+    method: normalizeBackendMethod(payment.method),
+    amount: toPositiveNumber(payment.amount),
+    receivedAmount: toPositiveNumber(payment.receivedAmount ?? payment.amount),
+    changeReturn: toPositiveNumber(payment.changeReturn ?? 0),
+    provider: normalizeBackendProvider(payment.provider),
+    referenceNumber: payment.referenceNumber ?? undefined,
+    bankName: payment.bankName ?? undefined,
+    cashSessionId: payment.cashSessionId ?? undefined,
+    status: normalizeBackendStatus(payment.status),
+    settlementStatus: normalizeBackendSettlementStatus(payment.settlementStatus),
+settlementBatchId: payment.settlementBatchId ?? undefined,
+settlementReference: payment.settlementReference ?? undefined,
+settledBy: payment.settledByName ?? undefined,
+settlementNote: payment.settlementNote ?? undefined,
+receivedBy: payment.receivedByName,
+receivedAt: payment.receivedAt,
+terminalId: payment.terminalId,
+    parts: (payment.parts ?? []).flatMap((part) => {
+      if (!isPaymentPartMethod(part.method)) return [];
+
+      return [
+        {
+          id: part.id,
+          method: asString(part.method) as Exclude<PaymentMethod, "Credit" | "Mixed">,
+          amount: toPositiveNumber(part.amount),
+          provider: normalizeBackendProvider(part.provider),
+          referenceNumber: part.referenceNumber ?? undefined,
+          bankName: part.bankName ?? undefined,
+        },
+      ];
+    }),
+    voidedAt: payment.voidedAt ?? undefined,
+    voidedBy: payment.voidedById ?? undefined,
+    voidReason: payment.voidReason ?? undefined,
+    refundedAt: payment.refundedAt ?? undefined,
+    refundedBy: payment.refundedById ?? undefined,
+    refundReason: payment.refundReason ?? undefined,
+    refundedAmount:
+      payment.refundedAmount !== null && payment.refundedAmount !== undefined
+        ? toPositiveNumber(payment.refundedAmount)
+        : undefined,
+  };
+}
+
+function isPositivePayment(payment: PaymentRecord) {
+  return (
+    payment.status !== "Voided" &&
+    payment.status !== "Refunded" &&
+    payment.status !== "Failed"
+  );
+}
+
+function getCashComponent(payment: PaymentRecord) {
+  if (payment.method === "Cash") return payment.amount;
+
+  if (payment.method === "Mixed") {
+    return (
+      payment.parts
+        ?.filter((part) => part.method === "Cash")
+        .reduce((sum, part) => sum + part.amount, 0) ?? 0
+    );
+  }
+
+  return 0;
+}
+
+function getQrComponent(payment: PaymentRecord) {
+  if (payment.method === "QR") return payment.amount;
+
+  if (payment.method === "Mixed") {
+    return (
+      payment.parts
+        ?.filter((part) => part.method === "QR")
+        .reduce((sum, part) => sum + part.amount, 0) ?? 0
+    );
+  }
+
+  return 0;
+}
+
+function getCardComponent(payment: PaymentRecord) {
+  if (payment.method === "Card") return payment.amount;
+
+  if (payment.method === "Mixed") {
+    return (
+      payment.parts
+        ?.filter((part) => part.method === "Card")
+        .reduce((sum, part) => sum + part.amount, 0) ?? 0
+    );
+  }
+
+  return 0;
+}
+
+function getPaymentDirection(payment: PaymentRecord): PaymentDirection {
+  if (payment.status === "Voided" || payment.status === "Failed") {
+    return "No Cash Impact";
+  }
+
+  if (payment.status === "Refunded") return "Cash Out";
+  if (payment.method === "Credit") return "No Cash Impact";
+  if (payment.source === "Supplier Payment") return "Cash Out";
+  if (payment.source === "Staff Settlement") return "Cash Out";
+
+  return "Cash In";
+}
+
+function getCashInAmount(payment: PaymentRecord) {
+  if (!isPositivePayment(payment)) return 0;
+  if (getPaymentDirection(payment) !== "Cash In") return 0;
+  return getCashComponent(payment);
+}
+
+function getCashOutAmount(payment: PaymentRecord) {
+  if (payment.status === "Refunded") {
+    const refundBase = payment.refundedAmount ?? payment.amount;
+    const originalCash = getCashComponent({
+      ...payment,
+      status: "Completed",
+    });
+    if (originalCash <= 0) return 0;
+    return Math.min(refundBase, originalCash);
+  }
+
+  if (!isPositivePayment(payment)) return 0;
+  if (getPaymentDirection(payment) !== "Cash Out") return 0;
+  return getCashComponent(payment);
+}
+
+function getQrInAmount(payment: PaymentRecord) {
+  if (!isPositivePayment(payment)) return 0;
+  if (getPaymentDirection(payment) !== "Cash In") return 0;
+  return getQrComponent(payment);
+}
+
+function getCardInAmount(payment: PaymentRecord) {
+  if (!isPositivePayment(payment)) return 0;
+  if (getPaymentDirection(payment) !== "Cash In") return 0;
+  return getCardComponent(payment);
+}
+
+function isSettlementCandidate(payment: PaymentRecord) {
+  if (payment.status !== "Completed" && payment.status !== "Partially Settled") {
+    return false;
+  }
+
+  if (
+    payment.settlementStatus !== "Pending" &&
+    payment.settlementStatus !== "Partially Settled"
+  ) {
+    return false;
+  }
+
+  return (
+    getPaymentDirection(payment) === "Cash In" &&
+    (payment.method === "QR" ||
+      payment.method === "Card" ||
+      payment.method === "Mixed")
+  );
+}
+
+function getSettlementEligibleAmount(
+  payment: PaymentRecord,
+  method: "QR" | "Card",
+) {
+  if (!isSettlementCandidate(payment)) return 0;
+  if (method === "QR") return getQrComponent(payment);
+  return getCardComponent(payment);
+}
+function startOfDay(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function matchesCashDateFilter(
+  value: string | null | undefined,
+  filter: CashDateFilter,
+  customDate = "",
+) {
+  if (filter === "All") return true;
+  if (!value) return false;
+
+  const recordDate = new Date(value);
+  if (Number.isNaN(recordDate.getTime())) return false;
+
+  const now = new Date();
+  const todayStart = startOfDay(now);
+  const recordDayStart = startOfDay(recordDate);
+
+  if (filter === "Today") {
+    return recordDayStart.getTime() === todayStart.getTime();
+  }
+
+  if (filter === "Custom") {
+    if (!customDate) return true;
+
+    const selectedDate = new Date(`${customDate}T00:00:00`);
+    if (Number.isNaN(selectedDate.getTime())) return true;
+
+    return recordDayStart.getTime() === startOfDay(selectedDate).getTime();
+  }
+
+  if (filter === "This Week") {
+    const day = todayStart.getDay();
+    const mondayOffset = day === 0 ? -6 : 1 - day;
+    const weekStart = new Date(todayStart);
+    weekStart.setDate(todayStart.getDate() + mondayOffset);
+
+    return recordDate >= weekStart;
+  }
+
+  if (filter === "This Month") {
+    return (
+      recordDate.getFullYear() === now.getFullYear() &&
+      recordDate.getMonth() === now.getMonth()
+    );
+  }
+
+  return true;
+}
+function compactDate(value: string) {
+  if (!value) return "N/A";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+
+  return date.toLocaleString("en-IN", {
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function printPaymentReceipt(payment: PaymentRecord, reason?: string) {
+  const detailRows = [
+    ["Receipt No", payment.receiptNumber],
+    ["Source", payment.source],
+    ["Source Ref", payment.sourceReference],
+    ["Account", payment.accountName || "Walk-in / Direct"],
+    ["Direction", getPaymentDirection(payment)],
+    ["Method", payment.method],
+    ["Amount", formatMoney(payment.amount)],
+    ["Reference", payment.referenceNumber || "N/A"],
+    ["Provider", payment.provider || "N/A"],
+    ["Bank", payment.bankName || "N/A"],
+    ["Received By", payment.receivedBy],
+    ["Received At", payment.receivedAt],
+    ["Settlement", payment.settlementStatus],
+    ["Reprint Reason", reason || "Original / View Copy"],
+  ];
+
+  const rows = detailRows
+    .map(
+      ([label, value]) =>
+        `<tr><td style="padding:7px 0;color:#64748b;font-size:13px;">${label}</td><td style="padding:7px 0;text-align:right;font-weight:700;font-size:13px;color:#0f172a;">${value}</td></tr>`,
+    )
+    .join("");
+
+  const html = `<!doctype html><html><head><title>${payment.receiptNumber}</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: Arial, sans-serif; background: #f8fafc; padding: 32px; color: #0f172a; }
+      .receipt { max-width: 400px; margin: 0 auto; background: white; border: 1px solid #e2e8f0; border-radius: 20px; padding: 28px; box-shadow: 0 4px 24px rgba(0,0,0,0.06); }
+      .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px dashed #e2e8f0; }
+      .logo-dot { width: 10px; height: 10px; background: #10b981; border-radius: 50%; }
+      h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+      .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+      table { width: 100%; border-collapse: collapse; }
+      .total-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: #f0fdf4; border-radius: 12px; margin-top: 16px; }
+      .total-label { font-size: 12px; font-weight: 700; color: #059669; text-transform: uppercase; letter-spacing: 0.08em; }
+      .total-value { font-size: 22px; font-weight: 800; color: #065f46; letter-spacing: -0.02em; }
+      .footer { margin-top: 20px; padding-top: 16px; border-top: 1px solid #f1f5f9; font-size: 11px; color: #94a3b8; line-height: 1.6; text-align: center; }
+    </style></head><body>
+    <div class="receipt">
+      <div class="logo"><div class="logo-dot"></div><div><div style="font-weight:800;font-size:15px;">Softzeno POS</div><div class="sub">Payment Receipt</div></div></div>
+      <table>${rows}</table>
+      <div class="total-row"><span class="total-label">Total Paid</span><span class="total-value">${formatMoney(payment.amount)}</span></div>
+      <div class="footer">This receipt was generated from backend payment data.<br>Printed: ${new Date().toLocaleString()}</div>
+    </div>
+    <script>window.onload = function () { window.print(); };</script>
+  </body></html>`;
+
+  const printWindow = window.open("", "_blank", "width=480,height=760");
+  if (!printWindow) return;
+
+  printWindow.document.write(html);
+  printWindow.document.close();
+}
+
+/* ─── Style helpers ───────────────────────────────────────────────────────── */
+
+function methodClass(method: PaymentMethod) {
+  const map: Record<PaymentMethod, string> = {
+    Cash: "border-sky-200/80 bg-sky-50 text-sky-700 dark:border-sky-400/20 dark:bg-sky-500/10 dark:text-sky-300",
+    QR: "border-violet-200/80 bg-violet-50 text-violet-700 dark:border-violet-400/20 dark:bg-violet-500/10 dark:text-violet-300",
+    Card: "border-teal-200/80 bg-teal-50 text-teal-700 dark:border-teal-400/20 dark:bg-teal-500/10 dark:text-teal-300",
+    Credit:
+      "border-amber-200/80 bg-amber-50 text-amber-700 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-300",
+    Mixed:
+      "border-rose-200/80 bg-rose-50 text-rose-700 dark:border-rose-400/20 dark:bg-rose-500/10 dark:text-rose-300",
+  };
+
+  return map[method] ?? map.Mixed;
+}
+
+function statusClass(status: PaymentStatus) {
+  if (status === "Completed" || status === "Settled") {
+    return "border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300";
+  }
+
+  if (status === "Pending" || status === "Partially Settled") {
+    return "border-amber-200/80 bg-amber-50 text-amber-700 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-300";
+  }
+
+  if (status === "Refunded") {
+    return "border-violet-200/80 bg-violet-50 text-violet-700 dark:border-violet-400/20 dark:bg-violet-500/10 dark:text-violet-300";
+  }
+
+  return "border-red-200/80 bg-red-50 text-red-700 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300";
+}
+
+function settlementClass(status: SettlementStatus) {
+  if (status === "Settled") {
+    return "border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300";
+  }
+
+  if (status === "Not Required") {
+    return "border-slate-200/60 bg-slate-50 text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/40";
+  }
+
+  if (
+    status === "Pending" ||
+    status === "Processing" ||
+    status === "Partially Settled"
+  ) {
+    return "border-amber-200/80 bg-amber-50 text-amber-700 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-300";
+  }
+
+  if (status === "Disputed") {
+    return "border-violet-200/80 bg-violet-50 text-violet-700 dark:border-violet-400/20 dark:bg-violet-500/10 dark:text-violet-300";
+  }
+
+  return "border-red-200/80 bg-red-50 text-red-700 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300";
+}
+
+function directionClass(direction: PaymentDirection) {
+  if (direction === "Cash In") {
+    return "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300";
+  }
+
+  if (direction === "Cash Out") {
+    return "border-red-200 bg-red-50 text-red-700 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300";
+  }
+
+  return "border-slate-200/60 bg-slate-50 text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/40";
+}
+
+function MethodIcon({ method }: { method: PaymentMethod }) {
+  const icons: Record<PaymentMethod, ReactNode> = {
+    Cash: <Banknote className="h-4 w-4" />,
+    QR: <QrCode className="h-4 w-4" />,
+    Card: <CreditCard className="h-4 w-4" />,
+    Credit: <Landmark className="h-4 w-4" />,
+    Mixed: <SplitSquareHorizontal className="h-4 w-4" />,
+  };
+
+  return <>{icons[method]}</>;
+}
+
+/* ─── Inputs / buttons ────────────────────────────────────────────────────── */
+
+function FieldLabel({ children }: { children: ReactNode }) {
+  return (
+    <label className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 dark:text-white/30">
+      {children}
+    </label>
+  );
+}
+
+function SelectMenu<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: SelectOption<T>[];
+  onChange: (value: T) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  const selected = options.find((option) => option.value === value);
+
+  return (
+    <div ref={ref} className={`relative ${open ? "z-[300]" : "z-[20]"}`}>
+      {label ? <FieldLabel>{label}</FieldLabel> : null}
+
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        className="flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-left text-sm font-semibold text-slate-700 outline-none transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/65 dark:hover:border-white/15 dark:hover:bg-white/[0.07]"
+      >
+        <span className="truncate">{selected?.label ?? value}</span>
+        <ChevronDown
+          className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200 dark:text-white/30 ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {open ? (
+        <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-[400] max-h-72 min-w-[180px] overflow-y-auto rounded-xl border border-slate-200/80 bg-white p-1.5 shadow-xl shadow-slate-300/30 dark:border-white/10 dark:bg-[#0d1117] dark:shadow-black/50">
+          {options.map((option) => {
+            const isSelected = option.value === value;
+
+            return (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                }}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-semibold transition ${
+                  isSelected
+                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
+                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-white/60 dark:hover:bg-white/[0.05] dark:hover:text-white"
+                }`}
+              >
+                <span>{option.label}</span>
+                {isSelected ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Btn({
+  children,
+  onClick,
+  variant = "primary",
+  disabled,
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  variant?: "primary" | "secondary" | "danger" | "orange" | "purple" | "green";
+  disabled?: boolean;
+}) {
+  const styles: Record<string, string> = {
+    primary:
+      "bg-slate-900 text-white shadow-sm shadow-slate-900/20 hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-white/90",
+    secondary:
+      "border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.05] dark:text-white/65 dark:hover:border-white/15 dark:hover:bg-white/[0.08]",
+    danger:
+      "border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/15",
+    orange:
+      "border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:bg-amber-500/15",
+    purple:
+      "border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100 dark:border-violet-400/20 dark:bg-violet-500/10 dark:text-violet-300 dark:hover:bg-violet-500/15",
+    green:
+      "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/15",
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${styles[variant]}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function IconBtn({
+  icon,
+  title,
+  onClick,
+  danger,
+  disabled,
+}: {
+  icon: ReactNode;
+  title: string;
+  onClick: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      title={title}
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex h-8 w-8 items-center justify-center rounded-lg border transition duration-150 active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-35 ${
+        danger
+          ? "border-transparent bg-transparent text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:text-white/30 dark:hover:border-red-400/20 dark:hover:bg-red-500/10 dark:hover:text-red-300"
+          : "border-transparent bg-transparent text-slate-400 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-700 dark:text-white/30 dark:hover:border-white/10 dark:hover:bg-white/[0.06] dark:hover:text-white/70"
+      }`}
+    >
+      {icon}
+    </button>
+  );
+}
+
+/* ─── KPI ─────────────────────────────────────────────────────────────────── */
+
+type KpiTone = "blue" | "purple" | "emerald" | "orange" | "red" | "cyan";
+
+const kpiStyles: Record<
+  KpiTone,
+  {
+    active: string;
+    hover: string;
+    iconActive: string;
+    iconIdle: string;
+    bar: string;
+  }
+> = {
+  emerald: {
+    active:
+      "border-emerald-400/30 bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-[0_12px_40px_rgba(16,185,129,0.22)] dark:from-emerald-500/90 dark:to-emerald-600/80",
+    hover:
+      "hover:border-emerald-300/40 hover:bg-emerald-50/60 dark:hover:border-emerald-400/20 dark:hover:bg-emerald-500/[0.06]",
+    iconActive: "bg-white/18 text-white ring-1 ring-white/20",
+    iconIdle:
+      "bg-emerald-500/8 text-emerald-600 dark:bg-emerald-500/12 dark:text-emerald-400",
+    bar: "bg-emerald-500 dark:bg-emerald-400",
+  },
+  blue: {
+    active:
+      "border-sky-400/30 bg-gradient-to-br from-sky-500 to-blue-600 shadow-[0_12px_40px_rgba(14,165,233,0.22)] dark:from-sky-500/90 dark:to-blue-600/80",
+    hover:
+      "hover:border-sky-300/40 hover:bg-sky-50/60 dark:hover:border-sky-400/20 dark:hover:bg-sky-500/[0.06]",
+    iconActive: "bg-white/18 text-white ring-1 ring-white/20",
+    iconIdle: "bg-sky-500/8 text-sky-600 dark:bg-sky-500/12 dark:text-sky-400",
+    bar: "bg-sky-500 dark:bg-sky-400",
+  },
+  orange: {
+    active:
+      "border-amber-400/35 bg-gradient-to-br from-amber-400 to-orange-500 shadow-[0_12px_40px_rgba(245,158,11,0.22)] dark:from-amber-500/90 dark:to-orange-500/80",
+    hover:
+      "hover:border-amber-300/45 hover:bg-amber-50/65 dark:hover:border-amber-400/20 dark:hover:bg-amber-500/[0.06]",
+    iconActive: "bg-white/20 text-white ring-1 ring-white/22",
+    iconIdle:
+      "bg-amber-500/8 text-amber-600 dark:bg-amber-500/12 dark:text-amber-400",
+    bar: "bg-amber-500 dark:bg-amber-400",
+  },
+  purple: {
+    active:
+      "border-violet-400/30 bg-gradient-to-br from-violet-500 to-purple-600 shadow-[0_12px_40px_rgba(139,92,246,0.22)] dark:from-violet-500/90 dark:to-purple-600/80",
+    hover:
+      "hover:border-violet-300/40 hover:bg-violet-50/55 dark:hover:border-violet-400/20 dark:hover:bg-violet-500/[0.06]",
+    iconActive: "bg-white/18 text-white ring-1 ring-white/20",
+    iconIdle:
+      "bg-violet-500/8 text-violet-600 dark:bg-violet-500/12 dark:text-violet-400",
+    bar: "bg-violet-500 dark:bg-violet-400",
+  },
+  red: {
+    active:
+      "border-red-400/30 bg-gradient-to-br from-red-500 to-rose-600 shadow-[0_12px_40px_rgba(239,68,68,0.22)] dark:from-red-500/90 dark:to-rose-600/80",
+    hover:
+      "hover:border-red-300/40 hover:bg-red-50/55 dark:hover:border-red-400/20 dark:hover:bg-red-500/[0.06]",
+    iconActive: "bg-white/18 text-white ring-1 ring-white/20",
+    iconIdle: "bg-red-500/8 text-red-600 dark:bg-red-500/12 dark:text-red-400",
+    bar: "bg-red-500 dark:bg-red-400",
+  },
+  cyan: {
+    active:
+      "border-teal-400/30 bg-gradient-to-br from-teal-500 to-cyan-600 shadow-[0_12px_40px_rgba(20,184,166,0.22)] dark:from-teal-500/90 dark:to-cyan-600/80",
+    hover:
+      "hover:border-teal-300/40 hover:bg-teal-50/55 dark:hover:border-teal-400/20 dark:hover:bg-teal-500/[0.06]",
+    iconActive: "bg-white/18 text-white ring-1 ring-white/20",
+    iconIdle:
+      "bg-teal-500/8 text-teal-600 dark:bg-teal-500/12 dark:text-teal-400",
+    bar: "bg-teal-500 dark:bg-teal-400",
+  },
+};
+
+function KpiCard({
+  title,
+  value,
+  helper,
+  badge,
+  icon,
+  tone,
+  selected,
+  onClick,
+}: {
+  title: string;
+  value: string;
+  helper: string;
+  badge: string;
+  icon: ReactNode;
+  tone: KpiTone;
+  selected?: boolean;
+  onClick?: () => void;
+}) {
+  const style = kpiStyles[tone];
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!onClick}
+      className={`group relative overflow-hidden rounded-2xl border p-4 text-left transition duration-200 active:scale-[0.99] disabled:pointer-events-none ${
+        selected
+          ? `${style.active} text-white`
+          : `border-slate-200/70 bg-white/90 text-slate-900 shadow-sm shadow-slate-200/35 dark:border-white/[0.07] dark:bg-[#0d1117]/95 dark:text-white dark:shadow-none ${style.hover}`
+      } ${onClick ? "cursor-pointer hover:-translate-y-0.5" : "cursor-default"}`}
+    >
+      {selected ? (
+        <>
+          <div className="pointer-events-none absolute -right-8 -top-12 h-28 w-28 rounded-full bg-white/15 blur-2xl" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+        </>
+      ) : null}
+
+      <div className="relative flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p
+            className={`text-[9px] font-black uppercase tracking-[0.2em] ${
+              selected ? "text-white/65" : "text-slate-400 dark:text-white/28"
+            }`}
+          >
+            {title}
+          </p>
+
+          <h2
+            className={`mt-2 text-[1.35rem] font-black leading-none tracking-tight sm:text-[1.55rem] ${
+              selected ? "text-white" : "text-slate-900 dark:text-white"
+            }`}
+          >
+            {value}
+          </h2>
+
+          <p
+            className={`mt-1.5 text-[11px] font-medium leading-4 ${
+              selected ? "text-white/65" : "text-slate-500 dark:text-white/35"
+            }`}
+          >
+            {helper}
+          </p>
+        </div>
+
+        <div
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${
+            selected ? style.iconActive : style.iconIdle
+          }`}
+        >
+          {icon}
+        </div>
+      </div>
+
+      <div className="relative mt-3 flex items-center gap-2">
+        <span
+          className={`h-1.5 w-1.5 rounded-full ${
+            selected ? "bg-white/70" : style.bar
+          }`}
+        />
+        <span
+          className={`text-[10px] font-bold ${
+            selected ? "text-white/65" : "text-slate-400 dark:text-white/28"
+          }`}
+        >
+          {badge}
+        </span>
+      </div>
+    </button>
+  );
+}
+
+
+function unwrapBackendPaymentRows(response: unknown): BackendPaymentReceipt[] {
+  if (Array.isArray(response)) {
+    return response as BackendPaymentReceipt[];
+  }
+  if (response && typeof response === "object") {
+    const record = response as {
+      payments?: unknown;
+      data?: unknown;
+      items?: unknown;
+      results?: unknown;
+    };
+    if (Array.isArray(record.payments)) return record.payments as BackendPaymentReceipt[];
+    if (Array.isArray(record.data)) return record.data as BackendPaymentReceipt[];
+    if (Array.isArray(record.items)) return record.items as BackendPaymentReceipt[];
+    if (Array.isArray(record.results)) return record.results as BackendPaymentReceipt[];
+  }
+  return [];
+}
+function unwrapBackendCashSessionPayload(response: unknown): {
+  session: BackendCashSession | null;
+  payments: BackendPaymentReceipt[];
+} {
+  if (response && typeof response === "object" && !Array.isArray(response)) {
+    const record = response as {
+      session?: unknown;
+      currentSession?: unknown;
+      cashSession?: unknown;
+      payments?: unknown;
+      data?: unknown;
+      items?: unknown;
+    };
+    return {
+      session: (record.session || record.currentSession || record.cashSession || null) as BackendCashSession | null,
+      payments: unwrapBackendPaymentRows(record.payments || record.data || record.items || []),
+    };
+  }
+  return {
+    session: null,
+    payments: unwrapBackendPaymentRows(response),
+  };
+}
+function unwrapBackendCashSessionRows(response: unknown): BackendCashSession[] {
+  if (Array.isArray(response)) {
+    return response as BackendCashSession[];
+  }
+  if (response && typeof response === "object") {
+    const record = response as {
+      sessions?: unknown;
+      data?: unknown;
+      items?: unknown;
+      results?: unknown;
+    };
+    if (Array.isArray(record.sessions)) return record.sessions as BackendCashSession[];
+    if (Array.isArray(record.data)) return record.data as BackendCashSession[];
+    if (Array.isArray(record.items)) return record.items as BackendCashSession[];
+    if (Array.isArray(record.results)) return record.results as BackendCashSession[];
+  }
+  return [];
+}
+/* ─── Main page ───────────────────────────────────────────────────────────── */
+
+export default function PaymentsPage() {
+  const [activeView, setActiveView] = useState<PaymentView>("Payments");
+  const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [isBackendLoading, setIsBackendLoading] = useState(true);
+  const [backendError, setBackendError] = useState<string | null>(null);
+  const [currentCashSession, setCurrentCashSession] =
+  useState<BackendCashSession | null>(null);
+const [cashSessions, setCashSessions] = useState<BackendCashSession[]>([]);
+const [cashSessionPayments, setCashSessionPayments] = useState<PaymentRecord[]>(
+  [],
+);
+const [isCashDrawerLoading, setIsCashDrawerLoading] = useState(true);
+const [cashDrawerError, setCashDrawerError] = useState<string | null>(null);
+const [openingCash, setOpeningCash] = useState("5000");
+const [countedCash, setCountedCash] = useState("");
+const [closeNote, setCloseNote] = useState("");
+
+  const [searchTerm, setSearchTerm] = useState("");
+  const [methodFilter, setMethodFilter] = useState<"All" | PaymentMethod>("All");
+  const [statusFilter, setStatusFilter] = useState<"All" | PaymentStatus>("All");
+  const [settlementFilter, setSettlementFilter] = useState<
+    "All" | SettlementStatus
+  >("All");
+  const [sourceFilter, setSourceFilter] = useState<"All" | PaymentSource>("All");
+
+  const [selectedPayment, setSelectedPayment] = useState<PaymentRecord | null>(
+    null,
+  );
+  const [reprintRequest, setReprintRequest] = useState<{
+    payment: PaymentRecord;
+    reason: string;
+  } | null>(null);
+  const [backendPending, setBackendPending] =
+    useState<BackendPendingModalState | null>(null);
+  const [pageNotice, setPageNotice] = useState<{
+    tone: "success" | "warning" | "error" | "info";
+    message: string;
+  } | null>(null);
+
+  const loadBackendPayments = useCallback(async () => {
+    try {
+      setIsBackendLoading(true);
+      setBackendError(null);
+
+      const response = await softzenoApi.billingPayments();
+      setPayments(
+        unwrapBackendPaymentRows(response).map(mapBackendPaymentToPaymentRecord),
+      );
+    } catch (error) {
+      setBackendError(
+        error instanceof Error
+          ? error.message
+          : "Failed to load backend payments.",
+      );
+    } finally {
+      setIsBackendLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    if (!selectedPayment) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSelectedPayment(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedPayment]);
+  const loadCashDrawer = useCallback(async () => {
+  try {
+    setIsCashDrawerLoading(true);
+    setCashDrawerError(null);
+
+    const [currentResponse, historyResponse] = await Promise.all([
+      softzenoApi.currentCashSession(),
+      softzenoApi.cashSessions(),
+    ]);
+
+    const currentPayload = unwrapBackendCashSessionPayload(currentResponse);
+    setCurrentCashSession(currentPayload.session);
+    setCashSessionPayments(
+      currentPayload.payments.map(mapBackendPaymentToPaymentRecord),
+    );
+    setCashSessions(unwrapBackendCashSessionRows(historyResponse));
+  } catch (error) {
+    setCashDrawerError(
+      error instanceof Error
+        ? error.message
+        : "Failed to load cash drawer session.",
+    );
+  } finally {
+    setIsCashDrawerLoading(false);
+  }
+}, []);
+
+  useEffect(() => {
+  let isMounted = true;
+
+  async function loadInitialData() {
+    try {
+      const [paymentsResponse, currentCashResponse, cashHistoryResponse] =
+        await Promise.all([
+          softzenoApi.billingPayments(),
+          softzenoApi.currentCashSession(),
+          softzenoApi.cashSessions(),
+        ]);
+
+      if (!isMounted) return;
+
+      const currentPayload = unwrapBackendCashSessionPayload(currentCashResponse);
+      setPayments(
+        unwrapBackendPaymentRows(paymentsResponse).map(mapBackendPaymentToPaymentRecord),
+      );
+      setCurrentCashSession(currentPayload.session);
+      setCashSessionPayments(
+        currentPayload.payments.map(mapBackendPaymentToPaymentRecord),
+      );
+      setCashSessions(unwrapBackendCashSessionRows(cashHistoryResponse));
+    } catch (error) {
+      if (!isMounted) return;
+
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Failed to load backend payments.";
+
+      setBackendError(message);
+      setCashDrawerError(message);
+    } finally {
+      if (!isMounted) return;
+
+      setIsBackendLoading(false);
+      setIsCashDrawerLoading(false);
+    }
+  }
+
+  void loadInitialData();
+
+  return () => {
+    isMounted = false;
+  };
+}, []);
+
+  const settlementCandidates = useMemo(
+    () => payments.filter(isSettlementCandidate),
+    [payments],
+  );
+
+  const qrSettlementCandidates = useMemo(
+    () =>
+      settlementCandidates.filter(
+        (payment) => getSettlementEligibleAmount(payment, "QR") > 0,
+      ),
+    [settlementCandidates],
+  );
+
+  const cardSettlementCandidates = useMemo(
+    () =>
+      settlementCandidates.filter(
+        (payment) => getSettlementEligibleAmount(payment, "Card") > 0,
+      ),
+    [settlementCandidates],
+  );
+
+  const correctionPayments = useMemo(
+    () =>
+      payments.filter(
+        (payment) =>
+          payment.status === "Refunded" ||
+          payment.status === "Voided" ||
+          Boolean(payment.refundReason) ||
+          Boolean(payment.voidReason),
+      ),
+    [payments],
+  );
+
+  const totals = useMemo(() => {
+    const valid = payments.filter(isPositivePayment);
+
+    const cashIn = payments.reduce((sum, payment) => sum + getCashInAmount(payment), 0);
+    const cashOut = payments.reduce(
+      (sum, payment) => sum + getCashOutAmount(payment),
+      0,
+    );
+
+    const qrTotal = valid.reduce((sum, payment) => sum + getQrInAmount(payment), 0);
+    const cardTotal = valid.reduce(
+      (sum, payment) => sum + getCardInAmount(payment),
+      0,
+    );
+
+    const creditTracked = valid
+      .filter((payment) => payment.method === "Credit")
+      .reduce((sum, payment) => sum + payment.amount, 0);
+
+    const creditCollected = valid
+      .filter((payment) => payment.source === "Ledger Collection")
+      .reduce((sum, payment) => sum + payment.amount, 0);
+
+    const pendingSettlement = valid
+      .filter(
+        (payment) =>
+          payment.settlementStatus === "Pending" ||
+          payment.settlementStatus === "Partially Settled",
+      )
+      .reduce(
+        (sum, payment) => sum + getQrInAmount(payment) + getCardInAmount(payment),
+        0,
+      );
+
+    const supplierPaid = valid
+      .filter((payment) => payment.source === "Supplier Payment")
+      .reduce((sum, payment) => sum + payment.amount, 0);
+
+    const refundVoidAmount = correctionPayments.reduce(
+      (sum, payment) => sum + (payment.refundedAmount ?? payment.amount),
+      0,
+    );
+
+    const failedOrDisputedCount =
+      payments.filter(
+        (payment) =>
+          payment.status === "Failed" ||
+          payment.settlementStatus === "Failed" ||
+          payment.settlementStatus === "Disputed",
+      ).length + correctionPayments.length;
+      
+
+    return {
+      totalReceived: cashIn + qrTotal + cardTotal,
+      cashIn,
+      cashOut,
+      netCash: cashIn - cashOut,
+      qrTotal,
+      cardTotal,
+      creditTracked,
+      creditCollected,
+      pendingSettlement,
+      supplierPaid,
+      refundVoidAmount,
+      failedOrDisputedCount,
+      paymentCount: payments.length,
+    };
+  }, [payments, correctionPayments]);
+  async function handleOpenCashSession() {
+  const parsedOpeningCash = toNumber(openingCash);
+
+  if (parsedOpeningCash < 0) {
+    const message = "Opening cash cannot be negative.";
+    setCashDrawerError(message);
+    setPageNotice({ tone: "warning", message });
+    return;
+  }
+
+  try {
+    setIsCashDrawerLoading(true);
+    setCashDrawerError(null);
+
+    await softzenoApi.openCashSession({
+      openingCash: parsedOpeningCash,
+    });
+
+    setCountedCash("");
+    setCloseNote("");
+
+    await Promise.all([loadCashDrawer(), loadBackendPayments()]);
+    setPageNotice({
+      tone: "success",
+      message: "Cash drawer opened and live backend data refreshed.",
+    });
+  } catch (error) {
+    setCashDrawerError(
+      error instanceof Error ? error.message : "Failed to open cash drawer.",
+    );
+  } finally {
+    setIsCashDrawerLoading(false);
+  }
+}
+
+async function handleCloseCashSession() {
+  const parsedCountedCash = toNumber(countedCash);
+
+  if (!currentCashSession) {
+    const message = "No open cash session found.";
+    setCashDrawerError(message);
+    setPageNotice({ tone: "warning", message });
+    return;
+  }
+
+  if (parsedCountedCash < 0) {
+    const message = "Counted cash cannot be negative.";
+    setCashDrawerError(message);
+    setPageNotice({ tone: "warning", message });
+    return;
+  }
+
+  try {
+    setIsCashDrawerLoading(true);
+    setCashDrawerError(null);
+
+    await softzenoApi.closeCashSession({
+      countedCash: parsedCountedCash,
+      closeNote: closeNote.trim() || undefined,
+    });
+
+    setCountedCash("");
+    setCloseNote("");
+
+    await Promise.all([loadCashDrawer(), loadBackendPayments()]);
+    setPageNotice({
+      tone: "success",
+      message: "Cash drawer closed and payment records refreshed.",
+    });
+  } catch (error) {
+    setCashDrawerError(
+      error instanceof Error ? error.message : "Failed to close cash drawer.",
+    );
+  } finally {
+    setIsCashDrawerLoading(false);
+  }
+}
+
+  const filteredPayments = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+
+    return payments.filter((payment) => {
+      const matchesSearch =
+        !query ||
+        payment.id.toLowerCase().includes(query) ||
+        payment.receiptNumber.toLowerCase().includes(query) ||
+        payment.sourceReference.toLowerCase().includes(query) ||
+        payment.accountName?.toLowerCase().includes(query) ||
+        payment.referenceNumber?.toLowerCase().includes(query) ||
+        payment.receivedBy.toLowerCase().includes(query);
+
+      return (
+        matchesSearch &&
+        (methodFilter === "All" || payment.method === methodFilter) &&
+        (statusFilter === "All" || payment.status === statusFilter) &&
+        (settlementFilter === "All" ||
+          payment.settlementStatus === settlementFilter) &&
+        (sourceFilter === "All" || payment.source === sourceFilter)
+      );
+    });
+  }, [
+    payments,
+    searchTerm,
+    methodFilter,
+    statusFilter,
+    settlementFilter,
+    sourceFilter,
+  ]);
+
+  function handleResetFilters() {
+    setSearchTerm("");
+    setMethodFilter("All");
+    setStatusFilter("All");
+    setSettlementFilter("All");
+    setSourceFilter("All");
+  }
+
+  function exportPaymentsCsv() {
+    const rows = [
+      [
+        "Payment ID",
+        "Receipt Number",
+        "Source",
+        "Source Reference",
+        "Account",
+        "Direction",
+        "Method",
+        "Amount",
+        "Reference",
+        "Status",
+        "Settlement",
+        "Received By",
+        "Received At",
+      ],
+      ...filteredPayments.map((payment) => [
+        payment.id,
+        payment.receiptNumber,
+        payment.source,
+        payment.sourceReference,
+        payment.accountName || "",
+        getPaymentDirection(payment),
+        payment.method,
+        payment.amount,
+        payment.referenceNumber || "",
+        payment.status,
+        payment.settlementStatus,
+        payment.receivedBy,
+        payment.receivedAt,
+      ]),
+    ];
+
+    const csv = rows
+      .map((row) =>
+        row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","),
+      )
+      .join("\n");
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+
+    anchor.href = url;
+    anchor.download = "softzeno-payments-backend.csv";
+    anchor.click();
+
+    URL.revokeObjectURL(url);
+  }
+
+  function openBackendPending(action: BackendPendingAction, label?: string) {
+    const copy: Record<BackendPendingAction, BackendPendingModalState> = {
+      refund: {
+        action: "refund",
+        title: "Refund endpoint required",
+        message:
+          "Refund cannot be processed in frontend state. Add a backend refund endpoint with approval, journal/VAT reversal, and audit persistence before enabling this action.",
+      },
+      void: {
+        action: "void",
+        title: "Void endpoint required",
+        message:
+          "Void cannot be processed in frontend state. Add a backend void endpoint with role approval, reversal record, and immutable audit log before enabling this action.",
+      },
+      settlement: {
+        action: "settlement",
+        title: "Settlement endpoint required",
+        message:
+          "QR/Card settlement batch creation needs backend endpoints for batch number, bank reference, dispute state, and payment settlement updates.",
+      },
+      "cash-drawer": {
+        action: "cash-drawer",
+        title: "Cash session endpoint required",
+        message:
+          "Cash drawer needs backend sessions for opening cash, counted cash, close approval, shortage/overage, and terminal ownership.",
+      },
+      audit: {
+        action: "audit",
+        title: "Audit endpoint required",
+        message:
+          "Real audit logs must be loaded from backend. Frontend-only audit records are intentionally disabled.",
+      },
+      settings: {
+        action: "settings",
+        title: "Payment settings endpoint required",
+        message:
+          "Payment methods, providers, terminals, print rules, and approval rules need backend settings endpoints.",
+      },
+    };
+
+    const next = copy[action];
+
+    setBackendPending({
+      ...next,
+      message: label ? `${label}\n\n${next.message}` : next.message,
+    });
+  }
+
+  function handleReprintReceipt() {
+    if (!reprintRequest) return;
+
+    const reason = reprintRequest.reason.trim();
+    if (!reason) {
+      setPageNotice({
+        tone: "warning",
+        message: "Reprint reason is required before printing another receipt.",
+      });
+      return;
+    }
+
+    printPaymentReceipt(reprintRequest.payment, reason);
+    setReprintRequest(null);
+    setPageNotice({
+      tone: "success",
+      message: "Receipt reprint prepared with audit reason.",
+    });
+  }
+
+  return (
+    <div className="w-full min-w-0 pb-12 text-slate-950 dark:text-white">
+      <header className="flex flex-col gap-4 rounded-[24px] border border-slate-200/70 bg-white/55 px-4 py-4 shadow-sm shadow-slate-200/30 backdrop-blur-xl dark:border-white/[0.07] dark:bg-white/[0.025] dark:shadow-none lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[10px] font-black uppercase tracking-[0.22em] text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              Payments
+            </span>
+          </div>
+
+          <h1 className="mt-2 text-[1.7rem] font-black leading-tight tracking-[-0.025em] text-slate-900 dark:text-white sm:text-[2.15rem]">
+            Payment Control Center
+          </h1>
+
+          <p className="mt-1.5 max-w-2xl text-[13px] font-medium leading-6 text-slate-500 dark:text-white/40">
+            Backend-connected payment records with correct cash in, cash out,
+            settlement, reprint, refund, and audit boundaries.
+          </p>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Btn
+  variant="secondary"
+  onClick={() => {
+    void loadBackendPayments();
+    void loadCashDrawer();
+  }}
+>
+            <RefreshCcw className="h-4 w-4" />
+            Refresh
+          </Btn>
+
+          <Btn variant="secondary" onClick={exportPaymentsCsv}>
+            <FileSpreadsheet className="h-4 w-4" />
+            Export
+          </Btn>
+
+          <Btn variant="secondary" onClick={() => window.print()}>
+            <Printer className="h-4 w-4" />
+            Print
+          </Btn>
+
+          <Btn variant="orange" onClick={() => setActiveView("Settlement")}>
+            <ShieldCheck className="h-4 w-4" />
+            Settle
+          </Btn>
+        </div>
+      </header>
+
+      {backendError ? (
+        <div className="mt-4 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          {backendError}
+        </div>
+      ) : null}
+      {pageNotice ? (
+        <div
+          className={`mt-4 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-semibold ${
+            pageNotice.tone === "success"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300"
+              : pageNotice.tone === "warning"
+                ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-300"
+                : pageNotice.tone === "error"
+                  ? "border-red-200 bg-red-50 text-red-700 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300"
+                  : "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-400/20 dark:bg-sky-500/10 dark:text-sky-300"
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            {pageNotice.tone === "success" ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            ) : (
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+            )}
+            <span>{pageNotice.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPageNotice(null)}
+            className="rounded-lg p-1 opacity-70 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
+            aria-label="Dismiss message"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      ) : null}
+
+      {isBackendLoading ? (
+        <div className="mt-4 flex items-center gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-700 dark:border-sky-400/20 dark:bg-sky-500/10 dark:text-sky-300">
+          <div className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-sky-600 border-t-transparent dark:border-sky-400 dark:border-t-transparent" />
+          Loading backend payment records…
+        </div>
+      ) : null}
+
+      <section className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+  <KpiCard
+    title="Total Received"
+    value={formatMoney(totals.totalReceived)}
+    helper="Cash + QR + Card collected"
+    badge="Live total"
+    tone="emerald"
+    icon={<WalletCards className="h-5 w-5" />}
+    selected={activeView === "Payments" && methodFilter !== "Credit"}
+    onClick={() => {
+      setActiveView("Payments");
+      handleResetFilters();
+    }}
+  />
+
+  <KpiCard
+  title="Cash Drawer"
+  value={formatMoney(
+    currentCashSession
+      ? currentCashSession.expectedCash
+      : totals.cashIn,
+  )}
+  helper={
+    currentCashSession
+      ? "Expected cash in active drawer"
+      : "No active drawer session"
+  }
+  badge={currentCashSession ? "Active session" : "Open drawer"}
+  tone="blue"
+  icon={<Banknote className="h-5 w-5" />}
+  selected={activeView === "Cash Drawer"}
+  onClick={() => setActiveView("Cash Drawer")}
+/>
+
+  <KpiCard
+    title="Pending Settlement"
+    value={formatMoney(totals.pendingSettlement)}
+    helper="QR/Card awaiting bank"
+    badge="Watch"
+    tone="orange"
+    icon={<ShieldCheck className="h-5 w-5" />}
+    selected={activeView === "Settlement"}
+    onClick={() => setActiveView("Settlement")}
+  />
+
+  <KpiCard
+    title="Credit Tracked"
+    value={formatMoney(totals.creditTracked)}
+    helper="Ledger-only, not received"
+    badge="Ledger"
+    tone="purple"
+    icon={<Landmark className="h-5 w-5" />}
+    selected={activeView === "Payments" && methodFilter === "Credit"}
+    onClick={() => {
+      setActiveView("Payments");
+      setMethodFilter("Credit");
+      setStatusFilter("All");
+      setSettlementFilter("All");
+      setSourceFilter("All");
+    }}
+  />
+</section>
+
+      <section className="mt-3 overflow-hidden rounded-2xl border border-slate-200/70 bg-white/55 p-1.5 shadow-sm shadow-slate-200/25 backdrop-blur-xl dark:border-white/[0.07] dark:bg-white/[0.025] dark:shadow-none">
+        <div className="grid auto-cols-max grid-flow-col gap-1.5 overflow-x-auto xl:grid-flow-row xl:grid-cols-5">
+          {viewItems.map((item) => {
+            const active = activeView === item.key;
+            const tone = viewToneStyles[item.key];
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setActiveView(item.key)}
+                className={`group relative flex min-w-max items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-[13px] font-black transition duration-150 active:scale-[0.99] ${
+                  active
+                    ? tone.active
+                    : "border-transparent text-slate-500 hover:border-slate-200/80 hover:bg-white/70 hover:text-slate-800 dark:text-white/38 dark:hover:border-white/10 dark:hover:bg-white/[0.055] dark:hover:text-white/75"
+                }`}
+              >
+                <span
+                  className={`transition ${
+                    active ? tone.icon : "text-slate-400 dark:text-white/32"
+                  }`}
+                >
+                  {item.icon}
+                </span>
+                <span>{item.label}</span>
+                {active ? (
+                  <span
+                    className={`absolute bottom-1 left-1/2 h-1 w-5 -translate-x-1/2 rounded-full ${tone.dot}`}
+                  />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {activeView === "Payments" ? (
+        <PaymentsWorkspace
+          payments={filteredPayments}
+          allPayments={payments}
+          searchTerm={searchTerm}
+          setSearchTerm={setSearchTerm}
+          methodFilter={methodFilter}
+          setMethodFilter={setMethodFilter}
+          statusFilter={statusFilter}
+          setStatusFilter={setStatusFilter}
+          settlementFilter={settlementFilter}
+          setSettlementFilter={setSettlementFilter}
+          sourceFilter={sourceFilter}
+          setSourceFilter={setSourceFilter}
+          resetFilters={handleResetFilters}
+          onView={setSelectedPayment}
+          onVoid={(payment) =>
+            openBackendPending(
+              "void",
+              `Receipt: ${payment.receiptNumber}`,
+            )
+          }
+          onRefund={(payment) =>
+            openBackendPending(
+              "refund",
+              `Receipt: ${payment.receiptNumber}`,
+            )
+          }
+          onReprint={(payment) => setReprintRequest({ payment, reason: "" })}
+        />
+      ) : null}
+
+      {activeView === "Cash Drawer" ? (
+        <CashDrawerWorkspace
+  payments={payments}
+  sessionPayments={cashSessionPayments}
+  currentSession={currentCashSession}
+  sessions={cashSessions}
+  isLoading={isCashDrawerLoading}
+  error={cashDrawerError}
+  openingCash={openingCash}
+  setOpeningCash={setOpeningCash}
+  countedCash={countedCash}
+  setCountedCash={setCountedCash}
+  closeNote={closeNote}
+  setCloseNote={setCloseNote}
+  onOpenSession={handleOpenCashSession}
+  onCloseSession={handleCloseCashSession}
+  onReload={loadCashDrawer}
+/>
+      ) : null}
+
+      {activeView === "Settlement" ? (
+  <SettlementWorkspace
+    qrCandidates={qrSettlementCandidates}
+    cardCandidates={cardSettlementCandidates}
+    onView={setSelectedPayment}
+    onSettled={async () => {
+      await Promise.all([loadBackendPayments(), loadCashDrawer()]);
+    }}
+  />
+) : null}
+
+      {activeView === "Audit" ? (
+        <AuditWorkspace
+          payments={payments}
+          correctionPayments={correctionPayments}
+          onBackendPending={() => openBackendPending("audit")}
+          onView={setSelectedPayment}
+          onReprint={(payment) => setReprintRequest({ payment, reason: "" })}
+        />
+      ) : null}
+
+      {activeView === "Reports" ? (
+        <ReportsWorkspace
+          totals={totals}
+          paymentCount={payments.length}
+          onOpenPayments={() => setActiveView("Payments")}
+          onOpenCashDrawer={() => setActiveView("Cash Drawer")}
+          onOpenSettlement={() => setActiveView("Settlement")}
+          onOpenAudit={() => setActiveView("Audit")}
+        />
+      ) : null}
+
+            {selectedPayment && (
+        <BodyPortal>
+          <div
+            className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 backdrop-blur-md"
+            onClick={() => setSelectedPayment(null)}
+          >
+            <div
+              className="relative w-full max-w-3xl overflow-hidden rounded-[32px] border border-white/10 bg-[#050816] shadow-[0_0_60px_rgba(0,0,0,0.6)]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <PaymentDetailDrawer
+                payment={selectedPayment}
+                onClose={() => setSelectedPayment(null)}
+                onVoid={() => {
+                  openBackendPending("void", `Receipt: ${selectedPayment.receiptNumber}`);
+                  setSelectedPayment(null);
+                }}
+                onRefund={() => {
+                  openBackendPending(
+                    "refund",
+                    `Receipt: ${selectedPayment.receiptNumber}`,
+                  );
+                  setSelectedPayment(null);
+                }}
+                onReprint={() => {
+                  setReprintRequest({ payment: selectedPayment, reason: "" });
+                  setSelectedPayment(null);
+                }}
+              />
+            </div>
+          </div>
+        </BodyPortal>
+      )}
+      
+
+      {reprintRequest ? (
+        <ReprintModal
+          request={reprintRequest}
+          setRequest={setReprintRequest}
+          onClose={() => setReprintRequest(null)}
+          onConfirm={handleReprintReceipt}
+        />
+      ) : null}
+
+      {backendPending ? (
+        <BackendPendingModal
+          state={backendPending}
+          onClose={() => setBackendPending(null)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/* ─── Payments workspace ──────────────────────────────────────────────────── */
+
+function PaymentsWorkspace({
+  payments,
+  allPayments,
+  searchTerm,
+  setSearchTerm,
+  methodFilter,
+  setMethodFilter,
+  statusFilter,
+  setStatusFilter,
+  settlementFilter,
+  setSettlementFilter,
+  sourceFilter,
+  setSourceFilter,
+  resetFilters,
+  onView,
+  onVoid,
+  onRefund,
+  onReprint,
+}: {
+  payments: PaymentRecord[];
+  allPayments: PaymentRecord[];
+  searchTerm: string;
+  setSearchTerm: (value: string) => void;
+  methodFilter: "All" | PaymentMethod;
+  setMethodFilter: (value: "All" | PaymentMethod) => void;
+  statusFilter: "All" | PaymentStatus;
+  setStatusFilter: (value: "All" | PaymentStatus) => void;
+  settlementFilter: "All" | SettlementStatus;
+  setSettlementFilter: (value: "All" | SettlementStatus) => void;
+  sourceFilter: "All" | PaymentSource;
+  setSourceFilter: (value: "All" | PaymentSource) => void;
+  resetFilters: () => void;
+  onView: (payment: PaymentRecord) => void;
+  onVoid: (payment: PaymentRecord) => void;
+  onRefund: (payment: PaymentRecord) => void;
+  onReprint: (payment: PaymentRecord) => void;
+}) {
+  const hasFilters =
+    searchTerm.trim() !== "" ||
+    methodFilter !== "All" ||
+    statusFilter !== "All" ||
+    settlementFilter !== "All" ||
+    sourceFilter !== "All";
+
+  return (
+    <>
+      <section className="relative z-[80] mt-4">
+        <div className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm shadow-slate-200/30 dark:border-white/[0.07] dark:bg-[#0d1117] dark:shadow-none">
+          <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-[1fr_160px_160px_180px_160px_auto] xl:items-center">
+            <div className="flex h-11 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 transition focus-within:border-emerald-400 focus-within:bg-white focus-within:ring-3 focus-within:ring-emerald-500/10 dark:border-white/10 dark:bg-white/[0.03] dark:focus-within:border-emerald-400/40 dark:focus-within:bg-white/[0.05]">
+              <Search className="h-4 w-4 shrink-0 text-slate-400 dark:text-white/25" />
+              <HydrationSafeInput
+                value={searchTerm}
+                onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                  setSearchTerm(event.target.value)
+                }
+                placeholder="Search receipts, invoices, accounts..."
+                className="w-full bg-transparent text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400/70 dark:text-white dark:placeholder:text-white/25"
+              />
+              {searchTerm ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm("")}
+                  className="text-slate-400 hover:text-slate-600 dark:text-white/25 dark:hover:text-white/50"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
+
+            <SelectMenu
+              label=""
+              value={methodFilter}
+              options={paymentMethodOptions}
+              onChange={setMethodFilter}
+            />
+
+            <SelectMenu
+              label=""
+              value={statusFilter}
+              options={paymentStatusOptions}
+              onChange={setStatusFilter}
+            />
+
+            <SelectMenu
+              label=""
+              value={settlementFilter}
+              options={settlementStatusOptions}
+              onChange={setSettlementFilter}
+            />
+
+            <SelectMenu
+              label=""
+              value={sourceFilter}
+              options={sourceOptions}
+              onChange={setSourceFilter}
+            />
+
+            <button
+              type="button"
+              onClick={resetFilters}
+              disabled={!hasFilters}
+              className={`flex h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold transition ${
+                hasFilters
+                  ? "border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-400 dark:hover:bg-red-500/15"
+                  : "cursor-default border border-slate-200 bg-slate-50/40 text-slate-400/50 dark:border-white/[0.06] dark:bg-white/[0.02] dark:text-white/20"
+              }`}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset
+            </button>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-white/[0.05]">
+            <span className="text-xs text-slate-500 dark:text-white/35">
+              <span className="font-bold text-slate-800 dark:text-white">
+                {payments.length}
+              </span>{" "}
+              of{" "}
+              <span className="font-bold text-slate-800 dark:text-white">
+                {allPayments.length}
+              </span>{" "}
+              records
+            </span>
+
+            <div className="flex flex-wrap gap-1.5">
+              {[methodFilter, statusFilter, settlementFilter, sourceFilter]
+                .filter((filter) => filter !== "All")
+                .map((filter) => (
+                  <span
+                    key={filter}
+                    className="rounded-full border border-slate-200/80 bg-slate-100/70 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:border-white/10 dark:bg-white/[0.06] dark:text-white/45"
+                  >
+                    {filter}
+                  </span>
+                ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <PaymentsTable
+        payments={payments}
+        onView={onView}
+        onVoid={onVoid}
+        onRefund={onRefund}
+        onReprint={onReprint}
+      />
+
+      <PaymentsMobileList
+        payments={payments}
+        onView={onView}
+        onVoid={onVoid}
+        onRefund={onRefund}
+        onReprint={onReprint}
+      />
+    </>
+  );
+}
+
+function PaymentsTable({
+  payments,
+  onView,
+  onVoid,
+  onRefund,
+  onReprint,
+}: {
+  payments: PaymentRecord[];
+  onView: (payment: PaymentRecord) => void;
+  onVoid: (payment: PaymentRecord) => void;
+  onRefund: (payment: PaymentRecord) => void;
+  onReprint: (payment: PaymentRecord) => void;
+}) {
+  const gridCols =
+    "grid-cols-[minmax(210px,1.2fr)_minmax(170px,0.9fr)_minmax(190px,1fr)_120px_110px_minmax(135px,0.75fr)_145px_118px]";
+
+  return (
+    <section className="relative z-0 mt-4 hidden overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm shadow-slate-200/30 dark:border-white/[0.07] dark:bg-[#0d1117] dark:shadow-none xl:block">
+      <div
+        className={`grid ${gridCols} items-center border-b border-slate-100 px-4 py-3 dark:border-white/[0.06]`}
+      >
+        {[
+          "Receipt",
+          "Source",
+          "Account",
+          "Direction",
+          "Method",
+          "Amount",
+          "Status",
+          "Actions",
+        ].map((heading, index) => (
+          <div
+            key={heading}
+            className={`text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 dark:text-white/25 ${
+              index === 3 || index === 4 ? "text-center" : ""
+            } ${index === 7 ? "text-right" : ""}`}
+          >
+            {heading}
+          </div>
+        ))}
+      </div>
+
+      <div className="divide-y divide-slate-100/80 dark:divide-white/[0.04]">
+        {payments.map((payment) => {
+          const direction = getPaymentDirection(payment);
+
+          return (
+            <div
+              key={payment.id}
+              className={`grid ${gridCols} items-center px-4 py-4 text-sm transition-colors duration-100 hover:bg-slate-50/80 dark:hover:bg-white/[0.025]`}
+            >
+              <div className="min-w-0 pr-4">
+                <div className="truncate font-bold text-slate-900 dark:text-white">
+                  {payment.receiptNumber}
+                </div>
+                <div className="mt-0.5 truncate text-[11px] font-medium text-slate-400 dark:text-white/25">
+                  {compactDate(payment.receivedAt)} · {payment.id}
+                </div>
+              </div>
+
+              <div className="min-w-0 pr-4">
+                <div className="truncate font-semibold text-slate-700 dark:text-white/65">
+                  {payment.source}
+                </div>
+                <div className="mt-0.5 truncate text-[11px] font-medium text-slate-400 dark:text-white/25">
+                  {payment.sourceReference}
+                </div>
+              </div>
+
+              <div className="min-w-0 pr-4">
+                <div className="truncate font-semibold text-slate-700 dark:text-white/65">
+                  {payment.accountName || "Direct"}
+                </div>
+                <div className="mt-0.5 truncate text-[11px] font-medium text-slate-400 dark:text-white/25">
+                  {payment.accountId || "No ledger"}
+                </div>
+              </div>
+
+              <div className="flex justify-center">
+                <span
+                  className={`inline-flex h-7 items-center justify-center whitespace-nowrap rounded-full border px-2.5 text-[11px] font-bold leading-none ${directionClass(
+                    direction,
+                  )}`}
+                >
+                  {direction}
+                </span>
+              </div>
+
+              <div className="flex justify-center">
+                <span
+                  className={`inline-flex h-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[11px] font-bold leading-none ${methodClass(
+                    payment.method,
+                  )}`}
+                >
+                  <MethodIcon method={payment.method} />
+                  {payment.method}
+                </span>
+              </div>
+
+              <div className="min-w-0 pr-4">
+                <div className="truncate font-black text-slate-900 dark:text-white">
+                  {formatMoney(payment.amount)}
+                </div>
+                <div className="mt-0.5 truncate text-[11px] font-medium text-slate-400 dark:text-white/25">
+                  {payment.referenceNumber ||
+                    payment.provider ||
+                    payment.bankName ||
+                    "No reference"}
+                </div>
+              </div>
+
+              <div className="min-w-0 pr-3">
+                <div className="flex min-w-0 flex-col items-start gap-1.5">
+                  <span
+                    className={`inline-flex h-7 max-w-full items-center whitespace-nowrap rounded-full border px-2.5 text-[11px] font-bold leading-none ${statusClass(
+                      payment.status,
+                    )}`}
+                  >
+                    {payment.status}
+                  </span>
+
+                  <span
+                    className={`inline-flex h-6 max-w-full items-center whitespace-nowrap rounded-full border px-2 text-[10px] font-bold leading-none ${settlementClass(
+                      payment.settlementStatus,
+                    )}`}
+                  >
+                    {payment.settlementStatus}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex min-w-[118px] items-center justify-end gap-1">
+                <IconBtn
+                  title="View detail"
+                  onClick={() => onView(payment)}
+                  icon={<Eye className="h-3.5 w-3.5" />}
+                />
+
+                <IconBtn
+                  title="Print receipt"
+                  onClick={() => onReprint(payment)}
+                  icon={<Printer className="h-3.5 w-3.5" />}
+                />
+
+                <IconBtn
+                  title="Refund backend pending"
+                  onClick={() => onRefund(payment)}
+                  icon={<RefreshCcw className="h-3.5 w-3.5" />}
+                  disabled={
+                    payment.method === "Credit" ||
+                    payment.status === "Voided" ||
+                    payment.status === "Refunded"
+                  }
+                />
+
+                <IconBtn
+                  title="Void backend pending"
+                  onClick={() => onVoid(payment)}
+                  icon={<Trash2 className="h-3.5 w-3.5" />}
+                  danger
+                  disabled={
+                    payment.status === "Voided" ||
+                    payment.status === "Refunded"
+                  }
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {payments.length === 0 ? (
+        <EmptyState
+          title="No payment records found"
+          message="Adjust search/filter options or create a backend payment record."
+        />
+      ) : null}
+    </section>
+  );
+}
+
+function PaymentsMobileList({
+  payments,
+  onView,
+  onVoid,
+  onRefund,
+  onReprint,
+}: {
+  payments: PaymentRecord[];
+  onView: (payment: PaymentRecord) => void;
+  onVoid: (payment: PaymentRecord) => void;
+  onRefund: (payment: PaymentRecord) => void;
+  onReprint: (payment: PaymentRecord) => void;
+}) {
+  return (
+    <section className="mt-4 space-y-3 xl:hidden">
+      {payments.map((payment) => {
+        const direction = getPaymentDirection(payment);
+
+        return (
+          <div
+            key={payment.id}
+            className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm shadow-slate-200/30 dark:border-white/[0.07] dark:bg-[#0d1117] dark:shadow-none"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex min-w-0 items-start gap-3">
+                <div
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${methodClass(
+                    payment.method,
+                  )}`}
+                >
+                  <MethodIcon method={payment.method} />
+                </div>
+
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                    {payment.receiptNumber}
+                  </h3>
+                  <p className="mt-0.5 text-[11px] font-medium text-slate-400 dark:text-white/30">
+                    {payment.sourceReference}
+                  </p>
+                </div>
+              </div>
+
+              <p className="shrink-0 text-sm font-bold text-slate-900 dark:text-white">
+                {formatMoney(payment.amount)}
+              </p>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <span
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${directionClass(
+                  direction,
+                )}`}
+              >
+                {direction}
+              </span>
+
+              <span
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${methodClass(
+                  payment.method,
+                )}`}
+              >
+                {payment.method}
+              </span>
+
+              <span
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusClass(
+                  payment.status,
+                )}`}
+              >
+                {payment.status}
+              </span>
+
+              <span
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${settlementClass(
+                  payment.settlementStatus,
+                )}`}
+              >
+                {payment.settlementStatus}
+              </span>
+            </div>
+
+            <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2.5 dark:border-white/[0.05] dark:bg-white/[0.02]">
+              {[
+                ["Account", payment.accountName || "Direct"],
+                ["Reference", payment.referenceNumber || "—"],
+                ["Received", compactDate(payment.receivedAt)],
+              ].map(([label, value]) => (
+                <div
+                  key={label}
+                  className="flex items-center justify-between gap-4 py-0.5 text-xs"
+                >
+                  <span className="font-medium text-slate-400 dark:text-white/28">
+                    {label}
+                  </span>
+                  <span className="truncate font-semibold text-slate-700 dark:text-white/65">
+                    {value}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-3 grid grid-cols-4 gap-2">
+              <button
+                type="button"
+                onClick={() => onView(payment)}
+                className="rounded-xl bg-slate-900 px-2 py-2.5 text-xs font-bold text-white transition active:scale-[0.97] dark:bg-white dark:text-slate-900"
+              >
+                View
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onReprint(payment)}
+                className="rounded-xl border border-slate-200 bg-white px-2 py-2.5 text-xs font-bold text-slate-700 transition active:scale-[0.97] dark:border-white/10 dark:bg-white/[0.05] dark:text-white/65"
+              >
+                Print
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onRefund(payment)}
+                disabled={
+                  payment.method === "Credit" ||
+                  payment.status === "Voided" ||
+                  payment.status === "Refunded"
+                }
+                className="rounded-xl border border-violet-200 bg-violet-50 px-2 py-2.5 text-xs font-bold text-violet-700 transition active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35 dark:border-violet-400/20 dark:bg-violet-500/10 dark:text-violet-300"
+              >
+                Refund
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onVoid(payment)}
+                disabled={
+                  payment.status === "Voided" || payment.status === "Refunded"
+                }
+                className="rounded-xl border border-red-200 bg-red-50 px-2 py-2.5 text-xs font-bold text-red-700 transition active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300"
+              >
+                Void
+              </button>
+            </div>
+          </div>
+        );
+      })}
+
+      {payments.length === 0 ? (
+        <EmptyState
+          title="No payment records found"
+          message="Adjust search/filter options or create a backend payment record."
+        />
+      ) : null}
+    </section>
+  );
+}
+
+/* ─── Cash drawer / Settlement / Audit / Reports ─────────────────────────── */
+
+function CashDrawerWorkspace({
+  payments,
+  sessionPayments,
+  currentSession,
+  sessions,
+  isLoading,
+  error,
+  openingCash,
+  setOpeningCash,
+  countedCash,
+  setCountedCash,
+  closeNote,
+  setCloseNote,
+  onOpenSession,
+  onCloseSession,
+  onReload,
+}: {
+  payments: PaymentRecord[];
+  sessionPayments: PaymentRecord[];
+  currentSession: BackendCashSession | null;
+  sessions: BackendCashSession[];
+  isLoading: boolean;
+  error: string | null;
+  openingCash: string;
+  setOpeningCash: (value: string) => void;
+  countedCash: string;
+  setCountedCash: (value: string) => void;
+  closeNote: string;
+  setCloseNote: (value: string) => void;
+  onOpenSession: () => void;
+  onCloseSession: () => void;
+  onReload: () => void;
+}) {
+  const [movementModal, setMovementModal] =
+  useState<CashMovementModalType | null>(null);
+const [movementDateFilter, setMovementDateFilter] =
+  useState<CashDateFilter>("Today");
+const [movementCustomDate, setMovementCustomDate] = useState("");
+
+const [sessionDateFilter, setSessionDateFilter] =
+  useState<CashDateFilter>("Today");
+const [sessionCustomDate, setSessionCustomDate] = useState("");
+  const cashInRecords = currentSession
+    ? sessionPayments.filter((payment) => getCashInAmount(payment) > 0)
+    : payments.filter((payment) => getCashInAmount(payment) > 0);
+
+  const cashOutRecords = currentSession
+    ? sessionPayments.filter((payment) => getCashOutAmount(payment) > 0)
+    : payments.filter((payment) => getCashOutAmount(payment) > 0);
+
+  const countedValue = toNumber(countedCash);
+  const previewDifference = currentSession
+    ? roundMoney(countedValue - toNumber(currentSession.expectedCash))
+    : 0;
+    const filteredCashSessions = sessions.filter((session) =>
+  matchesCashDateFilter(
+    session.openedAt,
+    sessionDateFilter,
+    sessionCustomDate,
+  ),
+);
+
+const movementRecords =
+  movementModal === "Cash In" ? cashInRecords : cashOutRecords;
+
+const filteredMovementRecords = movementRecords.filter((payment) =>
+  matchesCashDateFilter(
+    payment.receivedAt,
+    movementDateFilter,
+    movementCustomDate,
+  ),
+);
+
+  return (
+    <section className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-[0.9fr_1.1fr]">
+      <Card
+        eyebrow="Cash Drawer"
+        eyebrowTone={currentSession ? "blue" : "orange"}
+        title={currentSession ? "Active Cash Session" : "Open Cash Drawer"}
+        subtitle={
+          currentSession
+            ? "Live backend cash drawer session with opening cash, cash movement, expected cash, and close control."
+            : "No drawer is open for this terminal. Open a backend cash session before daily cash operations."
+        }
+        headerRight={
+          <button
+            type="button"
+            onClick={onReload}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/55 dark:hover:bg-white/[0.07]"
+          >
+            <RefreshCcw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
+            Reload
+          </button>
+        }
+      >
+        {error ? (
+          <div className="mb-4 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm font-semibold text-red-700 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            {error}
+          </div>
+        ) : null}
+
+        {currentSession ? (
+          <>
+            <div className="mb-4 rounded-2xl border border-sky-200/70 bg-sky-50/60 p-4 dark:border-sky-400/15 dark:bg-sky-500/10">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-black text-slate-900 dark:text-white">
+                    {currentSession.sessionNumber}
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-slate-500 dark:text-white/35">
+                    {currentSession.terminalId} · {currentSession.openedByName} ·{" "}
+                    {compactDate(currentSession.openedAt)}
+                  </p>
+                </div>
+
+                <span className="inline-flex w-fit rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-black text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300">
+                  {currentSession.status}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <StatTile
+                label="Opening Cash"
+                value={formatMoney(currentSession.openingCash)}
+              />
+              <StatTile
+                label="Cash In"
+                value={formatMoney(currentSession.cashIn)}
+              />
+              <StatTile
+                label="Cash Out"
+                value={formatMoney(currentSession.cashOut)}
+              />
+              <StatTile
+                label="Expected Cash"
+                value={formatMoney(currentSession.expectedCash)}
+              />
+            </div>
+
+            <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50/60 p-4 dark:border-white/[0.05] dark:bg-white/[0.02]">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+                <div>
+                  <FieldLabel>Counted Cash</FieldLabel>
+                  <HydrationSafeInput
+                    type="number"
+                    value={countedCash}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      setCountedCash(event.target.value)
+                    }
+                    placeholder="Enter counted cash"
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-900 outline-none transition placeholder:text-slate-400/70 focus:border-emerald-400 focus:ring-3 focus:ring-emerald-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-white/25 dark:focus:border-emerald-400/50"
+                  />
+                </div>
+
+                <Btn
+                  variant="secondary"
+                  onClick={() => setCountedCash(String(currentSession.expectedCash))}
+                >
+                  Use Expected
+                </Btn>
+              </div>
+
+              <div className="mt-3">
+                <FieldLabel>Close Note</FieldLabel>
+                <textarea
+                  rows={3}
+                  value={closeNote}
+                  onChange={(event) => setCloseNote(event.target.value)}
+                  placeholder="Optional note for drawer close..."
+                  className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-400/70 focus:border-emerald-400 focus:ring-3 focus:ring-emerald-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-white/25 dark:focus:border-emerald-400/50"
+                />
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                <StatTile
+                  label="Preview Difference"
+                  value={countedCash ? formatMoney(previewDifference) : "Not counted"}
+                  danger={Boolean(countedCash) && previewDifference !== 0}
+                />
+                <StatTile
+                  label="Session Records"
+                  value={String(cashInRecords.length + cashOutRecords.length)}
+                />
+              </div>
+
+              <div className="mt-4">
+                <Btn
+                  variant="primary"
+                  disabled={!countedCash || isLoading}
+                  onClick={onCloseSession}
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  Close Drawer
+                </Btn>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="rounded-2xl border border-amber-200/70 bg-amber-50/60 p-4 dark:border-amber-400/15 dark:bg-amber-500/10">
+              <div className="flex items-start gap-3">
+                <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <div>
+                  <p className="text-sm font-bold text-slate-800 dark:text-white">
+                    No active drawer session
+                  </p>
+                  <p className="mt-1 text-xs font-medium leading-5 text-amber-700 dark:text-amber-300">
+                    Open a drawer session before cashier shift starts. Backend
+                    will enforce one open session per terminal.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50/60 p-4 dark:border-white/[0.05] dark:bg-white/[0.02]">
+              <FieldLabel>Opening Cash</FieldLabel>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
+                <HydrationSafeInput
+                  type="number"
+                  value={openingCash}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                    setOpeningCash(event.target.value)
+                  }
+                  placeholder="Opening cash amount"
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-900 outline-none transition placeholder:text-slate-400/70 focus:border-emerald-400 focus:ring-3 focus:ring-emerald-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-white/25 dark:focus:border-emerald-400/50"
+                />
+
+                <Btn
+                  variant="primary"
+                  disabled={isLoading || openingCash.trim() === ""}
+                  onClick={onOpenSession}
+                >
+                  <Banknote className="h-4 w-4" />
+                  Open Drawer
+                </Btn>
+              </div>
+            </div>
+          </>
+        )}
+      </Card>
+
+      <div className="space-y-4">
+        <Card
+          eyebrow="Cash Movement"
+          eyebrowTone="emerald"
+          title={currentSession ? "Current Session Records" : "Backend Cash Records"}
+          subtitle={
+            currentSession
+              ? "Cash-in and cash-out records calculated by the active backend session."
+              : "Open a session to track live drawer records. Showing payment cash movement summary for now."
+          }
+        >
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+            <MiniPaymentPanel
+  title="Cash In"
+  payments={cashInRecords}
+  amountGetter={getCashInAmount}
+  onOpen={() => {
+    setMovementModal("Cash In");
+    setMovementDateFilter("Today");
+    setMovementCustomDate("");
+  }}
+/>
+
+<MiniPaymentPanel
+  title="Cash Out"
+  payments={cashOutRecords}
+  amountGetter={getCashOutAmount}
+  onOpen={() => {
+    setMovementModal("Cash Out");
+    setMovementDateFilter("Today");
+    setMovementCustomDate("");
+  }}
+/>
+          </div>
+        </Card>
+
+        <Card
+  eyebrow="Session History"
+  eyebrowTone="purple"
+  title="Cash Drawer History"
+  subtitle="Backend-stored drawer open and close records with date filtering."
+  headerRight={
+    <CashDateFilterControls
+      value={sessionDateFilter}
+      customDate={sessionCustomDate}
+      onChange={setSessionDateFilter}
+      onCustomDateChange={(value) => {
+        setSessionCustomDate(value);
+        setSessionDateFilter("Custom");
+      }}
+    />
+  }
+>
+          <div className="space-y-2.5">
+            {filteredCashSessions.slice(0, 12).map((session) => (
+              <div
+                key={session.id}
+                className="rounded-xl border border-slate-100 bg-slate-50/60 p-3.5 dark:border-white/[0.05] dark:bg-white/[0.02]"
+              >
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                      {session.sessionNumber}
+                    </p>
+                    <p className="mt-0.5 text-[11px] font-medium text-slate-400 dark:text-white/30">
+                      {compactDate(session.openedAt)} · {session.openedByName}
+                      {session.closedAt ? ` · Closed ${compactDate(session.closedAt)}` : ""}
+                    </p>
+                  </div>
+
+                  <span
+                    className={`w-fit rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                      session.status === "Open"
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300"
+                        : "border-slate-200 bg-slate-50 text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/45"
+                    }`}
+                  >
+                    {session.status}
+                  </span>
+                </div>
+
+                <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                  <div>
+                    <p className="font-bold text-slate-400 dark:text-white/25">
+                      Opening
+                    </p>
+                    <p className="mt-0.5 font-black text-slate-800 dark:text-white/75">
+                      {formatMoney(session.openingCash)}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="font-bold text-slate-400 dark:text-white/25">
+                      Expected
+                    </p>
+                    <p className="mt-0.5 font-black text-slate-800 dark:text-white/75">
+                      {formatMoney(session.expectedCash)}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="font-bold text-slate-400 dark:text-white/25">
+                      Counted
+                    </p>
+                    <p className="mt-0.5 font-black text-slate-800 dark:text-white/75">
+                      {session.countedCash === null
+                        ? "—"
+                        : formatMoney(session.countedCash)}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="font-bold text-slate-400 dark:text-white/25">
+                      Difference
+                    </p>
+                    <p
+                      className={`mt-0.5 font-black ${
+                        session.difference && session.difference !== 0
+                          ? "text-amber-600 dark:text-amber-300"
+                          : "text-slate-800 dark:text-white/75"
+                      }`}
+                    >
+                      {session.difference === null
+                        ? "—"
+                        : formatMoney(session.difference)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {filteredCashSessions.length === 0 ? (
+              <EmptyState
+                title="No cash sessions found"
+                message="No drawer sessions found for the selected date filter."
+              />
+            ) : null}
+          </div>
+        </Card>
+      </div>
+       {movementModal ? (
+  <CashMovementHistoryModal
+    type={movementModal}
+    payments={filteredMovementRecords}
+    total={filteredMovementRecords.reduce(
+      (sum, payment) =>
+        sum +
+        (movementModal === "Cash In"
+          ? getCashInAmount(payment)
+          : getCashOutAmount(payment)),
+      0,
+    )}
+    dateFilter={movementDateFilter}
+    customDate={movementCustomDate}
+    amountGetter={
+      movementModal === "Cash In" ? getCashInAmount : getCashOutAmount
+    }
+    onDateFilterChange={setMovementDateFilter}
+    onCustomDateChange={(value) => {
+      setMovementCustomDate(value);
+      setMovementDateFilter("Custom");
+    }}
+    onClose={() => setMovementModal(null)}
+  />
+) : null}
+    </section>
+    
+  );
+}
+
+function SettlementWorkspace({
+  qrCandidates,
+  cardCandidates,
+  onView,
+  onSettled,
+}: {
+  qrCandidates: PaymentRecord[];
+  cardCandidates: PaymentRecord[];
+  onView: (payment: PaymentRecord) => void;
+  onSettled: () => Promise<void>;
+}) {
+  const [selectedQrIds, setSelectedQrIds] = useState<string[]>([]);
+const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
+const [settlementModalMethod, setSettlementModalMethod] =
+  useState<"QR" | "Card" | null>(null);
+  const [settlementReference, setSettlementReference] = useState("");
+  const [settlementBankName, setSettlementBankName] = useState("");
+  const [settlementDate, setSettlementDate] = useState(() =>
+    new Date().toISOString().slice(0, 10),
+  );
+  const [settlementNote, setSettlementNote] = useState("");
+  const [isSettling, setIsSettling] = useState(false);
+  const [settlementError, setSettlementError] = useState<string | null>(null);
+
+  const qrTotal = qrCandidates.reduce(
+    (sum, payment) => sum + getSettlementEligibleAmount(payment, "QR"),
+    0,
+  );
+  const cardTotal = cardCandidates.reduce(
+    (sum, payment) => sum + getSettlementEligibleAmount(payment, "Card"),
+    0,
+  );
+
+  const modalSelectedIds =
+  settlementModalMethod === "QR"
+    ? selectedQrIds
+    : settlementModalMethod === "Card"
+      ? selectedCardIds
+      : [];
+
+const activeCandidates =
+  settlementModalMethod === "QR"
+    ? qrCandidates
+    : settlementModalMethod === "Card"
+      ? cardCandidates
+      : [];
+
+const selectedPayments = activeCandidates.filter((payment) =>
+  modalSelectedIds.includes(payment.id),
+);
+
+  const selectedTotal = selectedPayments.reduce(
+    (sum, payment) =>
+      sum +
+      getSettlementEligibleAmount(
+        payment,
+        settlementModalMethod === "Card" ? "Card" : "QR",
+      ),
+    0,
+  );
+
+  function openSettlementModal(method: "QR" | "Card") {
+  const ids = method === "QR" ? selectedQrIds : selectedCardIds;
+
+  if (ids.length === 0) return;
+
+  setSettlementModalMethod(method);
+  setSettlementReference("");
+  setSettlementBankName("");
+  setSettlementDate(new Date().toISOString().slice(0, 10));
+  setSettlementNote("");
+  setSettlementError(null);
+}
+
+  function closeSettlementModal() {
+  if (isSettling) return;
+
+  setSettlementModalMethod(null);
+  setSettlementReference("");
+  setSettlementBankName("");
+  setSettlementDate(new Date().toISOString().slice(0, 10));
+  setSettlementNote("");
+  setSettlementError(null);
+}
+
+  async function confirmSettlement() {
+    if (!settlementModalMethod) return;
+
+    const reference = settlementReference.trim();
+
+    if (!reference) {
+      setSettlementError("Settlement reference is required.");
+      return;
+    }
+
+    if (modalSelectedIds.length === 0) {
+  setSettlementError("Select at least one payment to settle.");
+  return;
+}
+
+    try {
+      setIsSettling(true);
+      setSettlementError(null);
+
+      const combinedSettlementNote = [
+        settlementDate ? `Settlement date: ${settlementDate}` : "",
+        settlementNote.trim(),
+      ]
+        .filter(Boolean)
+        .join("\n");
+      await softzenoApi.markPaymentsSettled({
+        paymentIds: modalSelectedIds,
+        settlementReference: reference,
+        bankName: settlementBankName.trim() || undefined,
+        settlementNote: combinedSettlementNote || undefined,
+      });
+
+      await onSettled();
+      if (settlementModalMethod === "QR") {
+  setSelectedQrIds([]);
+}
+
+if (settlementModalMethod === "Card") {
+  setSelectedCardIds([]);
+}
+      closeSettlementModal();
+    } catch (error) {
+      setSettlementError(
+        error instanceof Error
+          ? error.message
+          : "Failed to mark selected payments as settled.",
+      );
+    } finally {
+      setIsSettling(false);
+    }
+  }
+
+  return (
+    <section className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <SettlementQueue
+        title="QR Settlement Queue"
+        method="QR"
+        payments={qrCandidates}
+        total={qrTotal}
+        selectedIds={selectedQrIds}
+        selectedTotal={qrCandidates
+  .filter((payment) => selectedQrIds.includes(payment.id))
+  .reduce(
+    (sum, payment) => sum + getSettlementEligibleAmount(payment, "QR"),
+    0,
+  )}
+        activeMethod="QR"
+        onView={onView}
+        onToggle={(paymentId) => {
+  setSelectedQrIds((current) =>
+    current.includes(paymentId)
+      ? current.filter((id) => id !== paymentId)
+      : [...current, paymentId],
+  );
+}}
+        onOpenBatch={() => openSettlementModal("QR")}
+      />
+
+      <SettlementQueue
+        title="Card Settlement Queue"
+        method="Card"
+        payments={cardCandidates}
+        total={cardTotal}
+        selectedIds={selectedCardIds}
+  selectedTotal={cardCandidates
+  .filter((payment) => selectedCardIds.includes(payment.id))
+  .reduce(
+    (sum, payment) => sum + getSettlementEligibleAmount(payment, "Card"),
+    0,
+  )}
+        activeMethod="Card"
+        onView={onView}
+        onToggle={(paymentId) => {
+  setSelectedCardIds((current) =>
+    current.includes(paymentId)
+      ? current.filter((id) => id !== paymentId)
+      : [...current, paymentId],
+  );
+}}
+        onOpenBatch={() => openSettlementModal("Card")}
+      />
+
+      <Card
+        eyebrow="Settlement Batches"
+        eyebrowTone="purple"
+        title="Settlement History"
+        subtitle="Settled QR/Card payments are saved with reference, bank, settled date, and audit trail."
+        className="xl:col-span-2"
+      >
+        <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/60 p-4 dark:border-emerald-400/15 dark:bg-emerald-500/10">
+          <div className="flex items-start gap-3">
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <div>
+              <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                Backend settlement is active
+              </h3>
+              <p className="mt-1 text-sm font-medium leading-6 text-emerald-700 dark:text-emerald-300">
+                Pending QR/Card payments can now be marked settled with bank reference and audit persistence.
+              </p>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {settlementModalMethod ? (
+  <SettlementConfirmModal
+    method={settlementModalMethod}
+          payments={selectedPayments}
+          total={selectedTotal}
+          selectedIds={modalSelectedIds}
+          reference={settlementReference}
+          bankName={settlementBankName}
+          settlementDate={settlementDate}
+          note={settlementNote}
+          error={settlementError}
+          isSubmitting={isSettling}
+          onReferenceChange={setSettlementReference}
+          onBankNameChange={setSettlementBankName}
+          onSettlementDateChange={setSettlementDate}
+          onNoteChange={setSettlementNote}
+          onTogglePayment={(paymentId) => {
+  if (settlementModalMethod === "QR") {
+    setSelectedQrIds((current) =>
+      current.includes(paymentId)
+        ? current.filter((id) => id !== paymentId)
+        : [...current, paymentId],
+    );
+    return;
+  }
+
+  if (settlementModalMethod === "Card") {
+    setSelectedCardIds((current) =>
+      current.includes(paymentId)
+        ? current.filter((id) => id !== paymentId)
+        : [...current, paymentId],
+    );
+  }
+}}
+          onClose={closeSettlementModal}
+          onConfirm={confirmSettlement}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+function SettlementQueue({
+  title,
+  method,
+  payments,
+  total,
+  selectedIds,
+  selectedTotal,
+  activeMethod,
+  onView,
+  onToggle,
+  onOpenBatch,
+}: {
+  title: string;
+  method: "QR" | "Card";
+  payments: PaymentRecord[];
+  total: number;
+  selectedIds: string[];
+  selectedTotal: number;
+  activeMethod: "QR" | "Card" | null;
+  onView: (payment: PaymentRecord) => void;
+  onToggle: (paymentId: string) => void;
+  onOpenBatch: () => void;
+}) {
+  const isActiveMethod = activeMethod === method;
+  const selectedCount = isActiveMethod ? selectedIds.length : 0;
+
+  return (
+    <Card
+      eyebrow={`${method} Queue`}
+      eyebrowTone={method === "QR" ? "purple" : "cyan"}
+      title={title}
+      subtitle={`Manually select ${method} receipts to settle as one batch.`}
+      headerRight={
+        <div className="flex flex-col items-end gap-1">
+          <span className="rounded-xl border border-amber-200/70 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700 dark:border-amber-400/15 dark:bg-amber-500/10 dark:text-amber-300">
+            {formatMoney(total)}
+          </span>
+
+          {selectedCount > 0 ? (
+            <span className="text-[11px] font-bold text-violet-600 dark:text-violet-300">
+              {selectedCount} selected · {formatMoney(selectedTotal)}
+            </span>
+          ) : (
+            <span className="text-[11px] font-bold text-slate-400 dark:text-white/25">
+              No receipts selected
+            </span>
+          )}
+        </div>
+      }
+    >
+      <div className="overflow-hidden rounded-2xl border border-slate-100 bg-slate-50/40 dark:border-white/[0.05] dark:bg-white/[0.015]">
+        <div className="grid grid-cols-[44px_minmax(0,1fr)_110px] items-center border-b border-slate-100 px-3 py-3 text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 dark:border-white/[0.05] dark:text-white/25">
+          <span>Select</span>
+          <span>Receipt</span>
+          <span className="text-right">Amount</span>
+        </div>
+
+        <div className="divide-y divide-slate-100 dark:divide-white/[0.04]">
+          {payments.map((payment) => {
+            const checked = isActiveMethod && selectedIds.includes(payment.id);
+
+            return (
+              <div
+  key={payment.id}
+  role="button"
+  tabIndex={0}
+  onClick={() => onView(payment)}
+  onKeyDown={(event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onView(payment);
+    }
+  }}
+  className={`grid cursor-pointer grid-cols-[44px_minmax(0,1fr)_110px] items-center gap-3 px-3 py-3.5 transition ${
+    checked
+      ? "bg-violet-50/80 dark:bg-violet-500/10"
+      : "hover:bg-white dark:hover:bg-white/[0.03]"
+  }`}
+>
+  <button
+    type="button"
+    aria-label={checked ? "Unselect payment" : "Select payment"}
+    onClick={(event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      onToggle(payment.id);
+    }}
+    className={`flex h-6 w-6 items-center justify-center rounded-md border transition ${
+      checked
+        ? "border-violet-500 bg-violet-500 text-white"
+        : "border-slate-300 bg-white text-transparent hover:border-violet-400 dark:border-white/20 dark:bg-white/[0.04]"
+    }`}
+  >
+    <CheckCircle2 className="h-4 w-4" />
+  </button>
+
+  <div className="min-w-0">
+    <p className="truncate text-sm font-black text-slate-900 dark:text-white">
+      {payment.receiptNumber}
+    </p>
+    <p className="mt-0.5 truncate text-[11px] font-semibold text-slate-500 dark:text-white/35">
+      {payment.sourceReference}
+    </p>
+    <p className="mt-0.5 truncate text-[11px] font-medium text-slate-400 dark:text-white/25">
+      {payment.accountName || "Direct"} ·{" "}
+      {payment.referenceNumber || "No ref"} ·{" "}
+      {payment.provider || payment.bankName || "No provider"} ·{" "}
+      {compactDate(payment.receivedAt)}
+    </p>
+  </div>
+
+  <div className="text-right">
+    <p className="text-sm font-black text-slate-900 dark:text-white">
+      {formatMoney(getSettlementEligibleAmount(payment, method))}
+    </p>
+    <StatusBadge status={payment.settlementStatus} className="mt-1.5" />
+  </div>
+</div>
+            );
+          })}
+
+          {payments.length === 0 ? (
+            <EmptyState
+              title={`No pending ${method} settlement`}
+              message="Pending QR/Card records from backend will appear here."
+            />
+          ) : null}
+        </div>
+      </div>
+
+      <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50/60 p-3.5 dark:border-white/[0.05] dark:bg-white/[0.02]">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-black text-slate-900 dark:text-white">
+              {selectedCount} receipt{selectedCount === 1 ? "" : "s"} selected
+            </p>
+            <p className="mt-0.5 text-xs font-medium text-slate-400 dark:text-white/30">
+              Selected total: {formatMoney(selectedTotal)}
+            </p>
+          </div>
+
+          <Btn
+            variant={method === "QR" ? "purple" : "green"}
+            disabled={payments.length === 0 || selectedCount === 0}
+            onClick={onOpenBatch}
+          >
+            <ShieldCheck className="h-4 w-4" />
+            Settle Selected {method}
+          </Btn>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function SettlementConfirmModal({
+  method,
+  payments,
+  total,
+  selectedIds,
+  reference,
+  bankName,
+  settlementDate,
+  note,
+  error,
+  isSubmitting,
+  onReferenceChange,
+  onBankNameChange,
+  onSettlementDateChange,
+  onNoteChange,
+  onTogglePayment,
+  onClose,
+  onConfirm,
+}: {
+  method: "QR" | "Card";
+  payments: PaymentRecord[];
+  total: number;
+  selectedIds: string[];
+  reference: string;
+  bankName: string;
+  settlementDate: string;
+  note: string;
+  error: string | null;
+  isSubmitting: boolean;
+  onReferenceChange: (value: string) => void;
+  onBankNameChange: (value: string) => void;
+  onSettlementDateChange: (value: string) => void;
+  onNoteChange: (value: string) => void;
+  onTogglePayment: (paymentId: string) => void;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const [isFinalConfirmOpen, setIsFinalConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+
+      event.preventDefault();
+
+      if (isSubmitting) return;
+
+      if (isFinalConfirmOpen) {
+        setIsFinalConfirmOpen(false);
+        return;
+      }
+
+      onClose();
+    }
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isFinalConfirmOpen, isSubmitting, onClose]);
+
+  function requestFinalConfirm() {
+    if (isSubmitting || selectedIds.length === 0) return;
+    setIsFinalConfirmOpen(true);
+  }
+
+  function confirmFinalSettlement() {
+    if (isSubmitting) return;
+
+    setIsFinalConfirmOpen(false);
+    onConfirm();
+  }
+
+  return (
+    <BodyPortal>
+      <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={onClose}
+          className="absolute inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+        />
+
+        <div className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-2xl dark:border-white/[0.08] dark:bg-[#080c14]">
+          <div className="flex items-start justify-between gap-4 border-b border-slate-100 p-5 dark:border-white/[0.07]">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-violet-600 dark:text-violet-400">
+                Settlement Batch
+              </p>
+              <h2 className="mt-1.5 text-2xl font-black tracking-tight text-slate-900 dark:text-white">
+                Mark {method} Payments Settled
+              </h2>
+              <p className="mt-1 text-xs font-medium text-slate-400 dark:text-white/30">
+                {selectedIds.length} selected · Total {formatMoney(total)}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSubmitting}
+              className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-500 transition hover:bg-slate-100 disabled:opacity-40 dark:border-white/10 dark:bg-white/[0.05] dark:text-white/50 dark:hover:bg-white/[0.08]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-5">
+            {error ? (
+              <div className="mb-4 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm font-semibold text-red-700 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                {error}
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <FieldLabel>Settlement Reference</FieldLabel>
+                <HydrationSafeInput
+                  value={reference}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                    onReferenceChange(event.target.value)
+                  }
+                  placeholder="Bank / statement reference"
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-900 outline-none transition placeholder:text-slate-400/70 focus:border-violet-400 focus:ring-3 focus:ring-violet-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-white/25 dark:focus:border-violet-400/50"
+                />
+              </div>
+
+              <div>
+                <FieldLabel>Bank Name</FieldLabel>
+                <HydrationSafeInput
+                  value={bankName}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                    onBankNameChange(event.target.value)
+                  }
+                  placeholder="e.g. Nabil Bank, Global IME"
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-900 outline-none transition placeholder:text-slate-400/70 focus:border-violet-400 focus:ring-3 focus:ring-violet-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-white/25 dark:focus:border-violet-400/50"
+                />
+              </div>
+
+              <div>
+                <FieldLabel>Settlement Date</FieldLabel>
+                <input
+                  type="date"
+                  value={settlementDate}
+                  onChange={(event) => onSettlementDateChange(event.target.value)}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-900 outline-none transition focus:border-violet-400 focus:ring-3 focus:ring-violet-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:[color-scheme:dark]"
+                />
+              </div>
+
+              <StatTile label="Selected Total" value={formatMoney(total)} />
+            </div>
+
+            <div className="mt-4">
+              <FieldLabel>Settlement Note</FieldLabel>
+              <textarea
+                rows={3}
+                value={note}
+                onChange={(event) => onNoteChange(event.target.value)}
+                placeholder="Optional settlement note..."
+                className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-400/70 focus:border-violet-400 focus:ring-3 focus:ring-violet-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-white/25 dark:focus:border-violet-400/50"
+              />
+            </div>
+
+            <div className="mt-4 overflow-hidden rounded-2xl border border-slate-100 bg-slate-50/60 dark:border-white/[0.05] dark:bg-white/[0.02]">
+              <div className="border-b border-slate-100 px-4 py-3 text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 dark:border-white/[0.05] dark:text-white/25">
+                Selected Receipts
+              </div>
+
+              <div className="divide-y divide-slate-100 dark:divide-white/[0.04]">
+                {payments.map((payment) => (
+                  <button
+                    key={payment.id}
+                    type="button"
+                    onClick={() => onTogglePayment(payment.id)}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-white dark:hover:bg-white/[0.03]"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-black text-slate-900 dark:text-white">
+                        {payment.receiptNumber}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] font-medium text-slate-400 dark:text-white/25">
+                        {payment.sourceReference} · {payment.provider || payment.bankName || method}
+                      </p>
+                    </div>
+
+                    <p className="shrink-0 text-sm font-black text-slate-900 dark:text-white">
+                      {formatMoney(getSettlementEligibleAmount(payment, method))}
+                    </p>
+                  </button>
+                ))}
+
+                {payments.length === 0 ? (
+                  <EmptyState
+                    title="No selected payments"
+                    message="Select at least one payment before confirming settlement."
+                  />
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid shrink-0 grid-cols-2 gap-3 border-t border-slate-100 p-5 dark:border-white/[0.07]">
+  <button
+    type="button"
+    disabled={isSubmitting}
+    onClick={onClose}
+    className="inline-flex h-12 items-center justify-center rounded-2xl border border-red-200/80 bg-red-50 px-5 text-sm font-black text-red-700 shadow-sm shadow-red-500/5 transition hover:border-red-300 hover:bg-red-100 hover:shadow-red-500/10 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300 dark:shadow-red-950/20 dark:hover:border-red-400/30 dark:hover:bg-red-500/15"
+  >
+    Cancel
+  </button>
+
+  <button
+    type="button"
+    disabled={isSubmitting || selectedIds.length === 0}
+    onClick={requestFinalConfirm}
+    className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50 px-5 text-sm font-black text-emerald-700 shadow-sm shadow-emerald-500/10 transition hover:border-emerald-300 hover:bg-emerald-100 hover:shadow-emerald-500/15 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-300 dark:shadow-emerald-950/20 dark:hover:border-emerald-400/35 dark:hover:bg-emerald-500/18"
+  >
+    <ShieldCheck className="h-4 w-4" />
+    {isSubmitting ? "Settling..." : "Confirm Settlement"}
+  </button>
+</div>
+                </div>
+
+        {isFinalConfirmOpen ? (
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+            <button
+              type="button"
+              aria-label="Close final confirmation"
+              onClick={() => setIsFinalConfirmOpen(false)}
+              className="absolute inset-0 bg-slate-950/70 backdrop-blur-[2px]"
+            />
+
+            <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-2xl shadow-slate-950/20 dark:border-white/[0.08] dark:bg-[#080c14] dark:shadow-black/60">
+              <div className="border-b border-slate-100 p-5 dark:border-white/[0.07]">
+                <p className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-600 dark:text-emerald-400">
+                  Final Confirmation
+                </p>
+
+                <h3 className="mt-2 text-xl font-black tracking-tight text-slate-900 dark:text-white">
+                  Confirm bank settlement?
+                </h3>
+
+                <p className="mt-2 text-sm font-medium leading-6 text-slate-500 dark:text-white/40">
+                  This will mark {selectedIds.length} {method} receipt
+                  {selectedIds.length === 1 ? "" : "s"} as settled for{" "}
+                  <span className="font-black text-slate-900 dark:text-white">
+                    {formatMoney(total)}
+                  </span>
+                  . This action will be saved to backend settlement records.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 p-5">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setIsFinalConfirmOpen(false)}
+                  className="inline-flex h-12 items-center justify-center rounded-2xl border border-red-200/80 bg-red-50 px-5 text-sm font-black text-red-700 shadow-sm shadow-red-500/5 transition hover:border-red-300 hover:bg-red-100 hover:shadow-red-500/10 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300 dark:hover:border-red-400/30 dark:hover:bg-red-500/15"
+                >
+                  Go Back
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={confirmFinalSettlement}
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50 px-5 text-sm font-black text-emerald-700 shadow-sm shadow-emerald-500/10 transition hover:border-emerald-300 hover:bg-emerald-100 hover:shadow-emerald-500/15 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-300 dark:hover:border-emerald-400/35 dark:hover:bg-emerald-500/18"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  Yes, Settle
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </BodyPortal>
+  );
+}
+
+function AuditWorkspace({
+  payments,
+  correctionPayments,
+  onBackendPending,
+  onView,
+  onReprint,
+}: {
+  payments: PaymentRecord[];
+  correctionPayments: PaymentRecord[];
+  onBackendPending: () => void;
+  onView: (payment: PaymentRecord) => void;
+  onReprint: (payment: PaymentRecord) => void;
+}) {
+  const sensitivePayments = payments.filter(
+    (payment) =>
+      payment.status === "Failed" ||
+      payment.status === "Voided" ||
+      payment.status === "Refunded" ||
+      payment.settlementStatus === "Failed" ||
+      payment.settlementStatus === "Disputed",
+  );
+
+  return (
+    <section className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-[0.65fr_1.35fr]">
+      <Card
+        eyebrow="Audit Summary"
+        eyebrowTone="blue"
+        title="Backend Audit Status"
+        subtitle="No frontend mock audit logs. Only backend-returned sensitive payment states are shown."
+      >
+        <div className="grid grid-cols-2 gap-2.5">
+          <StatTile label="Payment Records" value={String(payments.length)} />
+          <StatTile label="Sensitive Records" value={String(sensitivePayments.length)} danger={sensitivePayments.length > 0} />
+          <StatTile label="Corrections" value={String(correctionPayments.length)} danger={correctionPayments.length > 0} />
+          <StatTile label="Audit Logs" value="Backend pending" danger />
+        </div>
+
+        <div className="mt-4 flex items-start gap-3 rounded-xl border border-amber-200/70 bg-amber-50/60 p-4 dark:border-amber-400/15 dark:bg-amber-500/10">
+          <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div>
+            <p className="text-sm font-bold text-slate-800 dark:text-white">
+              Audit backend required
+            </p>
+            <p className="mt-1 text-xs font-medium leading-5 text-amber-700 dark:text-amber-300">
+              Reprints, refunds, voids, drawer close, and settlement changes
+              need immutable backend audit records.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-4">
+          <Btn variant="secondary" onClick={onBackendPending}>
+            <FileSpreadsheet className="h-4 w-4" />
+            Audit Endpoint Pending
+          </Btn>
+        </div>
+      </Card>
+
+      <Card
+        eyebrow="Sensitive Records"
+        eyebrowTone="purple"
+        title="Payment Review"
+        subtitle="Failed, refunded, voided, disputed, and correction records."
+      >
+        <div className="space-y-2.5">
+          {sensitivePayments.map((payment) => (
+            <div
+              key={payment.id}
+              className="rounded-xl border border-slate-100 bg-slate-50/60 p-4 dark:border-white/[0.05] dark:bg-white/[0.02]"
+            >
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <p className="font-bold text-slate-900 dark:text-white">
+                    {payment.receiptNumber}
+                  </p>
+                  <p className="mt-0.5 text-sm font-medium leading-5 text-slate-500 dark:text-white/35">
+                    {payment.source} · {payment.sourceReference} ·{" "}
+                    {payment.accountName || "Direct"}
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 flex-wrap gap-1.5">
+                  <StatusBadge status={payment.status} />
+                  <StatusBadge status={payment.settlementStatus} />
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Btn variant="secondary" onClick={() => onView(payment)}>
+                  <Eye className="h-4 w-4" />
+                  View
+                </Btn>
+
+                <Btn variant="secondary" onClick={() => onReprint(payment)}>
+                  <Printer className="h-4 w-4" />
+                  Reprint
+                </Btn>
+              </div>
+            </div>
+          ))}
+
+          {sensitivePayments.length === 0 ? (
+            <EmptyState
+              title="No sensitive backend records"
+              message="Failed, refunded, voided, and disputed records will appear here."
+            />
+          ) : null}
+        </div>
+      </Card>
+    </section>
+  );
+}
+
+function ReportsWorkspace({
+  totals,
+  paymentCount,
+  onOpenPayments,
+  onOpenCashDrawer,
+  onOpenSettlement,
+  onOpenAudit,
+}: {
+  totals: {
+    totalReceived: number;
+    cashIn: number;
+    cashOut: number;
+    netCash: number;
+    qrTotal: number;
+    cardTotal: number;
+    pendingSettlement: number;
+    refundVoidAmount: number;
+    failedOrDisputedCount: number;
+  };
+  paymentCount: number;
+  onOpenPayments: () => void;
+  onOpenCashDrawer: () => void;
+  onOpenSettlement: () => void;
+  onOpenAudit: () => void;
+}) {
+  return (
+    <section className="mt-5">
+      <Card
+        eyebrow="Reports"
+        eyebrowTone="blue"
+        title="Backend Payment Summary"
+        subtitle="These summaries are computed from /billing/payments. Official reports should be generated by backend."
+      >
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <KpiCard
+            title="Daily Payment"
+            value={formatMoney(totals.totalReceived)}
+            helper="Cash + QR + Card"
+            badge="Backend"
+            tone="emerald"
+            icon={<ReceiptText className="h-5 w-5" />}
+            onClick={onOpenPayments}
+          />
+
+          <KpiCard
+            title="Cash In"
+            value={formatMoney(totals.cashIn)}
+            helper="Received cash"
+            badge="Drawer"
+            tone="blue"
+            icon={<Banknote className="h-5 w-5" />}
+            onClick={onOpenCashDrawer}
+          />
+
+          <KpiCard
+            title="Cash Out"
+            value={formatMoney(totals.cashOut)}
+            helper="Supplier/staff/refund out"
+            badge="Outflow"
+            tone="red"
+            icon={<Landmark className="h-5 w-5" />}
+            onClick={onOpenCashDrawer}
+          />
+
+          <KpiCard
+            title="Pending Settlement"
+            value={formatMoney(totals.pendingSettlement)}
+            helper="QR/Card pending"
+            badge="Settlement"
+            tone="orange"
+            icon={<ShieldCheck className="h-5 w-5" />}
+            onClick={onOpenSettlement}
+          />
+
+          <KpiCard
+            title="QR Total"
+            value={formatMoney(totals.qrTotal)}
+            helper="QR received"
+            badge="QR"
+            tone="purple"
+            icon={<QrCode className="h-5 w-5" />}
+            onClick={onOpenSettlement}
+          />
+
+          <KpiCard
+            title="Card Total"
+            value={formatMoney(totals.cardTotal)}
+            helper="Card received"
+            badge="Card"
+            tone="cyan"
+            icon={<CreditCard className="h-5 w-5" />}
+            onClick={onOpenSettlement}
+          />
+
+          <KpiCard
+            title="Void / Refund"
+            value={formatMoney(totals.refundVoidAmount)}
+            helper="Correction records"
+            badge="Audit"
+            tone="red"
+            icon={<RefreshCcw className="h-5 w-5" />}
+            onClick={onOpenAudit}
+          />
+
+          <KpiCard
+            title="Audit Alerts"
+            value={String(totals.failedOrDisputedCount)}
+            helper="Failed/disputed count"
+            badge="Watch"
+            tone="orange"
+            icon={<AlertTriangle className="h-5 w-5" />}
+            onClick={onOpenAudit}
+          />
+        </div>
+
+        <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <StatTile label="Payment Records" value={String(paymentCount)} />
+          <StatTile label="Net Cash" value={formatMoney(totals.netCash)} danger={totals.netCash < 0} />
+          <StatTile label="Backend Source" value="/billing/payments" />
+          <StatTile label="Mock Data" value="Removed" />
+        </div>
+      </Card>
+    </section>
+  );
+}
+
+/* ─── Shared panels ───────────────────────────────────────────────────────── */
+function CashDateFilterControls({
+  value,
+  customDate,
+  onChange,
+  onCustomDateChange,
+}: {
+  value: CashDateFilter;
+  customDate: string;
+  onChange: (value: CashDateFilter) => void;
+  onCustomDateChange: (value: string) => void;
+}) {
+  const filters: CashDateFilter[] = ["Today", "This Week", "This Month", "All"];
+
+  return (
+    <div className="flex flex-col gap-2 sm:items-end">
+      <div className="flex rounded-lg border border-slate-200/80 bg-white p-0.5 dark:border-white/[0.07] dark:bg-white/[0.03]">
+        {filters.map((filter) => {
+          const active = value === filter;
+
+          return (
+            <button
+              key={filter}
+              type="button"
+              onClick={() => onChange(filter)}
+              className={`rounded-md px-2.5 py-1.5 text-[11px] font-bold transition ${
+                active
+                  ? "bg-violet-500/12 text-violet-700 shadow-sm dark:bg-violet-500/15 dark:text-violet-200"
+                  : "text-slate-400 hover:text-slate-700 dark:text-white/30 dark:hover:text-white/60"
+              }`}
+            >
+              {filter}
+            </button>
+          );
+        })}
+      </div>
+
+      <input
+        type="date"
+        value={customDate}
+        onChange={(event) => onCustomDateChange(event.target.value)}
+        className="h-8 w-full rounded-lg border border-slate-200/80 bg-white px-3 text-[12px] font-bold text-slate-700 outline-none transition focus:border-violet-400 sm:w-[160px] dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-white/70 dark:[color-scheme:dark]"
+      />
+    </div>
+  );
+}
+function CashMovementHistoryModal({
+  type,
+  payments,
+  total,
+  dateFilter,
+  customDate,
+  amountGetter,
+  onDateFilterChange,
+  onCustomDateChange,
+  onClose,
+}: {
+  type: CashMovementModalType;
+  payments: PaymentRecord[];
+  total: number;
+  dateFilter: CashDateFilter;
+  customDate: string;
+  amountGetter: (payment: PaymentRecord) => number;
+  onDateFilterChange: (value: CashDateFilter) => void;
+  onCustomDateChange: (value: string) => void;
+  onClose: () => void;
+}) {
+  const isCashIn = type === "Cash In";
+
+  return (
+    <BodyPortal>
+      <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={onClose}
+          className="absolute inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+        />
+
+        <div className="relative flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-2xl dark:border-white/[0.08] dark:bg-[#080c14]">
+          <div className="flex flex-col gap-4 border-b border-slate-100 p-5 dark:border-white/[0.07] lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <p
+                className={`text-[9px] font-black uppercase tracking-[0.2em] ${
+                  isCashIn
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-red-600 dark:text-red-400"
+                }`}
+              >
+                Cash Movement History
+              </p>
+
+              <h2 className="mt-1.5 text-2xl font-black tracking-tight text-slate-900 dark:text-white">
+                {type} Records
+              </h2>
+
+              <p className="mt-1 text-xs font-medium text-slate-400 dark:text-white/30">
+                {payments.length} record{payments.length === 1 ? "" : "s"} ·{" "}
+                {dateFilter} · Total {formatMoney(total)}
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+              <CashDateFilterControls
+                value={dateFilter}
+                customDate={customDate}
+                onChange={onDateFilterChange}
+                onCustomDateChange={onCustomDateChange}
+              />
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-500 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.05] dark:text-white/50 dark:hover:bg-white/[0.08]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <StatTile
+                label="Records"
+                value={String(payments.length)}
+              />
+              <StatTile
+                label={type}
+                value={formatMoney(total)}
+                danger={!isCashIn && total > 0}
+              />
+              <StatTile
+                label="Filter"
+                value={dateFilter === "Custom" && customDate ? customDate : dateFilter}
+              />
+            </div>
+
+            <div className="mt-4 overflow-hidden rounded-2xl border border-slate-100 bg-slate-50/60 dark:border-white/[0.05] dark:bg-white/[0.02]">
+              <div className="hidden grid-cols-[1.1fr_1fr_0.8fr_0.8fr] border-b border-slate-100 px-4 py-3 text-[10px] font-black uppercase tracking-[0.16em] text-slate-400 dark:border-white/[0.05] dark:text-white/25 lg:grid">
+                <span>Receipt</span>
+                <span>Source</span>
+                <span>Time</span>
+                <span className="text-right">Amount</span>
+              </div>
+
+              <div className="divide-y divide-slate-100 dark:divide-white/[0.04]">
+                {payments.map((payment) => (
+                  <button
+                    key={payment.id}
+                    type="button"
+                    className="grid w-full grid-cols-1 gap-2 px-4 py-3.5 text-left transition hover:bg-white dark:hover:bg-white/[0.03] lg:grid-cols-[1.1fr_1fr_0.8fr_0.8fr] lg:items-center"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-black text-slate-900 dark:text-white">
+                        {payment.receiptNumber}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] font-medium text-slate-400 dark:text-white/25">
+                        {payment.accountName || "Direct"} · {payment.receivedBy}
+                      </p>
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-slate-700 dark:text-white/65">
+                        {payment.source === "Ledger Collection"
+                          ? "Ledger Collection"
+                          : payment.source === "POS Invoice"
+                            ? "POS Cash Payment"
+                            : payment.source}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] font-medium text-slate-400 dark:text-white/25">
+                        {payment.sourceReference}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-sm font-bold text-slate-700 dark:text-white/65">
+                        {compactDate(payment.receivedAt)}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-400 dark:text-white/25">
+                        {payment.method}
+                      </p>
+                    </div>
+
+                    <p
+                      className={`text-left text-sm font-black lg:text-right ${
+                        isCashIn
+                          ? "text-emerald-700 dark:text-emerald-300"
+                          : "text-red-700 dark:text-red-300"
+                      }`}
+                    >
+                      {formatMoney(amountGetter(payment))}
+                    </p>
+                  </button>
+                ))}
+
+                {payments.length === 0 ? (
+                  <EmptyState
+                    title={`No ${type.toLowerCase()} records`}
+                    message="No records found for the selected date filter."
+                  />
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </BodyPortal>
+  );
+}
+function MiniPaymentPanel({
+  title,
+  payments,
+  amountGetter,
+  onOpen,
+}: {
+  title: string;
+  payments: PaymentRecord[];
+  amountGetter: (payment: PaymentRecord) => number;
+  onOpen?: () => void;
+}) {
+  const total = payments.reduce((sum, payment) => sum + amountGetter(payment), 0);
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="group rounded-xl border border-slate-100 bg-slate-50/60 p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-200 hover:bg-white hover:shadow-lg hover:shadow-slate-200/40 dark:border-white/[0.05] dark:bg-white/[0.02] dark:hover:border-white/[0.09] dark:hover:bg-white/[0.04] dark:hover:shadow-black/20"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="font-bold text-slate-900 dark:text-white">{title}</p>
+          <p className="mt-1 text-[11px] font-semibold text-slate-400 dark:text-white/25">
+            Click to view full history
+          </p>
+        </div>
+
+        <span className="text-sm font-black text-slate-900 dark:text-white">
+          {formatMoney(total)}
+        </span>
+      </div>
+
+      <div className="mt-3 space-y-2">
+        {payments.slice(0, 6).map((payment) => (
+          <div
+            key={payment.id}
+            className="flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-xs dark:bg-black/20"
+          >
+            <span className="min-w-0 truncate font-semibold text-slate-600 dark:text-white/60">
+              {payment.source === "Ledger Collection"
+                ? "Ledger Collection"
+                : payment.source === "POS Invoice"
+                  ? "POS Cash Payment"
+                  : payment.source}{" "}
+              · {payment.receiptNumber}
+            </span>
+
+            <span className="shrink-0 font-bold text-slate-900 dark:text-white">
+              {formatMoney(amountGetter(payment))}
+            </span>
+          </div>
+        ))}
+
+        {payments.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-slate-200 bg-white/60 px-3 py-4 text-center text-xs font-semibold text-slate-400 dark:border-white/[0.06] dark:bg-white/[0.02] dark:text-white/25">
+            No records
+          </p>
+        ) : null}
+      </div>
+
+      {payments.length > 6 ? (
+        <p className="mt-3 text-center text-[11px] font-bold text-slate-400 transition group-hover:text-slate-600 dark:text-white/25 dark:group-hover:text-white/45">
+          +{payments.length - 6} more records
+        </p>
+      ) : null}
+    </button>
+  );
+}
+
+function PaymentDetailDrawer({
+  payment,
+  onClose,
+  onVoid,
+  onRefund,
+  onReprint,
+}: {
+  payment: PaymentRecord;
+  onClose: () => void;
+  onVoid: () => void;
+  onRefund: () => void;
+  onReprint: () => void;
+}) {
+  const direction = getPaymentDirection(payment);
+
+      return (
+    <div className="flex max-h-[calc(100vh-96px)] w-full flex-col">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-4 dark:border-white/[0.07]">
+        <div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.18em] text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-400">
+            Payment Detail
+          </span>
+
+          <h2 className="mt-2 text-xl font-black tracking-tight text-slate-900 dark:text-white">
+            {payment.receiptNumber}
+          </h2>
+
+          <p className="mt-1 text-[11px] font-medium text-slate-400 dark:text-white/30">
+            {payment.sourceReference} · {compactDate(payment.receivedAt)}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-500 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.05] dark:text-white/50 dark:hover:bg-white/[0.08]"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="flex-1 space-y-3 p-4">
+        <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3 dark:border-white/[0.06] dark:bg-white/[0.03]">
+          <div className="flex flex-wrap gap-1.5">
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${directionClass(
+                direction,
+              )}`}
+            >
+              {direction}
+            </span>
+
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${methodClass(
+                payment.method,
+              )}`}
+            >
+              {payment.method}
+            </span>
+
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusClass(
+                payment.status,
+              )}`}
+            >
+              {payment.status}
+            </span>
+
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${settlementClass(
+                payment.settlementStatus,
+              )}`}
+            >
+              {payment.settlementStatus}
+            </span>
+          </div>
+
+          <h3 className="mt-2 text-base font-black text-slate-900 dark:text-white">
+            {payment.accountName || "Direct Payment"}
+          </h3>
+
+          <p className="mt-1 text-[11px] font-medium leading-5 text-slate-400 dark:text-white/30">
+            {payment.source} · {payment.sourceReference} · Received by{" "}
+            {payment.receivedBy}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <StatTile label="Amount" value={formatMoney(payment.amount)} />
+          <StatTile label="Reference" value={payment.referenceNumber || "—"} />
+          <StatTile label="Provider" value={payment.provider || "—"} />
+          <StatTile
+            label="Bank / Terminal"
+            value={payment.bankName || payment.terminalId || "—"}
+          />
+        </div>
+
+        {payment.parts?.length ? (
+          <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3 dark:border-white/[0.06] dark:bg-white/[0.03]">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 dark:text-white/28">
+              Mixed Payment Parts
+            </p>
+
+            <div className="mt-2 space-y-2">
+              {payment.parts.map((part) => (
+                <div
+                  key={part.id}
+                  className="flex items-center justify-between rounded-lg bg-white px-3 py-2 text-sm dark:bg-black/20"
+                >
+                  <span className="font-semibold text-slate-700 dark:text-white/65">
+                    {part.method}
+                  </span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {formatMoney(part.amount)}
+                    {part.referenceNumber ? ` · ${part.referenceNumber}` : ""}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <div className="rounded-2xl border border-amber-200/70 bg-amber-50/60 p-3 dark:border-amber-400/15 dark:bg-amber-500/10">
+          <div className="flex items-start gap-3">
+            <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div>
+              <p className="text-sm font-bold text-slate-800 dark:text-white">
+                Backend action boundary
+              </p>
+              <p className="mt-1 text-[11px] font-medium leading-5 text-amber-700 dark:text-amber-300">
+                Reprint can print locally, but refund/void must be enabled
+                only after backend endpoints and audit persistence are ready.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {payment.method === "Credit" ? (
+          <div className="flex items-start gap-3 rounded-2xl border border-amber-200/70 bg-amber-50/60 p-3 dark:border-amber-400/15 dark:bg-amber-500/10">
+            <Landmark className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div>
+              <p className="text-sm font-bold text-slate-800 dark:text-white">
+                Credit rule
+              </p>
+              <p className="mt-1 text-[11px] font-medium leading-5 text-amber-700 dark:text-amber-300">
+                Credit is ledger-only. It is not counted as received cash or
+                bank settlement.
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="grid grid-cols-3 gap-2">
+          <Btn variant="secondary" onClick={onReprint}>
+            <Printer className="h-4 w-4" />
+            Reprint
+          </Btn>
+
+          <Btn
+            variant="purple"
+            disabled={
+              payment.method === "Credit" ||
+              payment.status === "Voided" ||
+              payment.status === "Refunded"
+            }
+            onClick={onRefund}
+          >
+            <RefreshCcw className="h-4 w-4" />
+            Refund
+          </Btn>
+
+          <Btn
+            variant="danger"
+            disabled={payment.status === "Voided" || payment.status === "Refunded"}
+            onClick={onVoid}
+          >
+            <Trash2 className="h-4 w-4" />
+            Void
+          </Btn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ReprintModal({
+  request,
+  setRequest,
+  onClose,
+  onConfirm,
+}: {
+  request: {
+    payment: PaymentRecord;
+    reason: string;
+  };
+  setRequest: (request: { payment: PaymentRecord; reason: string } | null) => void;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <Modal
+      title="Reprint Receipt"
+      eyebrow={request.payment.receiptNumber}
+      onClose={onClose}
+      tone="blue"
+    >
+      <div className="rounded-xl border border-amber-200/70 bg-amber-50/60 p-3.5 text-sm dark:border-amber-400/15 dark:bg-amber-500/10">
+        <p className="font-medium leading-5 text-amber-700 dark:text-amber-300">
+          This prints a local receipt copy. Backend reprint audit persistence
+          should be added before using it as final compliance logging.
+        </p>
+      </div>
+
+      <div className="mt-4">
+        <FieldLabel>Reprint Reason</FieldLabel>
+        <textarea
+          rows={4}
+          value={request.reason}
+          onChange={(event) =>
+            setRequest({ ...request, reason: event.target.value })
+          }
+          placeholder="Customer requested copy, printer failed..."
+          className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-400/70 focus:border-emerald-400 focus:ring-3 focus:ring-emerald-500/10 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:placeholder:text-white/25 dark:focus:border-emerald-400/50"
+        />
+      </div>
+
+      <div className="mt-4">
+        <Btn onClick={onConfirm}>
+          <Printer className="h-4 w-4" />
+          Print Receipt
+        </Btn>
+      </div>
+    </Modal>
+  );
+}
+
+function BackendPendingModal({
+  state,
+  onClose,
+}: {
+  state: BackendPendingModalState;
+  onClose: () => void;
+}) {
+  return (
+    <Modal title={state.title} eyebrow="Backend Required" onClose={onClose} tone="purple">
+      <div className="rounded-xl border border-violet-200/70 bg-violet-50/60 p-4 text-sm font-semibold leading-6 text-violet-700 dark:border-violet-400/15 dark:bg-violet-500/10 dark:text-violet-300">
+        {state.message.split("\n").map((line) => (
+          <p key={line || "break"} className={line ? "" : "h-2"}>
+            {line}
+          </p>
+        ))}
+      </div>
+
+      <div className="mt-4">
+        <Btn variant="secondary" onClick={onClose}>
+          Close
+        </Btn>
+      </div>
+    </Modal>
+  );
+}
+
+/* ─── Shared layout primitives ───────────────────────────────────────────── */
+
+type EyebrowTone = "blue" | "emerald" | "purple" | "orange" | "red" | "cyan";
+
+const eyebrowToneClass: Record<EyebrowTone, string> = {
+  blue: "text-sky-600 dark:text-sky-400",
+  emerald: "text-emerald-600 dark:text-emerald-400",
+  purple: "text-violet-600 dark:text-violet-400",
+  orange: "text-amber-600 dark:text-amber-400",
+  red: "text-red-600 dark:text-red-400",
+  cyan: "text-teal-600 dark:text-teal-400",
+};
+
+function Card({
+  children,
+  eyebrow,
+  eyebrowTone,
+  title,
+  subtitle,
+  headerRight,
+  className,
+}: {
+  children: ReactNode;
+  eyebrow: string;
+  eyebrowTone: EyebrowTone;
+  title: string;
+  subtitle?: string;
+  headerRight?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm shadow-slate-200/30 dark:border-white/[0.07] dark:bg-[#0d1117] dark:shadow-none ${
+        className ?? ""
+      }`}
+    >
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <p
+            className={`text-[9px] font-black uppercase tracking-[0.2em] ${eyebrowToneClass[eyebrowTone]}`}
+          >
+            {eyebrow}
+          </p>
+          <h2 className="mt-1.5 text-lg font-black tracking-tight text-slate-900 dark:text-white">
+            {title}
+          </h2>
+          {subtitle ? (
+            <p className="mt-1 text-xs font-medium leading-5 text-slate-400 dark:text-white/30">
+              {subtitle}
+            </p>
+          ) : null}
+        </div>
+
+        {headerRight ? <div className="shrink-0">{headerRight}</div> : null}
+      </div>
+
+      {children}
+    </div>
+  );
+}
+
+function StatTile({
+  label,
+  value,
+  danger,
+}: {
+  label: string;
+  value: string;
+  danger?: boolean;
+}) {
+  return (
+    <div
+      className={`rounded-xl border p-3.5 ${
+        danger
+          ? "border-amber-200/70 bg-amber-50/60 dark:border-amber-400/15 dark:bg-amber-500/10"
+          : "border-slate-100 bg-slate-50/60 dark:border-white/[0.05] dark:bg-white/[0.02]"
+      }`}
+    >
+      <p
+        className={`text-[10px] font-bold uppercase tracking-[0.14em] ${
+          danger
+            ? "text-amber-600 dark:text-amber-400"
+            : "text-slate-400 dark:text-white/28"
+        }`}
+      >
+        {label}
+      </p>
+      <p
+        className={`mt-1.5 truncate text-lg font-black tracking-tight ${
+          danger
+            ? "text-amber-700 dark:text-amber-300"
+            : "text-slate-900 dark:text-white"
+        }`}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function StatusBadge({
+  status,
+  className,
+}: {
+  status: PaymentStatus | SettlementStatus;
+  className?: string;
+}) {
+  const style =
+    status === "Pending" ||
+    status === "Processing" ||
+    status === "Partially Settled" ||
+    status === "Not Required" ||
+    status === "Settled" ||
+    status === "Failed" ||
+    status === "Disputed"
+      ? settlementClass(status as SettlementStatus)
+      : statusClass(status as PaymentStatus);
+
+  return (
+    <span
+      className={`inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${style} ${
+        className ?? ""
+      }`}
+    >
+      {status}
+    </span>
+  );
+}
+
+function Modal({
+  children,
+  title,
+  eyebrow,
+  onClose,
+  tone,
+  wide,
+}: {
+  children: ReactNode;
+  title: string;
+  eyebrow: string;
+  onClose: () => void;
+  tone: "blue" | "red" | "purple";
+  wide?: boolean;
+}) {
+  const toneClass = {
+    blue: "text-sky-600 dark:text-sky-400",
+    red: "text-red-600 dark:text-red-400",
+    purple: "text-violet-600 dark:text-violet-400",
+  }[tone];
+
+  return (
+    <BodyPortal>
+      <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={onClose}
+          className="absolute inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+        />
+        <div
+          className={`relative w-full ${
+            wide ? "max-w-xl" : "max-w-md"
+          } rounded-2xl border border-slate-200/70 bg-white p-5 shadow-2xl dark:border-white/[0.08] dark:bg-[#080c14]`}
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p
+                className={`text-[9px] font-black uppercase tracking-[0.2em] ${toneClass}`}
+              >
+                {eyebrow}
+              </p>
+              <h2 className="mt-1.5 text-xl font-black tracking-tight text-slate-900 dark:text-white">
+                {title}
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-500 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.05] dark:text-white/50 dark:hover:bg-white/[0.08]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="mt-4">{children}</div>
+        </div>
+      </div>
+    </BodyPortal>
+  );
+}
+
+function EmptyState({ title, message }: { title: string; message: string }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center dark:border-white/[0.06] dark:bg-white/[0.01]">
+      <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-300 dark:border-white/[0.07] dark:bg-white/[0.04] dark:text-white/20">
+        <ReceiptText className="h-5 w-5" />
+      </div>
+      <p className="mt-3 text-sm font-bold text-slate-600 dark:text-white/45">
+        {title}
+      </p>
+      <p className="mt-1 text-xs font-medium text-slate-400 dark:text-white/25">
+        {message}
+      </p>
+    </div>
+  );
+}
+

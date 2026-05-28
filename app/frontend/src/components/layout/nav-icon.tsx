@@ -1,4 +1,4 @@
-﻿import {
+﻿import { BookOpenText,
   BarChart3,
   Beer,
   ChefHat,
@@ -38,3 +38,4 @@ export function NavIcon({ iconKey, size = 18 }: Props) {
   };
   return icons[iconKey] ?? <Home size={size} />;
 }
+

@@ -26,10 +26,22 @@
   "include": [
     "next-env.d.ts",
     ".next/types/**/*.ts",
-    "**/*.ts",
-    "**/*.tsx"
+    "next.config.ts",
+    "next.config.js",
+    "next.config.mjs",
+    "src/**/*.ts",
+    "src/**/*.tsx"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    ".next",
+    "dist",
+    "_old_backup_files_do_not_build",
+    "**/*.bak_*",
+    "**/*.txt",
+    "**/*.backup",
+    "**/*before*.tsx",
+    "**/*backup*.tsx",
+    "**/*old*.tsx"
   ]
 }

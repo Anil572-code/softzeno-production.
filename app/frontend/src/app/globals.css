@@ -1208,3 +1208,841 @@ html.dark {
     display: flex !important;
   }
 }
+
+/* === SoftZeno Inventory Compact Premium Layout START === */
+@media (min-width: 1024px) {
+  [data-softzeno-inventory="true"] {
+    height: calc(100dvh - var(--topbar-height)) !important;
+    min-height: calc(100dvh - var(--topbar-height)) !important;
+    max-height: calc(100dvh - var(--topbar-height)) !important;
+    overflow: hidden !important;
+    padding: 12px 14px !important;
+  }
+  [data-softzeno-inventory="true"] > section {
+    height: 100% !important;
+    min-height: 0 !important;
+    max-width: 1720px !important;
+    overflow: hidden !important;
+    gap: 14px !important;
+    grid-template-columns: 232px minmax(0, 1fr) !important;
+  }
+  /* Left inventory sub-sidebar: no background card, compact, sticky */
+  [data-softzeno-inventory="true"] > section > :first-child {
+    position: sticky !important;
+    top: 0 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  [data-softzeno-inventory="true"] > section > :first-child > div:first-child {
+    margin: 0 0 10px !important;
+    padding: 0 2px !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  [data-softzeno-inventory="true"] > section > :first-child > div:first-child p:not(:first-child) {
+    display: none !important;
+  }
+  [data-softzeno-inventory="true"] > section > :first-child button {
+    height: 42px !important;
+    min-height: 42px !important;
+    border-radius: 16px !important;
+    padding: 0 10px !important;
+    gap: 10px !important;
+  }
+  [data-softzeno-inventory="true"] > section > :first-child button span:first-child {
+    width: 31px !important;
+    height: 31px !important;
+    border-radius: 12px !important;
+  }
+  [data-softzeno-inventory="true"] > section > :first-child button span span:nth-child(2),
+  [data-softzeno-inventory="true"] > section > :first-child button span span:last-child {
+    display: none !important;
+  }
+  [data-softzeno-inventory="true"] > section > :first-child button span span:first-child {
+    font-size: 12.5px !important;
+    line-height: 1 !important;
+  }
+  [data-softzeno-inventory="true"] > section > :first-child > div:last-child {
+    margin-top: 10px !important;
+    padding: 9px 11px !important;
+    border-radius: 16px !important;
+  }
+  [data-softzeno-inventory="true"] > section > :first-child > div:last-child p {
+    font-size: 10.5px !important;
+    white-space: nowrap !important;
+  }
+  /* Main workspace */
+  [data-softzeno-inventory="true"] > section > :nth-child(2) {
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+  }
+  /* Top header: compact and less card-heavy */
+  [data-softzeno-inventory="true"] > section > :nth-child(2) > section:first-child {
+    flex-shrink: 0 !important;
+    padding: 13px 16px !important;
+    border-radius: 22px !important;
+    box-shadow: none !important;
+  }
+  [data-softzeno-inventory="true"] > section > :nth-child(2) > section:first-child h2 {
+    margin-top: 2px !important;
+    font-size: 20px !important;
+    line-height: 1.05 !important;
+  }
+  [data-softzeno-inventory="true"] > section > :nth-child(2) > section:first-child p {
+    margin-top: 2px !important;
+  }
+  [data-softzeno-inventory="true"] > section > :nth-child(2) > section:first-child button {
+    height: 38px !important;
+    border-radius: 15px !important;
+    padding-left: 13px !important;
+    padding-right: 13px !important;
+    box-shadow: none !important;
+  }
+  /* KPI strip: flat, small, not a market of cards */
+  [data-softzeno-inventory="true"] section[class*="xl:grid-cols-5"] {
+    flex-shrink: 0 !important;
+    gap: 8px !important;
+  }
+  [data-softzeno-inventory="true"] section[class*="xl:grid-cols-5"] > div {
+    min-height: 76px !important;
+    border-radius: 18px !important;
+    padding: 11px 14px !important;
+    box-shadow: none !important;
+  }
+  [data-softzeno-inventory="true"] section[class*="xl:grid-cols-5"] h3 {
+    margin-top: 8px !important;
+    font-size: 20px !important;
+    line-height: 1 !important;
+  }
+  [data-softzeno-inventory="true"] section[class*="xl:grid-cols-5"] p {
+    font-size: 10px !important;
+  }
+  /* Remove search/filter background card */
+  [data-softzeno-inventory="true"] section:has(input[placeholder*="Search item"]),
+  [data-softzeno-inventory="true"] div:has(> div input[placeholder*="Search item"]) {
+    flex-shrink: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  [data-softzeno-inventory="true"] input[placeholder*="Search item"] {
+    height: 40px !important;
+    border-radius: 16px !important;
+    background: var(--panel) !important;
+  }
+  [data-softzeno-inventory="true"] input[placeholder*="Search item"] ~ * {
+    height: 40px !important;
+  }
+  [data-softzeno-inventory="true"] button {
+    box-shadow: none !important;
+  }
+  /* Main content: one clean work surface */
+  [data-softzeno-inventory="true"] > section > :nth-child(2) > section:last-child {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: hidden !important;
+    border-radius: 22px !important;
+    padding: 12px !important;
+    box-shadow: none !important;
+  }
+  [data-softzeno-inventory="true"] > section > :nth-child(2) > section:last-child > div {
+    min-height: 0 !important;
+  }
+  [data-softzeno-inventory="true"] table {
+    border-spacing: 0 7px !important;
+  }
+  [data-softzeno-inventory="true"] th {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+    font-size: 10px !important;
+  }
+  [data-softzeno-inventory="true"] td {
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+  }
+  [data-softzeno-inventory="true"] td p {
+    line-height: 1.25 !important;
+  }
+  /* Overview right column: flatter */
+  [data-softzeno-inventory="true"] section:last-child div[class*="rounded-[24px]"],
+  [data-softzeno-inventory="true"] section:last-child div[class*="rounded-[22px]"] {
+    box-shadow: none !important;
+  }
+  [data-softzeno-inventory="true"] .shadow-\[var\(--shadow-card\)\] {
+    box-shadow: none !important;
+  }
+}
+/* === SoftZeno Inventory Compact Premium Layout END === */
+
+
+
+
+/* SOFTZENO INVENTORY CLEAN PAGE START */
+html:has(main[data-softzeno-inventory="true"]),
+body:has(main[data-softzeno-inventory="true"]) {
+  height: 100%;
+  overflow: hidden !important;
+}
+body:has(main[data-softzeno-inventory="true"]) [class*="overflow-y-auto"]:has(main[data-softzeno-inventory="true"]),
+body:has(main[data-softzeno-inventory="true"]) [class*="overflow-auto"]:has(main[data-softzeno-inventory="true"]) {
+  overflow: hidden !important;
+  min-height: 0 !important;
+}
+body:has(main[data-softzeno-inventory="true"]) div:has(> main[data-softzeno-inventory="true"]) {
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+main[data-softzeno-inventory="true"] {
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+main[data-softzeno-inventory="true"] [data-inventory-scroll-area="true"] {
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+main[data-softzeno-inventory="true"] th,
+main[data-softzeno-inventory="true"] td {
+  white-space: nowrap;
+}
+/* SOFTZENO INVENTORY CLEAN PAGE END */
+
+/* SOFTZENO INVENTORY APPSHELL TRANSPARENT START */
+/* Inventory must use AppShell background only */
+main[data-softzeno-inventory="true"] {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+/* Remove any page-level card/glow feel */
+main[data-softzeno-inventory="true"] section,
+main[data-softzeno-inventory="true"] aside,
+main[data-softzeno-inventory="true"] div {
+  box-shadow: none;
+}
+/* Keep page fixed; only marked content scrolls */
+html:has(main[data-softzeno-inventory="true"]),
+body:has(main[data-softzeno-inventory="true"]) {
+  overflow: hidden !important;
+}
+body:has(main[data-softzeno-inventory="true"]) div:has(> main[data-softzeno-inventory="true"]) {
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+main[data-softzeno-inventory="true"] [data-inventory-scroll-area="true"] {
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+/* Sidebar should be transparent with only a thin divider */
+main[data-softzeno-inventory="true"] aside {
+  background: transparent !important;
+  border: 0 !important;
+}
+main[data-softzeno-inventory="true"] aside::after {
+  background: rgba(255, 255, 255, 0.10) !important;
+}
+/* No table/content background card */
+main[data-softzeno-inventory="true"] table,
+main[data-softzeno-inventory="true"] tbody,
+main[data-softzeno-inventory="true"] tr,
+main[data-softzeno-inventory="true"] td {
+  background-color: transparent !important;
+}
+/* SOFTZENO INVENTORY APPSHELL TRANSPARENT END */
+
+/* SOFTZENO INVENTORY LIGHT MODE FIX START */
+/* Inventory should inherit AppShell theme in both dark and light mode */
+main[data-softzeno-inventory="true"] {
+  color: var(--foreground) !important;
+  background: transparent !important;
+  background-image: none !important;
+}
+/* Keep neutral cards readable in light mode */
+main[data-softzeno-inventory="true"] .bg-\[var\(--panel\)\] {
+  background: var(--panel) !important;
+}
+main[data-softzeno-inventory="true"] .bg-\[var\(--panel-soft\)\] {
+  background: var(--panel-soft) !important;
+}
+main[data-softzeno-inventory="true"] .bg-\[var\(--panel-hover\)\] {
+  background: var(--panel-hover) !important;
+}
+/* Improve table visibility in light mode */
+main[data-softzeno-inventory="true"] td,
+main[data-softzeno-inventory="true"] th {
+  color: inherit;
+}
+/* Sidebar separator should work in both themes */
+main[data-softzeno-inventory="true"] aside > div:first-child {
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--foreground) 14%, transparent),
+    transparent
+  ) !important;
+}
+/* Light mode needs stronger neutral text */
+html:not(.dark) main[data-softzeno-inventory="true"] {
+  --inventory-soft-text: color-mix(in srgb, var(--foreground) 62%, transparent);
+}
+html:not(.dark) main[data-softzeno-inventory="true"] input,
+html:not(.dark) main[data-softzeno-inventory="true"] select {
+  background: rgba(255, 255, 255, 0.82) !important;
+}
+/* SOFTZENO INVENTORY LIGHT MODE FIX END */
+
+/* SOFTZENO INVENTORY POS THEME START */
+/* Use AppShell background, not inventory background */
+main[data-softzeno-inventory="true"] {
+  background: transparent !important;
+  background-image: none !important;
+}
+/* Light mode: POS-style readable text and cards */
+html:not(.dark) main[data-softzeno-inventory="true"] {
+  color: #0f172a !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] input,
+html:not(.dark) main[data-softzeno-inventory="true"] select {
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #0f172a !important;
+  border-color: rgba(203, 213, 225, 0.9) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+html:not(.dark) main[data-softzeno-inventory="true"] input::placeholder {
+  color: #94a3b8 !important;
+}
+/* Sidebar divider like POS */
+main[data-softzeno-inventory="true"] aside > div:first-child,
+main[data-softzeno-inventory="true"] aside .absolute.right-0 {
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(148, 163, 184, 0.45),
+    transparent
+  ) !important;
+}
+.dark main[data-softzeno-inventory="true"] aside > div:first-child,
+.dark main[data-softzeno-inventory="true"] aside .absolute.right-0 {
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(255, 255, 255, 0.12),
+    transparent
+  ) !important;
+}
+/* Table rows like POS: light card row, dark subtle row */
+html:not(.dark) main[data-softzeno-inventory="true"] tbody td {
+  background: rgba(255, 255, 255, 0.88) !important;
+  border-color: rgba(226, 232, 240, 0.95) !important;
+}
+.dark main[data-softzeno-inventory="true"] tbody td {
+  background: transparent !important;
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] tbody tr:hover td {
+  background: rgba(248, 250, 252, 0.96) !important;
+}
+.dark main[data-softzeno-inventory="true"] tbody tr:hover td {
+  background: rgba(255, 255, 255, 0.018) !important;
+}
+/* POS-like card depth */
+html:not(.dark) main[data-softzeno-inventory="true"] [class*="shadow"] {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06) !important;
+}
+/* Keep only inner inventory content scroll */
+html:has(main[data-softzeno-inventory="true"]),
+body:has(main[data-softzeno-inventory="true"]) {
+  overflow: hidden !important;
+}
+main[data-softzeno-inventory="true"] [data-inventory-scroll-area="true"] {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  scrollbar-width: thin;
+}
+/* SOFTZENO INVENTORY POS THEME END */
+
+/* SOFTZENO INVENTORY READABLE POS THEME START */
+/* Keep Inventory transparent to AppShell */
+main[data-softzeno-inventory="true"] {
+  background: transparent !important;
+  background-image: none !important;
+  color: rgb(15 23 42) !important;
+}
+.dark main[data-softzeno-inventory="true"] {
+  color: rgb(255 255 255) !important;
+}
+/* Sidebar readable like POS */
+html:not(.dark) main[data-softzeno-inventory="true"] aside button {
+  color: rgb(71 85 105) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] aside button:hover {
+  background: rgb(248 250 252) !important;
+  color: rgb(15 23 42) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] aside button[class*="purple"] {
+  background: rgb(245 243 255) !important;
+  color: rgb(109 40 217) !important;
+  border: 1px solid rgb(221 214 254) !important;
+}
+.dark main[data-softzeno-inventory="true"] aside button[class*="purple"] {
+  background: rgba(124, 58, 237, 0.16) !important;
+  color: rgb(243 232 255) !important;
+  border-color: rgba(168, 85, 247, 0.25) !important;
+}
+/* Sidebar icons should not disappear in light mode */
+html:not(.dark) main[data-softzeno-inventory="true"] aside svg {
+  color: rgb(100 116 139) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] aside button[class*="purple"] svg {
+  color: rgb(124 58 237) !important;
+}
+/* Thin divider like POS */
+html:not(.dark) main[data-softzeno-inventory="true"] aside .absolute.right-0 {
+  background: linear-gradient(to bottom, transparent, rgba(148, 163, 184, 0.55), transparent) !important;
+}
+.dark main[data-softzeno-inventory="true"] aside .absolute.right-0 {
+  background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.12), transparent) !important;
+}
+/* Header/action buttons readable */
+html:not(.dark) main[data-softzeno-inventory="true"] button {
+  opacity: 1 !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] button:disabled {
+  opacity: 0.55 !important;
+}
+/* Search input like POS */
+html:not(.dark) main[data-softzeno-inventory="true"] input,
+html:not(.dark) main[data-softzeno-inventory="true"] select {
+  background: rgb(255 255 255) !important;
+  color: rgb(15 23 42) !important;
+  border-color: rgb(226 232 240) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] input::placeholder {
+  color: rgb(148 163 184) !important;
+}
+/* Metric cards: POS-style readable cards in light mode */
+html:not(.dark) main[data-softzeno-inventory="true"] section.grid.shrink-0 > div {
+  background: rgb(255 255 255) !important;
+  border-color: rgb(226 232 240) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] section.grid.shrink-0 > div:nth-child(2) {
+  background: rgb(236 253 245) !important;
+  border-color: rgb(167 243 208) !important;
+  color: rgb(5 150 105) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] section.grid.shrink-0 > div:nth-child(3) {
+  background: rgb(255 251 235) !important;
+  border-color: rgb(253 230 138) !important;
+  color: rgb(217 119 6) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] section.grid.shrink-0 > div:nth-child(4) {
+  background: rgb(255 241 242) !important;
+  border-color: rgb(254 205 211) !important;
+  color: rgb(225 29 72) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] section.grid.shrink-0 > div:nth-child(5) {
+  background: rgb(245 243 255) !important;
+  border-color: rgb(221 214 254) !important;
+  color: rgb(124 58 237) !important;
+}
+/* Section filter pills */
+html:not(.dark) main[data-softzeno-inventory="true"] button[class*="border-purple"] {
+  background: rgb(245 243 255) !important;
+  color: rgb(109 40 217) !important;
+  border-color: rgb(221 214 254) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] button[class*="border-slate"] {
+  background: rgb(255 255 255) !important;
+  color: rgb(71 85 105) !important;
+  border-color: rgb(226 232 240) !important;
+}
+/* Table row like POS */
+html:not(.dark) main[data-softzeno-inventory="true"] table th {
+  color: rgb(100 116 139) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] tbody td {
+  background: rgb(255 255 255) !important;
+  border-color: rgb(226 232 240) !important;
+  color: rgb(15 23 42) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] tbody tr:hover td {
+  background: rgb(248 250 252) !important;
+}
+/* Muted table descriptions */
+html:not(.dark) main[data-softzeno-inventory="true"] tbody td p:not(:first-child) {
+  color: rgb(100 116 139) !important;
+}
+/* Badges should be strong enough */
+html:not(.dark) main[data-softzeno-inventory="true"] span[class*="bg-purple"] {
+  background: rgb(245 243 255) !important;
+  color: rgb(109 40 217) !important;
+  border-color: rgb(221 214 254) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] span[class*="bg-emerald"] {
+  background: rgb(236 253 245) !important;
+  color: rgb(5 150 105) !important;
+  border-color: rgb(167 243 208) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] button[class*="bg-emerald"] {
+  background: rgb(209 250 229) !important;
+  color: rgb(5 150 105) !important;
+  border-color: rgb(167 243 208) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] button[class*="bg-rose"] {
+  background: rgb(255 228 230) !important;
+  color: rgb(225 29 72) !important;
+  border-color: rgb(254 205 211) !important;
+}
+/* Primary Add Item button must stay strong */
+html:not(.dark) main[data-softzeno-inventory="true"] button[class*="from-purple-600"] {
+  color: white !important;
+  background-image: linear-gradient(to bottom right, rgb(124 58 237), rgb(59 130 246)) !important;
+}
+/* IRD badge readable */
+html:not(.dark) main[data-softzeno-inventory="true"] aside div[class*="emerald"] {
+  background: rgb(236 253 245) !important;
+  color: rgb(5 150 105) !important;
+  border-color: rgb(167 243 208) !important;
+}
+/* Keep scroll behavior */
+html:has(main[data-softzeno-inventory="true"]),
+body:has(main[data-softzeno-inventory="true"]) {
+  overflow: hidden !important;
+}
+main[data-softzeno-inventory="true"] [data-inventory-scroll-area="true"] {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  scrollbar-width: thin;
+}
+/* SOFTZENO INVENTORY READABLE POS THEME END */
+
+/* SOFTZENO INVENTORY FONT BUTTON FIX START */
+/* Overall typography: closer to POS, not huge/bold */
+main[data-softzeno-inventory="true"] {
+  background: transparent !important;
+  background-image: none !important;
+  color: rgb(15 23 42) !important;
+  font-size: 13px !important;
+  letter-spacing: -0.01em;
+}
+.dark main[data-softzeno-inventory="true"] {
+  color: rgb(255 255 255) !important;
+}
+/* Reduce excessive boldness */
+main[data-softzeno-inventory="true"] .font-black {
+  font-weight: 700 !important;
+}
+main[data-softzeno-inventory="true"] .font-bold {
+  font-weight: 600 !important;
+}
+/* Headings smaller and premium */
+main[data-softzeno-inventory="true"] h1,
+main[data-softzeno-inventory="true"] h2,
+main[data-softzeno-inventory="true"] h3 {
+  letter-spacing: -0.025em;
+}
+main[data-softzeno-inventory="true"] h2 {
+  font-size: 20px !important;
+  line-height: 1.1 !important;
+}
+/* Tiny uppercase labels should not look oversized */
+main[data-softzeno-inventory="true"] p[class*="uppercase"],
+main[data-softzeno-inventory="true"] th {
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.18em !important;
+}
+/* Sidebar: readable and clean */
+html:not(.dark) main[data-softzeno-inventory="true"] aside button {
+  color: rgb(71 85 105) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] aside button:hover {
+  background: rgb(248 250 252) !important;
+  color: rgb(15 23 42) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] aside button[class*="purple"],
+html:not(.dark) main[data-softzeno-inventory="true"] aside button[class*="bg-purple"] {
+  background: rgb(245 243 255) !important;
+  color: rgb(109 40 217) !important;
+  border: 1px solid rgb(221 214 254) !important;
+}
+.dark main[data-softzeno-inventory="true"] aside button[class*="purple"],
+.dark main[data-softzeno-inventory="true"] aside button[class*="bg-purple"] {
+  background: rgba(124, 58, 237, 0.16) !important;
+  color: rgb(243 232 255) !important;
+  border: 1px solid rgba(168, 85, 247, 0.25) !important;
+}
+/* Sidebar icon visibility */
+html:not(.dark) main[data-softzeno-inventory="true"] aside svg {
+  color: rgb(100 116 139) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] aside button[class*="purple"] svg,
+html:not(.dark) main[data-softzeno-inventory="true"] aside button[class*="bg-purple"] svg {
+  color: rgb(124 58 237) !important;
+}
+/* Action buttons: stop fading */
+main[data-softzeno-inventory="true"] button {
+  opacity: 1 !important;
+  font-weight: 650 !important;
+}
+main[data-softzeno-inventory="true"] button:disabled {
+  opacity: 0.62 !important;
+}
+/* Top action buttons readable in light mode */
+html:not(.dark) main[data-softzeno-inventory="true"] button[class*="border-sky"] {
+  background: rgb(239 246 255) !important;
+  color: rgb(2 132 199) !important;
+  border-color: rgb(186 230 253) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] button[class*="border-emerald"] {
+  background: rgb(236 253 245) !important;
+  color: rgb(5 150 105) !important;
+  border-color: rgb(167 243 208) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] button[class*="border-violet"] {
+  background: rgb(245 243 255) !important;
+  color: rgb(109 40 217) !important;
+  border-color: rgb(221 214 254) !important;
+}
+/* Primary Add Item button */
+html:not(.dark) main[data-softzeno-inventory="true"] button[class*="from-purple-600"] {
+  color: white !important;
+  background-image: linear-gradient(to bottom right, rgb(124 58 237), rgb(59 130 246)) !important;
+  box-shadow: 0 8px 20px rgba(99, 102, 241, 0.18) !important;
+}
+/* Metric cards: POS-like, readable, not faded */
+html:not(.dark) main[data-softzeno-inventory="true"] section.grid.shrink-0 > div {
+  background: rgb(255 255 255) !important;
+  border-color: rgb(226 232 240) !important;
+  color: rgb(15 23 42) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] section.grid.shrink-0 > div:nth-child(2) {
+  background: rgb(236 253 245) !important;
+  border-color: rgb(167 243 208) !important;
+  color: rgb(5 150 105) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] section.grid.shrink-0 > div:nth-child(3) {
+  background: rgb(255 251 235) !important;
+  border-color: rgb(253 230 138) !important;
+  color: rgb(217 119 6) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] section.grid.shrink-0 > div:nth-child(4) {
+  background: rgb(255 241 242) !important;
+  border-color: rgb(254 205 211) !important;
+  color: rgb(225 29 72) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] section.grid.shrink-0 > div:nth-child(5) {
+  background: rgb(245 243 255) !important;
+  border-color: rgb(221 214 254) !important;
+  color: rgb(109 40 217) !important;
+}
+/* Metric numbers smaller */
+main[data-softzeno-inventory="true"] section.grid.shrink-0 h3 {
+  font-size: 20px !important;
+  line-height: 1.1 !important;
+  font-weight: 700 !important;
+}
+/* Search/filter controls */
+html:not(.dark) main[data-softzeno-inventory="true"] input,
+html:not(.dark) main[data-softzeno-inventory="true"] select {
+  background: rgb(255 255 255) !important;
+  color: rgb(15 23 42) !important;
+  border-color: rgb(226 232 240) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] input::placeholder {
+  color: rgb(148 163 184) !important;
+}
+/* Filter pills */
+html:not(.dark) main[data-softzeno-inventory="true"] button[class*="border-purple"] {
+  background: rgb(245 243 255) !important;
+  color: rgb(109 40 217) !important;
+  border-color: rgb(221 214 254) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] button[class*="border-slate"] {
+  background: rgb(255 255 255) !important;
+  color: rgb(71 85 105) !important;
+  border-color: rgb(226 232 240) !important;
+}
+/* Table: premium POS style */
+html:not(.dark) main[data-softzeno-inventory="true"] table th {
+  color: rgb(100 116 139) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] tbody td {
+  background: rgb(255 255 255) !important;
+  border-color: rgb(226 232 240) !important;
+  color: rgb(15 23 42) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] tbody tr:hover td {
+  background: rgb(248 250 252) !important;
+}
+.dark main[data-softzeno-inventory="true"] tbody td {
+  background: transparent !important;
+  border-color: rgba(255, 255, 255, 0.075) !important;
+}
+.dark main[data-softzeno-inventory="true"] tbody tr:hover td {
+  background: rgba(255, 255, 255, 0.018) !important;
+}
+/* Table font smaller and cleaner */
+main[data-softzeno-inventory="true"] tbody td p:first-child {
+  font-size: 13px !important;
+  font-weight: 650 !important;
+}
+main[data-softzeno-inventory="true"] tbody td p:not(:first-child) {
+  font-size: 11px !important;
+  font-weight: 500 !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] tbody td p:not(:first-child) {
+  color: rgb(100 116 139) !important;
+}
+/* Badges stronger, not faded */
+html:not(.dark) main[data-softzeno-inventory="true"] span[class*="bg-purple"] {
+  background: rgb(245 243 255) !important;
+  color: rgb(109 40 217) !important;
+  border-color: rgb(221 214 254) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] span[class*="bg-emerald"] {
+  background: rgb(236 253 245) !important;
+  color: rgb(5 150 105) !important;
+  border-color: rgb(167 243 208) !important;
+}
+/* Row action buttons */
+html:not(.dark) main[data-softzeno-inventory="true"] button[class*="bg-emerald"] {
+  background: rgb(209 250 229) !important;
+  color: rgb(5 150 105) !important;
+  border-color: rgb(167 243 208) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] button[class*="bg-rose"] {
+  background: rgb(255 228 230) !important;
+  color: rgb(225 29 72) !important;
+  border-color: rgb(254 205 211) !important;
+}
+/* IRD badge */
+html:not(.dark) main[data-softzeno-inventory="true"] aside div[class*="emerald"] {
+  background: rgb(236 253 245) !important;
+  color: rgb(5 150 105) !important;
+  border-color: rgb(167 243 208) !important;
+}
+/* Keep page fixed and only inner content scrolling */
+html:has(main[data-softzeno-inventory="true"]),
+body:has(main[data-softzeno-inventory="true"]) {
+  overflow: hidden !important;
+}
+main[data-softzeno-inventory="true"] [data-inventory-scroll-area="true"] {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  scrollbar-width: thin;
+}
+/* SOFTZENO INVENTORY FONT BUTTON FIX END */
+
+/* SOFTZENO INVENTORY LOGO ICON FIX START */
+/* Fix top Inventory Workspace icon in light mode */
+html:not(.dark) main[data-softzeno-inventory="true"] aside > div.flex > div:first-child > div:first-child {
+  background-image: linear-gradient(to bottom right, rgb(124 58 237), rgb(59 130 246)) !important;
+  background-color: transparent !important;
+  color: white !important;
+  border: 0 !important;
+  box-shadow: 0 10px 24px rgba(124, 58, 237, 0.24) !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] aside > div.flex > div:first-child > div:first-child svg {
+  color: white !important;
+  stroke: white !important;
+}
+/* Dark mode same premium icon */
+.dark main[data-softzeno-inventory="true"] aside > div.flex > div:first-child > div:first-child {
+  background-image: linear-gradient(to bottom right, rgb(124 58 237), rgb(59 130 246)) !important;
+  color: white !important;
+  box-shadow: 0 10px 24px rgba(124, 58, 237, 0.22) !important;
+}
+.dark main[data-softzeno-inventory="true"] aside > div.flex > div:first-child > div:first-child svg {
+  color: white !important;
+  stroke: white !important;
+}
+/* Keep normal menu icons clean */
+html:not(.dark) main[data-softzeno-inventory="true"] aside button svg {
+  color: rgb(100 116 139) !important;
+  stroke: currentColor !important;
+}
+html:not(.dark) main[data-softzeno-inventory="true"] aside button[class*="purple"] svg,
+html:not(.dark) main[data-softzeno-inventory="true"] aside button[class*="bg-purple"] svg {
+  color: rgb(124 58 237) !important;
+  stroke: currentColor !important;
+}
+/* SOFTZENO INVENTORY LOGO ICON FIX END */
+
+/* SOFTZENO INVENTORY DARK ICON HOVER FIX START */
+/* Dark mode: normal sidebar menu icons */
+.dark main[data-softzeno-inventory="true"] aside button svg {
+  color: rgb(148 163 184) !important;
+  stroke: currentColor !important;
+}
+/* Dark mode: hover sidebar icon should become clean white/soft */
+.dark main[data-softzeno-inventory="true"] aside button:hover svg {
+  color: rgb(226 232 240) !important;
+  stroke: currentColor !important;
+}
+/* Dark mode: active sidebar icon should stay purple, not black */
+.dark main[data-softzeno-inventory="true"] aside button[class*="purple"] svg,
+.dark main[data-softzeno-inventory="true"] aside button[class*="bg-purple"] svg,
+.dark main[data-softzeno-inventory="true"] aside button[aria-current="page"] svg {
+  color: rgb(196 181 253) !important;
+  stroke: currentColor !important;
+}
+/* Dark mode: active + hover should remain purple/white premium */
+.dark main[data-softzeno-inventory="true"] aside button[class*="purple"]:hover svg,
+.dark main[data-softzeno-inventory="true"] aside button[class*="bg-purple"]:hover svg {
+  color: rgb(221 214 254) !important;
+  stroke: currentColor !important;
+}
+/* Dark mode: icon wrapper should never create black box on hover */
+.dark main[data-softzeno-inventory="true"] aside button > span:first-child {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+/* SOFTZENO INVENTORY DARK ICON HOVER FIX END */
+
+/* SOFTZENO INVENTORY RECIPE CLEAN SCROLL START */
+main[data-softzeno-inventory="true"] {
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+main[data-softzeno-inventory="true"] > section {
+  min-height: 0 !important;
+}
+main[data-softzeno-inventory="true"] [data-inventory-scroll-area="true"] {
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain;
+  padding-bottom: 28px !important;
+}
+/* SOFTZENO INVENTORY RECIPE CLEAN SCROLL END */

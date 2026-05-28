@@ -1,4 +1,4 @@
-import { Module } from "@nestjs/common";
+﻿import { Module } from "@nestjs/common";
 import { PrismaModule } from "./database/prisma/prisma.module";
 import { HealthModule } from "./modules/health/health.module";
 import { BusinessModule } from "./modules/business/business.module";
@@ -11,9 +11,15 @@ import { MenuModule } from './modules/menu/menu.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { ProductionTicketsModule } from './modules/production-tickets/production-tickets.module';
 import { BillingModule } from './modules/billing/billing.module';
+import { InventoryModule } from './modules/inventory/inventory.module';
+import { PaymentsModule } from './modules/payments/payments.module';
+import { LedgerModule } from './modules/ledger/ledger.module';
+import { ReportsModule } from './modules/reports/reports.module';
 
 @Module({
   imports: [
+    ReportsModule,
+    LedgerModule,
     PrismaModule,
     HealthModule,
     BusinessModule,
@@ -26,6 +32,9 @@ import { BillingModule } from './modules/billing/billing.module';
     , OrdersModule
     , ProductionTicketsModule
     , BillingModule
+    , InventoryModule
+    , PaymentsModule
   ],
 })
 export class AppModule {}
+

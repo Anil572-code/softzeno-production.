@@ -71,7 +71,7 @@ export const navigationItems: NavigationItem[] = [
     accent: "purple",
     roles: ["OWNER", "MANAGER", "BAR"],
   },
-  {
+    {
     label: "Menu",
     href: "/menu",
     iconKey: "menu",
@@ -79,9 +79,22 @@ export const navigationItems: NavigationItem[] = [
     roles: ["OWNER", "MANAGER"],
   },
   {
-    label: "Billing",
-    href: "/billing",
-    iconKey: "billing",
+    label: "Inventory",
+    href: "/inventory",
+    iconKey: "inventory",
+    accent: "indigo",
+    roles: ["OWNER", "MANAGER", "ACCOUNTANT"],
+  },  {
+    label: "Ledger",
+    href: "/ledger",
+    iconKey: "ledger",
+    accent: "indigo",
+    roles: ["OWNER", "MANAGER", "CASHIER", "ACCOUNTANT"],
+  },
+  {
+    label: "Payments",
+    href: "/payments",
+    iconKey: "payments",
     accent: "green",
     roles: ["OWNER", "MANAGER", "CASHIER", "ACCOUNTANT"],
   },

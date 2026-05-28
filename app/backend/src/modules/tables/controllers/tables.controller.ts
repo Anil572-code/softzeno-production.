@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -17,6 +18,8 @@ import { RolesGuard } from '../../../common/guards/roles.guard';
 import { CreateTableDto } from '../dto/create-table.dto';
 import { UpdateTableDto } from '../dto/update-table.dto';
 import { TablesService } from '../services/tables.service';
+import { CreateTableAreaDto } from "../dto/areas/create-table-area.dto";
+import { UpdateTableAreaDto } from "../dto/areas/update-table-area.dto";
 
 @Controller('tables')
 @UseGuards(JwtAuthGuard)
@@ -74,4 +77,31 @@ export class TablesController {
       dto,
     );
   }
+  @Delete(":id")
+remove(@Param("id") id: string, @Req() req: any) {
+  return this.tablesService.remove(id, req.user);
+}
+@Get("/areas")
+findAreas(@Req() req: any) {
+  return this.tablesService.findAreas(req.user);
+}
+
+@Post("/areas")
+createArea(@Body() dto: CreateTableAreaDto, @Req() req: any) {
+  return this.tablesService.createArea(dto, req.user);
+}
+
+@Patch("/areas/:id")
+updateArea(
+  @Param("id") id: string,
+  @Body() dto: UpdateTableAreaDto,
+  @Req() req: any,
+) {
+  return this.tablesService.updateArea(id, dto, req.user);
+}
+
+@Delete("/areas/:id")
+deleteArea(@Param("id") id: string, @Req() req: any) {
+  return this.tablesService.deleteArea(id, req.user);
+}
 }

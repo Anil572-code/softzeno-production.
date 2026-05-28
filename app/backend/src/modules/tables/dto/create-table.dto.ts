@@ -1,12 +1,4 @@
-import {
-  IsIn,
-  IsInt,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  Max,
-  Min,
-} from 'class-validator';
+﻿import { IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Max, Min } from "class-validator";
 
 export class CreateTableDto {
   @IsString()
@@ -18,11 +10,23 @@ export class CreateTableDto {
   name: string;
 
   @IsInt()
-  @Min(1)
+  @Min(0)
   @Max(50)
   seats: number;
 
   @IsOptional()
   @IsIn(['round', 'square', 'rectangle'])
   shape?: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(360)
+  rotation?: number;
+
+  @IsOptional()
+  @IsNumber()
+  opacity?: number;
 }
+
+

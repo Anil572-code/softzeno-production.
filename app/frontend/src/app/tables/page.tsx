@@ -2218,11 +2218,3 @@ function EmptyState({ title, description }: { title: string; description: string
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
-
-
-
-
-
-
-
-

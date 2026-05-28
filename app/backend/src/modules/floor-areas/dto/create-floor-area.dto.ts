@@ -1,12 +1,9 @@
-import {
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  IsInt,
-  Min,
-} from 'class-validator';
+﻿import { IsInt, IsNotEmpty, IsOptional, IsString, Min } from "class-validator";
 
 export class CreateFloorAreaDto {
+  @IsOptional()
+  layoutObjects?: unknown[];
+
   @IsString()
   @IsNotEmpty()
   name: string;

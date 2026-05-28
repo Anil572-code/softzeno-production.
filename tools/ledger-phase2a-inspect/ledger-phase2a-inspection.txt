@@ -1,0 +1,1655 @@
+
+============================================================
+PROJECT PATH
+============================================================
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production
+
+============================================================
+NODE / NPM / NPX / PRISMA VERSION CHECK
+============================================================
+Node:
+v24.15.0
+NPM:
+11.12.1
+NPX Prisma:
+prisma               : 7.8.0 @prisma/client       : Not found Operating System     : win32 Architecture         : x64 Node.js              : v24.15.0 TypeScript           : unknown Query Compiler       : enabled PSL                  : @prisma/prisma-schema-wasm 7.8.0-6.3c6e192761c0362d496ed980de936e2f3cebcd3a Schema Engine        : schema-engine-cli 3c6e192761c0362d496ed980de936e2f3cebcd3a (at ..\..\..\..\AppData\Local\npm-cache\_npx\2778af9cee32ff87\node_modules\@prisma\engines\schema-engine-windows.exe) Default Engines Hash : 3c6e192761c0362d496ed980de936e2f3cebcd3a Studio               : 0.27.3
+
+============================================================
+BACKEND PACKAGE JSON
+============================================================
+{
+  "name": "softzeno-backend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "nest build",
+    "start": "nest start",
+    "start:dev": "nest start --watch",
+    "start:debug": "nest start --debug --watch",
+    "start:prod": "node dist/main",
+    "dev": "nest start --watch",
+    "format": "prettier --write \"src/**/*.ts\"",
+    "lint": "eslint \"src/**/*.ts\" --fix",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:studio": "prisma studio"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/config": "^4.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/jwt": "^11.0.0",
+    "@nestjs/passport": "^11.0.0",
+    "@nestjs/platform-express": "^11.0.0",
+    "@prisma/client": "^6.19.0",
+    "bcrypt": "^6.0.0",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.2",
+    "dotenv": "^17.4.2",
+    "passport": "^0.7.0",
+    "passport-jwt": "^4.0.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^11.0.0",
+    "@nestjs/testing": "^11.0.0",
+    "@types/bcrypt": "^6.0.0",
+    "@types/node": "^22.0.0",
+    "@types/passport-jwt": "^4.0.1",
+    "eslint": "^10.4.0",
+    "prettier": "^3.8.3",
+    "prisma": "^6.19.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.8.3"
+  }
+}
+
+
+============================================================
+ROOT PACKAGE JSON
+============================================================
+MISSING: .\package.json
+
+============================================================
+PRISMA MIGRATIONS
+============================================================
+20260517081216_init
+20260517084007_production_auth_foundation
+20260517110420_floor_layout_foundation
+20260517133835_menu_kot_bot_foundation
+20260517144135_orders_kot_bot_foundation
+20260517151424_add_bar_user_role
+20260517153459_add_regular_bill_print_log
+20260517154114_final_tax_invoice_foundation
+20260517155110_add_invoice_print_log
+20260517155956_add_audit_log
+20260517161127_add_cbms_sync_log
+20260518081552_add_floor_area_canvas_size
+20260518171233_add_floor_layout_objects
+20260519075752_add_table_rotation
+20260522194500_add_inventory_phase1
+20260525193748_add_payments_module
+20260525204930_add_payment_part_settlement_fields
+20260526012000_reconcile_existing_inventory_drift
+20260526070203_add_production_ticket_audit_fields
+20260526094943_add_ledger_foundation
+
+
+============================================================
+FILE: .\app\backend\prisma\schema.prisma
+============================================================
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model BillPrintLog {
+  id              String   @id @default(cuid())
+  businessId      String
+  orderId         String
+  printNumber     Int
+  printedByUserId String?
+  printedAt       DateTime @default(now())
+  note            String?
+  business        Business @relation(fields: [businessId], references: [id])
+  order           Order    @relation(fields: [orderId], references: [id])
+  printedByUser   User?    @relation(fields: [printedByUserId], references: [id])
+
+  @@unique([orderId, printNumber])
+  @@index([businessId])
+  @@index([orderId])
+  @@index([printedByUserId])
+}
+
+model Business {
+  id                          String                       @id @default(cuid())
+  name                        String
+  createdAt                   DateTime                     @default(now())
+  updatedAt                   DateTime                     @updatedAt
+  address                     String?
+  legalName                   String?
+  panOrVat                    String?
+  phone                       String?
+  auditLogs                   AuditLog[]
+  billPrintLogs               BillPrintLog[]
+  cbmsSyncLogs                CbmsSyncLog[]
+  fiscalYears                 FiscalYear[]
+  floorAreas                  FloorArea[]
+  floorLayouts                FloorLayout[]
+  inventoryCategories         InventoryCategory[]
+  inventoryItems              InventoryItem[]
+  inventoryItemTypes          InventoryItemType[]
+  inventoryLocations          InventoryLocation[]
+  inventoryRecipeIngredients  InventoryRecipeIngredient[]
+  inventoryStockActionReasons InventoryStockActionReason[]
+  inventoryStockBatches       InventoryStockBatch[]
+  inventoryStockMovements     InventoryStockMovement[]
+  inventorySuppliers          InventorySupplier[]
+  inventoryUnits              InventoryUnit[]
+  invoicePrintLogs            InvoicePrintLog[]
+  invoiceSequences            InvoiceSequence[]
+  menuCategories              MenuCategory[]
+  menuItems                   MenuItem[]
+  orders                      Order[]
+  productionDepartments       ProductionDepartment[]
+  productionTickets           ProductionTicket[]
+  tables                      RestaurantTable[]
+  subscriptions               Subscription[]
+  tableReservations           TableReservation[]
+  taxInvoices                 TaxInvoice[]
+  users                       User[]
+}
+
+model User {
+  id                 String            @id @default(cuid())
+  businessId         String?
+  email              String            @unique
+  password           String
+  role               UserRole
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  mustChangePassword Boolean           @default(true)
+  name               String
+  status             UserStatus        @default(PENDING_PASSWORD_CHANGE)
+  auditLogs          AuditLog[]
+  billPrintLogs      BillPrintLog[]
+  invoicePrintLogs   InvoicePrintLog[]
+  createdTaxInvoices TaxInvoice[]
+  business           Business?         @relation(fields: [businessId], references: [id])
+}
+
+model Subscription {
+  id         String             @id @default(cuid())
+  businessId String
+  planName   String
+  status     SubscriptionStatus @default(ACTIVE)
+  startsAt   DateTime
+  endsAt     DateTime
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+  business   Business           @relation(fields: [businessId], references: [id])
+}
+
+model RestaurantTable {
+  id                String             @id @default(cuid())
+  businessId        String
+  name              String
+  capacity          Int
+  status            String
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  areaId            String?
+  height            Float?
+  seats             Int                @default(4)
+  shape             String?            @default("round")
+  width             Float?
+  x                 Float?
+  y                 Float?
+  rotation          Float              @default(0)
+  opacity           Float              @default(100)
+  orders            Order[]
+  area              FloorArea?         @relation(fields: [areaId], references: [id])
+  business          Business           @relation(fields: [businessId], references: [id])
+  tableReservations TableReservation[]
+
+  @@index([businessId])
+  @@index([areaId])
+}
+
+model MenuItem {
+  id                String                      @id @default(cuid())
+  businessId        String
+  name              String
+  price             Decimal
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
+  categoryId        String
+  costPrice         Decimal?
+  departmentId      String
+  description       String?
+  imageUrl          String?
+  isAvailable       Boolean                     @default(true)
+  isDeleted         Boolean                     @default(false)
+  lowStockLimit     Int?
+  showInPOS         Boolean                     @default(true)
+  sortOrder         Int                         @default(0)
+  stock             Int?
+  vatIncluded       Boolean                     @default(true)
+  recipeIngredients InventoryRecipeIngredient[]
+  business          Business                    @relation(fields: [businessId], references: [id])
+  category          MenuCategory                @relation(fields: [categoryId], references: [id])
+  department        ProductionDepartment        @relation(fields: [departmentId], references: [id])
+  orderItems        OrderItem[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@index([categoryId])
+  @@index([departmentId])
+}
+
+model FloorArea {
+  id            String            @id @default(cuid())
+  businessId    String
+  name          String
+  description   String?
+  sortOrder     Int               @default(0)
+  isActive      Boolean           @default(true)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  canvasHeight  Int               @default(720)
+  canvasSize    String            @default("standard")
+  canvasWidth   Int               @default(1200)
+  layoutObjects Json?
+  business      Business          @relation(fields: [businessId], references: [id])
+  layouts       FloorLayout[]
+  tables        RestaurantTable[]
+
+  @@index([businessId])
+}
+
+model FloorLayout {
+  id           String    @id @default(cuid())
+  businessId   String
+  areaId       String
+  canvasType   String    @default("standard")
+  canvasWidth  Int       @default(1200)
+  canvasHeight Int       @default(720)
+  layoutJson   Json
+  version      Int       @default(1)
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  area         FloorArea @relation(fields: [areaId], references: [id])
+  business     Business  @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
+  @@index([areaId])
+}
+
+model ProductionDepartment {
+  id                String               @id @default(cuid())
+  businessId        String
+  name              String
+  ticketType        ProductionTicketType
+  printerName       String?
+  isActive          Boolean              @default(true)
+  sortOrder         Int                  @default(0)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  menuItems         MenuItem[]
+  business          Business             @relation(fields: [businessId], references: [id])
+  productionTickets ProductionTicket[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+}
+
+model MenuCategory {
+  id          String     @id @default(cuid())
+  businessId  String
+  name        String
+  description String?
+  isActive    Boolean    @default(true)
+  sortOrder   Int        @default(0)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  business    Business   @relation(fields: [businessId], references: [id])
+  menuItems   MenuItem[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+}
+
+model Order {
+  id                String             @id @default(cuid())
+  businessId        String
+  tableId           String?
+  orderNumber       Int
+  status            OrderStatus        @default(OPEN)
+  customerName      String?
+  customerPhone     String?
+  note              String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  billPrintLogs     BillPrintLog[]
+  business          Business           @relation(fields: [businessId], references: [id])
+  table             RestaurantTable?   @relation(fields: [tableId], references: [id])
+  items             OrderItem[]
+  productionTickets ProductionTicket[]
+  taxInvoice        TaxInvoice?
+
+  @@unique([businessId, orderNumber])
+  @@index([businessId])
+  @@index([tableId])
+  @@index([status])
+}
+
+model OrderItem {
+  id                    String                 @id @default(cuid())
+  businessId            String
+  orderId               String
+  menuItemId            String
+  quantity              Int
+  unitPrice             Decimal
+  totalPrice            Decimal
+  note                  String?
+  status                OrderItemStatus        @default(PENDING)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  menuItem              MenuItem               @relation(fields: [menuItemId], references: [id])
+  order                 Order                  @relation(fields: [orderId], references: [id])
+  productionTicketItems ProductionTicketItem[]
+
+  @@index([businessId])
+  @@index([orderId])
+  @@index([menuItemId])
+  @@index([status])
+}
+
+model ProductionTicket {
+  id                String                 @id @default(cuid())
+  businessId        String
+  orderId           String
+  departmentId      String
+  ticketType        ProductionTicketType
+  status            ProductionTicketStatus @default(PENDING)
+  ticketNumber      Int
+  printedAt         DateTime?
+  startedAt         DateTime?
+  startedByUserId   String?
+  completedAt       DateTime?
+  completedByUserId String?
+  cancelledAt       DateTime?
+  cancelledByUserId String?
+  cancelReason      String?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  business          Business               @relation(fields: [businessId], references: [id])
+  department        ProductionDepartment   @relation(fields: [departmentId], references: [id])
+  order             Order                  @relation(fields: [orderId], references: [id])
+  items             ProductionTicketItem[]
+
+  @@unique([businessId, ticketNumber])
+  @@index([businessId])
+  @@index([orderId])
+  @@index([departmentId])
+  @@index([ticketType])
+  @@index([status])
+}
+
+model ProductionTicketItem {
+  id                 String           @id @default(cuid())
+  productionTicketId String
+  orderItemId        String
+  quantity           Int
+  note               String?
+  createdAt          DateTime         @default(now())
+  orderItem          OrderItem        @relation(fields: [orderItemId], references: [id])
+  productionTicket   ProductionTicket @relation(fields: [productionTicketId], references: [id])
+
+  @@index([productionTicketId])
+  @@index([orderItemId])
+}
+
+model FiscalYear {
+  id               String            @id @default(cuid())
+  businessId       String
+  name             String
+  startsAt         DateTime
+  endsAt           DateTime
+  isActive         Boolean           @default(true)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  business         Business          @relation(fields: [businessId], references: [id])
+  invoiceSequences InvoiceSequence[]
+  taxInvoices      TaxInvoice[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@index([isActive])
+}
+
+model InvoiceSequence {
+  id            String     @id @default(cuid())
+  businessId    String
+  fiscalYearId  String
+  prefix        String?
+  currentNumber Int        @default(0)
+  isActive      Boolean    @default(true)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  business      Business   @relation(fields: [businessId], references: [id])
+  fiscalYear    FiscalYear @relation(fields: [fiscalYearId], references: [id])
+
+  @@unique([businessId, fiscalYearId])
+  @@index([businessId])
+  @@index([fiscalYearId])
+  @@index([isActive])
+}
+
+model TaxInvoice {
+  id               String            @id @default(cuid())
+  businessId       String
+  orderId          String            @unique
+  fiscalYearId     String
+  invoiceNumber    Int
+  invoiceCode      String
+  status           TaxInvoiceStatus  @default(FINALIZED)
+  customerName     String?
+  customerPhone    String?
+  customerPanOrVat String?
+  subtotal         Decimal
+  taxableAmount    Decimal
+  nonTaxableAmount Decimal
+  vatRate          Decimal           @default(0.13)
+  vatAmount        Decimal
+  discountAmount   Decimal           @default(0)
+  grandTotal       Decimal
+  createdByUserId  String?
+  finalizedAt      DateTime          @default(now())
+  voidedAt         DateTime?
+  voidReason       String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  cbmsSyncLogs     CbmsSyncLog[]
+  printLogs        InvoicePrintLog[]
+  business         Business          @relation(fields: [businessId], references: [id])
+  createdByUser    User?             @relation(fields: [createdByUserId], references: [id])
+  fiscalYear       FiscalYear        @relation(fields: [fiscalYearId], references: [id])
+  order            Order             @relation(fields: [orderId], references: [id])
+  items            TaxInvoiceItem[]
+
+  @@unique([businessId, fiscalYearId, invoiceNumber])
+  @@unique([businessId, invoiceCode])
+  @@index([businessId])
+  @@index([orderId])
+  @@index([fiscalYearId])
+  @@index([status])
+  @@index([createdByUserId])
+}
+
+model TaxInvoiceItem {
+  id               String     @id @default(cuid())
+  taxInvoiceId     String
+  orderItemId      String?
+  menuItemId       String?
+  itemName         String
+  itemDescription  String?
+  quantity         Int
+  unitPrice        Decimal
+  totalPrice       Decimal
+  vatIncluded      Boolean
+  taxableAmount    Decimal
+  nonTaxableAmount Decimal
+  vatAmount        Decimal
+  createdAt        DateTime   @default(now())
+  taxInvoice       TaxInvoice @relation(fields: [taxInvoiceId], references: [id])
+
+  @@index([taxInvoiceId])
+  @@index([orderItemId])
+  @@index([menuItemId])
+}
+
+model InvoicePrintLog {
+  id              String     @id @default(cuid())
+  businessId      String
+  taxInvoiceId    String
+  printNumber     Int
+  printedByUserId String?
+  printedAt       DateTime   @default(now())
+  note            String?
+  business        Business   @relation(fields: [businessId], references: [id])
+  printedByUser   User?      @relation(fields: [printedByUserId], references: [id])
+  taxInvoice      TaxInvoice @relation(fields: [taxInvoiceId], references: [id])
+
+  @@unique([taxInvoiceId, printNumber])
+  @@index([businessId])
+  @@index([taxInvoiceId])
+  @@index([printedByUserId])
+}
+
+model AuditLog {
+  id          String      @id @default(cuid())
+  businessId  String
+  userId      String?
+  action      AuditAction
+  entityType  String
+  entityId    String
+  description String?
+  metadata    Json?
+  createdAt   DateTime    @default(now())
+  business    Business    @relation(fields: [businessId], references: [id])
+  user        User?       @relation(fields: [userId], references: [id])
+
+  @@index([businessId])
+  @@index([userId])
+  @@index([action])
+  @@index([entityType])
+  @@index([entityId])
+  @@index([createdAt])
+}
+
+model CbmsSyncLog {
+  id              String         @id @default(cuid())
+  businessId      String
+  taxInvoiceId    String
+  status          CbmsSyncStatus @default(PENDING)
+  requestPayload  Json?
+  responsePayload Json?
+  retryCount      Int            @default(0)
+  lastError       String?
+  syncedAt        DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  business        Business       @relation(fields: [businessId], references: [id])
+  taxInvoice      TaxInvoice     @relation(fields: [taxInvoiceId], references: [id])
+
+  @@index([businessId])
+  @@index([taxInvoiceId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model TableReservation {
+  id            String          @id @default(cuid())
+  businessId    String
+  tableId       String
+  customerName  String
+  customerPhone String?
+  guests        Int
+  reservedAt    DateTime
+  note          String?
+  status        String          @default("RESERVED")
+  seatedAt      DateTime?
+  cancelledAt   DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  business      Business        @relation(fields: [businessId], references: [id])
+  table         RestaurantTable @relation(fields: [tableId], references: [id])
+
+  @@index([businessId])
+  @@index([tableId])
+  @@index([status])
+  @@index([reservedAt])
+}
+
+model InventoryCategory {
+  id          String            @id @default(cuid())
+  businessId  String
+  name        String
+  description String?
+  section     InventorySection?
+  isActive    Boolean           @default(true)
+  sortOrder   Int               @default(0)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  business    Business          @relation(fields: [businessId], references: [id])
+  items       InventoryItem[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@index([section])
+  @@index([isActive])
+}
+
+model InventoryItemType {
+  id          String            @id @default(cuid())
+  businessId  String
+  name        String
+  description String?
+  section     InventorySection?
+  isActive    Boolean           @default(true)
+  sortOrder   Int               @default(0)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  items       InventoryItem[]
+  business    Business          @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@index([section])
+  @@index([isActive])
+}
+
+model InventoryLocation {
+  id           String                @id @default(cuid())
+  businessId   String
+  name         String
+  description  String?
+  section      InventorySection?
+  isActive     Boolean               @default(true)
+  sortOrder    Int                   @default(0)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  items        InventoryItem[]
+  business     Business              @relation(fields: [businessId], references: [id])
+  stockBatches InventoryStockBatch[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@index([section])
+  @@index([isActive])
+}
+
+model InventoryUnit {
+  id          String            @id @default(cuid())
+  businessId  String
+  name        String
+  value       String
+  description String?
+  section     InventorySection?
+  isActive    Boolean           @default(true)
+  sortOrder   Int               @default(0)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  business    Business          @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, value])
+  @@index([businessId])
+  @@index([section])
+  @@index([isActive])
+}
+
+model InventorySupplier {
+  id           String                @id @default(cuid())
+  businessId   String
+  name         String
+  phone        String?
+  email        String?
+  address      String?
+  note         String?
+  isActive     Boolean               @default(true)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  items        InventoryItem[]
+  stockBatches InventoryStockBatch[]
+  business     Business              @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@index([isActive])
+}
+
+model InventoryItem {
+  id                String                      @id @default(cuid())
+  businessId        String
+  categoryId        String?
+  itemTypeId        String?
+  locationId        String?
+  supplierId        String?
+  name              String
+  description       String?
+  section           InventorySection            @default(General)
+  unit              String                      @default("pcs")
+  currentStock      Decimal                     @default(0)
+  lowStockLimit     Decimal                     @default(0)
+  costPrice         Decimal                     @default(0)
+  expiryTracking    Boolean                     @default(false)
+  batchTracking     Boolean                     @default(false)
+  imageUrl          String?
+  sortOrder         Int                         @default(0)
+  isActive          Boolean                     @default(true)
+  isTrashed         Boolean                     @default(false)
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
+  business          Business                    @relation(fields: [businessId], references: [id])
+  category          InventoryCategory?          @relation(fields: [categoryId], references: [id])
+  itemType          InventoryItemType?          @relation(fields: [itemTypeId], references: [id])
+  location          InventoryLocation?          @relation(fields: [locationId], references: [id])
+  supplier          InventorySupplier?          @relation(fields: [supplierId], references: [id])
+  recipeIngredients InventoryRecipeIngredient[]
+  stockBatches      InventoryStockBatch[]
+  stockMovements    InventoryStockMovement[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@index([categoryId])
+  @@index([itemTypeId])
+  @@index([locationId])
+  @@index([supplierId])
+  @@index([section])
+  @@index([isActive])
+  @@index([isTrashed])
+}
+
+model InventoryStockBatch {
+  id                String                   @id @default(cuid())
+  businessId        String
+  itemId            String
+  supplierId        String?
+  locationId        String?
+  batchNo           String?
+  quantityIn        Decimal                  @default(0)
+  quantityRemaining Decimal                  @default(0)
+  unitCost          Decimal                  @default(0)
+  totalCost         Decimal                  @default(0)
+  expiryDate        DateTime?
+  note              String?
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+  business          Business                 @relation(fields: [businessId], references: [id])
+  item              InventoryItem            @relation(fields: [itemId], references: [id])
+  location          InventoryLocation?       @relation(fields: [locationId], references: [id])
+  supplier          InventorySupplier?       @relation(fields: [supplierId], references: [id])
+  stockMovements    InventoryStockMovement[]
+
+  @@index([businessId])
+  @@index([itemId])
+  @@index([supplierId])
+  @@index([locationId])
+  @@index([batchNo])
+  @@index([expiryDate])
+}
+
+model InventoryStockMovement {
+  id                String                      @id @default(cuid())
+  businessId        String
+  itemId            String
+  batchId           String?
+  actionType        String
+  quantity          Decimal                     @default(0)
+  unitCost          Decimal                     @default(0)
+  totalCost         Decimal                     @default(0)
+  stockBefore       Decimal                     @default(0)
+  stockAfter        Decimal                     @default(0)
+  reasonId          String?
+  note              String?
+  referenceType     String?
+  referenceId       String?
+  performedByUserId String?
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
+  batch             InventoryStockBatch?        @relation(fields: [batchId], references: [id])
+  business          Business                    @relation(fields: [businessId], references: [id])
+  item              InventoryItem               @relation(fields: [itemId], references: [id])
+  reason            InventoryStockActionReason? @relation(fields: [reasonId], references: [id])
+
+  @@index([businessId])
+  @@index([itemId])
+  @@index([batchId])
+  @@index([actionType])
+  @@index([reasonId])
+  @@index([createdAt])
+}
+
+model InventoryStockActionReason {
+  id             String                   @id @default(cuid())
+  businessId     String
+  name           String
+  actionType     String
+  description    String?
+  isActive       Boolean                  @default(true)
+  sortOrder      Int                      @default(0)
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+  business       Business                 @relation(fields: [businessId], references: [id])
+  stockMovements InventoryStockMovement[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@index([actionType])
+  @@index([isActive])
+}
+
+model InventoryStockReservation {
+  id                 String                     @id @default(cuid())
+  businessId         String
+  orderId            String
+  orderItemId        String
+  menuItemId         String
+  inventoryItemId    String
+  quantity           Decimal                    @default(0)
+  unit               String
+  status             InventoryReservationStatus @default(DRAFT)
+  note               String?
+  consumedMovementId String?
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  consumedAt         DateTime?
+  releasedAt         DateTime?
+
+  @@index([businessId])
+  @@index([orderId])
+  @@index([orderItemId])
+  @@index([menuItemId])
+  @@index([inventoryItemId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model InventoryRecipeIngredient {
+  id              String        @id @default(cuid())
+  businessId      String
+  menuItemId      String
+  inventoryItemId String
+  quantity        Decimal       @default(0)
+  unit            String
+  wastePercent    Decimal       @default(0)
+  isActive        Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  business        Business      @relation(fields: [businessId], references: [id])
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id])
+  menuItem        MenuItem      @relation(fields: [menuItemId], references: [id])
+
+  @@unique([businessId, menuItemId, inventoryItemId])
+  @@index([businessId])
+  @@index([menuItemId])
+  @@index([inventoryItemId])
+  @@index([isActive])
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  SUPPORT_ADMIN
+  SALES_ADMIN
+  OWNER
+  MANAGER
+  CASHIER
+  WAITER
+  KITCHEN
+  ACCOUNTANT
+  BAR
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING_PASSWORD_CHANGE
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  EXPIRED
+  SUSPENDED
+  CANCELLED
+}
+
+enum ProductionTicketType {
+  KOT
+  BOT
+}
+
+enum OrderStatus {
+  OPEN
+  SENT_TO_KITCHEN
+  COMPLETED
+  CANCELLED
+}
+
+enum OrderItemStatus {
+  PENDING
+  SENT
+  CANCELLED
+}
+
+enum InventoryReservationStatus {
+  DRAFT
+  RELEASED
+  CONSUMED
+  CANCELLED
+}
+
+enum ProductionTicketStatus {
+  PENDING
+  IN_PROGRESS
+  PRINTED
+  COMPLETED
+  CANCELLED
+}
+
+enum TaxInvoiceStatus {
+  FINALIZED
+  VOIDED
+}
+
+enum AuditAction {
+  REGULAR_BILL_PRINTED
+  FINAL_TAX_INVOICE_CREATED
+  FINAL_TAX_INVOICE_PRINTED
+  FINAL_TAX_INVOICE_VOIDED
+  ORDER_COMPLETED
+}
+
+enum CbmsSyncStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  SKIPPED
+}
+
+enum InventorySection {
+  Kitchen
+  Bar
+  Store
+  General
+}
+
+/// SoftZeno payment and cash-control foundation.
+/// Relations to old modules are intentionally stored as IDs first.
+/// This avoids Prisma back-relation breakage while Payments backend is being built.
+
+enum LedgerAccountType {
+  Customer
+  Supplier
+  Staff
+  Owner
+  Other
+}
+
+enum LedgerAccountStatus {
+  Active
+  Blocked
+  Archived
+}
+
+enum LedgerEntryDirection {
+  Debit
+  Credit
+}
+
+enum LedgerEntryKind {
+  OpeningBalance
+  CreditSale
+  DueCollection
+  SupplierPurchase
+  SupplierPayment
+  ManualAdjustment
+  Refund
+  Void
+}
+
+enum LedgerSourceType {
+  PosInvoice
+  TaxInvoice
+  PaymentReceipt
+  SupplierBill
+  Manual
+}
+
+model LedgerAccount {
+  id             String              @id @default(cuid())
+  businessId     String
+  type           LedgerAccountType
+  status         LedgerAccountStatus @default(Active)
+  code           String
+  name           String
+  phone          String?
+  email          String?
+  panOrVat       String?
+  address        String?
+  contactPerson  String?
+  creditLimit    Decimal             @default(0)
+  openingBalance Decimal             @default(0)
+  currentBalance Decimal             @default(0)
+  notes          String?
+  blockedReason  String?
+  archivedAt     DateTime?
+  createdById    String?
+  createdByName  String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  entries        LedgerEntry[]
+
+  @@unique([businessId, code])
+  @@index([businessId])
+  @@index([type])
+  @@index([status])
+  @@index([name])
+  @@index([phone])
+}
+
+model LedgerEntry {
+  id               String               @id @default(cuid())
+  businessId       String
+  accountId        String
+  direction        LedgerEntryDirection
+  kind             LedgerEntryKind
+  sourceType       LedgerSourceType
+  sourceId         String?
+  sourceReference  String?
+  debitAmount      Decimal              @default(0)
+  creditAmount     Decimal              @default(0)
+  balanceAfter     Decimal              @default(0)
+  paymentReceiptId String?
+  taxInvoiceId     String?
+  orderId          String?
+  description      String
+  note             String?
+  createdById      String?
+  createdByName    String?
+  createdAt        DateTime             @default(now())
+  account          LedgerAccount        @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([businessId])
+  @@index([accountId])
+  @@index([kind])
+  @@index([sourceType])
+  @@index([sourceId])
+  @@index([paymentReceiptId])
+  @@index([taxInvoiceId])
+  @@index([orderId])
+  @@index([createdAt])
+}
+
+model PaymentReceipt {
+  id                  String                  @id @default(cuid())
+  businessId          String
+  orderId             String?
+  taxInvoiceId        String?
+  receiptNumber       String
+  source              PaymentSource
+  sourceReference     String
+  accountId           String?
+  accountName         String?
+  method              PaymentMethod
+  amount              Decimal                 @default(0)
+  receivedAmount      Decimal?
+  changeReturn        Decimal?
+  referenceNumber     String?
+  provider            String?
+  bankName            String?
+  terminalId          String?
+  status              PaymentStatus           @default(Completed)
+  settlementStatus    PaymentSettlementStatus @default(NotRequired)
+  receivedById        String?
+  receivedByName      String                  @default("System")
+  receivedAt          DateTime                @default(now())
+  cashSessionId       String?
+  settlementBatchId   String?
+  settlementReference String?
+  settledAt           DateTime?
+  settledById         String?
+  settledByName       String?
+  settlementNote      String?
+  voidReason          String?
+  voidedById          String?
+  voidedAt            DateTime?
+  refundReason        String?
+  refundedById        String?
+  refundedAt          DateTime?
+  refundedAmount      Decimal?
+  note                String?
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+  parts               PaymentPart[]
+
+  @@unique([businessId, receiptNumber])
+  @@index([businessId])
+  @@index([orderId])
+  @@index([taxInvoiceId])
+  @@index([cashSessionId])
+  @@index([settlementBatchId])
+  @@index([source])
+  @@index([method])
+  @@index([status])
+  @@index([settlementStatus])
+  @@index([receivedAt])
+}
+
+model PaymentPart {
+  id                  String                  @id @default(cuid())
+  paymentReceiptId    String
+  method              PaymentMethod
+  amount              Decimal                 @default(0)
+  referenceNumber     String?
+  provider            String?
+  bankName            String?
+  settlementStatus    PaymentSettlementStatus @default(NotRequired)
+  settlementBatchId   String?
+  settlementReference String?
+  settledAt           DateTime?
+  settledById         String?
+  settledByName       String?
+  settlementNote      String?
+  createdAt           DateTime                @default(now())
+  paymentReceipt      PaymentReceipt          @relation(fields: [paymentReceiptId], references: [id], onDelete: Cascade)
+
+  @@index([paymentReceiptId])
+  @@index([method])
+  @@index([settlementStatus])
+  @@index([settlementBatchId])
+}
+
+model CashSession {
+  id            String            @id @default(cuid())
+  businessId    String
+  sessionNumber String
+  status        CashSessionStatus @default(Open)
+  terminalId    String?
+  openingCash   Decimal           @default(0)
+  expectedCash  Decimal           @default(0)
+  countedCash   Decimal?
+  cashIn        Decimal           @default(0)
+  cashOut       Decimal           @default(0)
+  difference    Decimal?
+  openedAt      DateTime          @default(now())
+  closedAt      DateTime?
+  openedById    String?
+  openedByName  String?
+  closedById    String?
+  closedByName  String?
+  closeNote     String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@unique([businessId, sessionNumber])
+  @@index([businessId])
+  @@index([status])
+  @@index([terminalId])
+  @@index([openedAt])
+  @@index([closedAt])
+}
+
+model CashMovement {
+  id              String                @id @default(cuid())
+  businessId      String
+  cashSessionId   String?
+  direction       CashMovementDirection
+  source          PaymentSource?
+  sourceReference String?
+  amount          Decimal               @default(0)
+  note            String?
+  userId          String?
+  userName        String?
+  createdAt       DateTime              @default(now())
+
+  @@index([businessId])
+  @@index([cashSessionId])
+  @@index([direction])
+  @@index([createdAt])
+}
+
+model PaymentSettlementBatch {
+  id                  String                  @id @default(cuid())
+  businessId          String
+  batchNumber         String
+  method              PaymentMethod
+  bankName            String?
+  settlementReference String
+  totalAmount         Decimal                 @default(0)
+  status              PaymentSettlementStatus @default(Settled)
+  settledAt           DateTime                @default(now())
+  settledById         String?
+  settledByName       String?
+  note                String?
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+
+  @@unique([businessId, batchNumber])
+  @@index([businessId])
+  @@index([method])
+  @@index([status])
+  @@index([settledAt])
+}
+
+model PaymentAuditLog {
+  id         String             @id @default(cuid())
+  businessId String
+  userId     String?
+  userName   String?
+  action     PaymentAuditAction
+  entityType String
+  entityId   String
+  reason     String?
+  beforeData Json?
+  afterData  Json?
+  createdAt  DateTime           @default(now())
+
+  @@index([businessId])
+  @@index([userId])
+  @@index([action])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+enum PaymentMethod {
+  Cash
+  QR
+  Card
+  Credit
+  Mixed
+}
+
+enum PaymentSource {
+  PosInvoice
+  LedgerCollection
+  SupplierPayment
+  StaffSettlement
+  Manual
+}
+
+enum PaymentStatus {
+  Pending
+  Completed
+  Voided
+  Refunded
+  PartiallySettled
+  Settled
+  Failed
+}
+
+enum PaymentSettlementStatus {
+  NotRequired
+  Pending
+  Processing
+  PartiallySettled
+  Settled
+  Failed
+  Disputed
+}
+
+enum CashSessionStatus {
+  Open
+  Closed
+}
+
+enum CashMovementDirection {
+  CashIn
+  CashOut
+}
+
+enum PaymentAuditAction {
+  PaymentCreated
+  PaymentSettled
+  PaymentRefunded
+  PaymentVoided
+  CashSessionOpened
+  CashSessionClosed
+  ReceiptReprinted
+}
+
+
+============================================================
+LEDGER MODULE FILE TREE
+============================================================
+
+FullName                                                                                                          
+--------                                                                                                          
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\ledger.mod...
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\ledger.mod...
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\controller...
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\controller...
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\dto\ledger...
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\l...
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\l...
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\l...
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\l...
+
+
+
+
+============================================================
+FILE: .\app\backend\src\modules\ledger\ledger.module.ts
+============================================================
+import { Module } from '@nestjs/common';
+import { PrismaModule } from '../../database/prisma/prisma.module';
+import { LedgerController } from './controllers/ledger.controller';
+import { LedgerService } from './services/ledger.service';
+@Module({
+  imports: [PrismaModule],
+  controllers: [LedgerController],
+  providers: [LedgerService],
+  exports: [LedgerService],
+})
+export class LedgerModule {}
+
+
+============================================================
+FILE: .\app\backend\src\modules\ledger\ledger.controller.ts
+============================================================
+MISSING FILE: .\app\backend\src\modules\ledger\ledger.controller.ts
+
+============================================================
+FILE: .\app\backend\src\modules\ledger\ledger.service.ts
+============================================================
+MISSING FILE: .\app\backend\src\modules\ledger\ledger.service.ts
+
+============================================================
+FILE: .\app\backend\src\modules\ledger\dto\create-ledger-account.dto.ts
+============================================================
+MISSING FILE: .\app\backend\src\modules\ledger\dto\create-ledger-account.dto.ts
+
+============================================================
+FILE: .\app\backend\src\modules\ledger\dto\update-ledger-account.dto.ts
+============================================================
+MISSING FILE: .\app\backend\src\modules\ledger\dto\update-ledger-account.dto.ts
+
+============================================================
+FILE: .\app\backend\src\modules\ledger\dto\manual-adjustment.dto.ts
+============================================================
+MISSING FILE: .\app\backend\src\modules\ledger\dto\manual-adjustment.dto.ts
+
+============================================================
+FILE: .\app\backend\src\modules\ledger\dto\collect-payment.dto.ts
+============================================================
+MISSING FILE: .\app\backend\src\modules\ledger\dto\collect-payment.dto.ts
+
+============================================================
+FILE: .\app\backend\src\modules\ledger\dto\supplier-payment.dto.ts
+============================================================
+MISSING FILE: .\app\backend\src\modules\ledger\dto\supplier-payment.dto.ts
+
+============================================================
+BILLING MODULE FILE TREE
+============================================================
+
+FullName                                                                                                          
+--------                                                                                                          
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\billing\billing.m...
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\billing\billing.m...
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\billing\controlle...
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\billing\services\...
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\billing\services\...
+
+
+
+
+============================================================
+FILE: .\app\backend\src\modules\billing\billing.module.ts
+============================================================
+import { Module } from '@nestjs/common';
+import { PrismaModule } from '../../database/prisma/prisma.module';
+import { BillingController } from './controllers/billing.controller';
+import { BillingService } from './services/billing.service';
+@Module({
+  imports: [PrismaModule],
+  controllers: [BillingController],
+  providers: [BillingService],
+  exports: [BillingService],
+})
+export class BillingModule {}
+
+
+============================================================
+FILE: .\app\backend\src\modules\billing\billing.service.ts
+============================================================
+MISSING FILE: .\app\backend\src\modules\billing\billing.service.ts
+
+============================================================
+FILE: .\app\backend\src\modules\billing\payments.service.ts
+============================================================
+MISSING FILE: .\app\backend\src\modules\billing\payments.service.ts
+
+============================================================
+FILE: .\app\backend\src\modules\billing\payments.controller.ts
+============================================================
+MISSING FILE: .\app\backend\src\modules\billing\payments.controller.ts
+
+============================================================
+FILE: .\app\backend\src\modules\billing\cash-sessions.service.ts
+============================================================
+MISSING FILE: .\app\backend\src\modules\billing\cash-sessions.service.ts
+
+============================================================
+FILE: .\app\backend\src\modules\billing\cash-sessions.controller.ts
+============================================================
+MISSING FILE: .\app\backend\src\modules\billing\cash-sessions.controller.ts
+
+============================================================
+FILE: .\app\backend\src\app.module.ts
+============================================================
+import { Module } from "@nestjs/common";
+import { PrismaModule } from "./database/prisma/prisma.module";
+import { HealthModule } from "./modules/health/health.module";
+import { BusinessModule } from "./modules/business/business.module";
+import { AdminModule } from "./modules/admin/admin.module";
+import { AuthModule } from "./auth/auth.module";
+import { StaffModule } from './modules/staff/staff.module';
+import { FloorAreasModule } from './modules/floor-areas/floor-areas.module';
+import { TablesModule } from './modules/tables/tables.module';
+import { MenuModule } from './modules/menu/menu.module';
+import { OrdersModule } from './modules/orders/orders.module';
+import { ProductionTicketsModule } from './modules/production-tickets/production-tickets.module';
+import { BillingModule } from './modules/billing/billing.module';
+import { InventoryModule } from './modules/inventory/inventory.module';
+import { PaymentsModule } from './modules/payments/payments.module';
+import { LedgerModule } from './modules/ledger/ledger.module';
+
+@Module({
+  imports: [
+    LedgerModule,
+    PrismaModule,
+    HealthModule,
+    BusinessModule,
+    AdminModule,
+    AuthModule,
+    StaffModule,
+    FloorAreasModule
+    , TablesModule
+    , MenuModule
+    , OrdersModule
+    , ProductionTicketsModule
+    , BillingModule
+    , InventoryModule
+    , PaymentsModule
+  ],
+})
+export class AppModule {}
+
+
+============================================================
+FILE: .\app\backend\src\prisma\prisma.service.ts
+============================================================
+MISSING FILE: .\app\backend\src\prisma\prisma.service.ts
+
+============================================================
+TYPESCRIPT LEDGER REFERENCES
+============================================================
+
+Path                                                                                                                                      LineNumber Line                                                                                         
+----                                                                                                                                      ---------- ----                                                                                         
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\controllers\ledger.controller.ts             18   CreateLedgerAccountDto,                                                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\controllers\ledger.controller.ts             21   UpdateLedgerAccountDto,                                                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\controllers\ledger.controller.ts             52   createAccount(@Req() req: AuthRequest, @Body() body: CreateLedgerAccountDto) {             
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\controllers\ledger.controller.ts             69     @Body() body: UpdateLedgerAccountDto,                                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\controllers\ledger.controller.ts             92   @Post('manual-adjustment')                                                                 
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\controllers\ledger.controller.ts            104   @Post('collect-payment')                                                                   
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\controllers\ledger.controller.ts            116   @Post('supplier-payment')                                                                  
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\dto\ledger.dto.ts                             1 export type CreateLedgerAccountDto = {                                                       
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\dto\ledger.dto.ts                            14 export type UpdateLedgerAccountDto = Partial<CreateLedgerAccountDto> & {                     
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                    8   CashSessionStatus,                                                                         
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                    9   LedgerAccountStatus,                                                                       
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                   10   LedgerAccountType,                                                                         
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                   11   LedgerEntryDirection,                                                                      
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                   12   LedgerEntryKind,                                                                           
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                   23   CreateLedgerAccountDto,                                                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                   26   UpdateLedgerAccountDto,                                                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                   66     if (type === 'Customer') return LedgerAccountType.Customer;                              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                   67     if (type === 'Supplier') return LedgerAccountType.Supplier;                              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                   68     if (type === 'Staff') return LedgerAccountType.Staff;                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                   69     if (type === 'Owner') return LedgerAccountType.Owner;                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                   70     if (type === 'Other') return LedgerAccountType.Other;                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                   75     if (status === 'Active') return LedgerAccountStatus.Active;                              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                   76     if (status === 'Blocked') return LedgerAccountStatus.Blocked;                            
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                   77     if (status === 'Archived') return LedgerAccountStatus.Archived;                          
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                   82     if (direction === 'Debit') return LedgerEntryDirection.Debit;                            
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                   83     if (direction === 'Credit') return LedgerEntryDirection.Credit;                          
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  135     type: LedgerAccountType,                                                                 
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  138       type === LedgerAccountType.Customer                                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  140         : type === LedgerAccountType.Supplier                                                
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  142           : type === LedgerAccountType.Staff                                                 
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  144             : type === LedgerAccountType.Owner                                               
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  147     const count = await tx.ledgerAccount.count({                                             
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  152   private getEntryEffect(direction: LedgerEntryDirection, amount: number) {                  
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  153     return direction === LedgerEntryDirection.Debit ? amount : -amount;                      
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  155   private async createLedgerEntry(                                                           
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  160       direction: LedgerEntryDirection;                                                       
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  161       kind: LedgerEntryKind;                                                                 
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  166       paymentReceiptId?: string;                                                             
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  175     const account = await tx.ledgerAccount.findFirst({                                       
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  184     if (account.status === LedgerAccountStatus.Archived) {                                   
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  193     const updatedAccount = await tx.ledgerAccount.update({                                   
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  199     const entry = await tx.ledgerEntry.create({                                              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  209           payload.direction === LedgerEntryDirection.Debit                                   
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  213           payload.direction === LedgerEntryDirection.Credit                                  
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  217         paymentReceiptId: payload.paymentReceiptId,                                          
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  231   private async updateCashSessionLiveTotals(                                                 
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  234     cashSessionId: string,                                                                   
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  237       tx.paymentReceipt.findMany({                                                           
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  240           cashSessionId,                                                                     
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  255           cashSessionId,                                                                     
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  273     await tx.cashSession.update({                                                            
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  274       where: { id: cashSessionId },                                                          
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  286     const where: Prisma.LedgerAccountWhereInput = {                                          
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  304     const accounts = await this.prisma.ledgerAccount.findMany({                              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  315     body: CreateLedgerAccountDto,                                                            
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  330       const existing = await tx.ledgerAccount.findFirst({                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  336       const account = await tx.ledgerAccount.create({                                        
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  356         await tx.ledgerEntry.create({                                                        
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  360             direction: LedgerEntryDirection.Debit,                                           
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  361             kind: LedgerEntryKind.OpeningBalance,                                            
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  376     const account = await this.prisma.ledgerAccount.findFirst({                              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  382     const entries = await this.prisma.ledgerEntry.findMany({                                 
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  398     body: UpdateLedgerAccountDto,                                                            
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  400     const account = await this.prisma.ledgerAccount.findFirst({                              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  406     const data: Prisma.LedgerAccountUpdateInput = {};                                        
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  419     const updated = await this.prisma.ledgerAccount.update({                                 
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  430     const account = await this.prisma.ledgerAccount.findFirst({                              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  436     if (account.status === LedgerAccountStatus.Archived) {                                   
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  439     const updated = await this.prisma.ledgerAccount.update({                                 
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  442         status: LedgerAccountStatus.Blocked,                                                 
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  449     const account = await this.prisma.ledgerAccount.findFirst({                              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  455     if (account.status === LedgerAccountStatus.Archived) {                                   
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  458     const updated = await this.prisma.ledgerAccount.update({                                 
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  461         status: LedgerAccountStatus.Active,                                                  
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  468     const account = await this.prisma.ledgerAccount.findFirst({                              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  477     const updated = await this.prisma.ledgerAccount.update({                                 
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  480         status: LedgerAccountStatus.Archived,                                                
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  506       const result = await this.createLedgerEntry(tx, {                                      
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  510         kind: LedgerEntryKind.ManualAdjustment,                                              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  546       const account = await tx.ledgerAccount.findFirst({                                     
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  552       if (account.type === LedgerAccountType.Supplier) {                                     
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  553         throw new BadRequestException('Use supplier-payment endpoint for supplier accounts');
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  555       if (account.status === LedgerAccountStatus.Archived) {                                 
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  561       const cashSession =                                                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  563           ? await tx.cashSession.findFirst({                                                 
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  566                 status: CashSessionStatus.Open,                                              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  571       if (method === PaymentMethod.Cash && !cashSession) {                                   
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  574       const receiptCount = await tx.paymentReceipt.count({ where: { businessId } });         
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  581       const payment = await tx.paymentReceipt.create({                                       
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  601           cashSessionId: cashSession?.id,                                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  616       const result = await this.createLedgerEntry(tx, {                                      
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  619         direction: LedgerEntryDirection.Credit,                                              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  620         kind: LedgerEntryKind.DueCollection,                                                 
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  621         sourceType: LedgerSourceType.PaymentReceipt,                                         
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  624         paymentReceiptId: payment.id,                                                        
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  631       if (cashSession) {                                                                     
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  632         await this.updateCashSessionLiveTotals(tx, businessId, cashSession.id);              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  663       const account = await tx.ledgerAccount.findFirst({                                     
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  669       if (account.type !== LedgerAccountType.Supplier) {                                     
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  675       const cashSession =                                                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  677           ? await tx.cashSession.findFirst({                                                 
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  680                 status: CashSessionStatus.Open,                                              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  685       if (method === PaymentMethod.Cash && !cashSession) {                                   
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  688       const voucherCount = await tx.ledgerEntry.count({                                      
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  691           kind: LedgerEntryKind.SupplierPayment,                                             
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  699       const result = await this.createLedgerEntry(tx, {                                      
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  702         direction: LedgerEntryDirection.Credit,                                              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  703         kind: LedgerEntryKind.SupplierPayment,                                               
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  712       if (cashSession) {                                                                     
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  716             cashSessionId: cashSession.id,                                                   
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\ledger\services\ledger.service.ts                  724         await this.updateCashSessionLiveTotals(tx, businessId, cashSession.id);              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\controllers\payments.controller.ts         15 import { CloseCashSessionDto } from '../dto/close-cash-session.dto';                         
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\controllers\payments.controller.ts         16 import { OpenCashSessionDto } from '../dto/open-cash-session.dto';                           
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\controllers\payments.controller.ts         53   getCurrentCashSession(@Req() req: AuthRequest) {                                           
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\controllers\payments.controller.ts         54     return this.paymentsService.getCurrentCashSession(req.user.businessId);                  
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\controllers\payments.controller.ts         58   getCashSessions(@Req() req: AuthRequest) {                                                 
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\controllers\payments.controller.ts         59     return this.paymentsService.getCashSessions(req.user.businessId);                        
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\controllers\payments.controller.ts         63   openCashSession(@Req() req: AuthRequest, @Body() body: OpenCashSessionDto) {               
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\controllers\payments.controller.ts         64     return this.paymentsService.openCashSession(                                             
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\controllers\payments.controller.ts         72   closeCashSession(@Req() req: AuthRequest, @Body() body: CloseCashSessionDto) {             
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\controllers\payments.controller.ts         73     return this.paymentsService.closeCashSession(                                            
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\dto\close-cash-session.dto.ts               1 export type CloseCashSessionDto = {                                                          
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\dto\open-cash-session.dto.ts                1 export type OpenCashSessionDto = {                                                           
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts                8   CashSession,                                                                               
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts                9   CashSessionStatus,                                                                         
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts               21 import { CloseCashSessionDto } from '../dto/close-cash-session.dto';                         
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts               22 import { OpenCashSessionDto } from '../dto/open-cash-session.dto';                           
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts               95   private serializeCashSession(                                                              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts               96     session: (CashSession & { computedExpectedCash?: string }) | null,                       
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              138   private buildCashSessionNumber(count: number) {                                            
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              156   private buildPaymentReceiptNumber(count: number) {                                         
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              294   private async calculateCashSessionExpected(                                                
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              300       tx.paymentReceipt.findMany({                                                           
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              303           cashSessionId: sessionId,                                                          
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              320           cashSessionId: sessionId,                                                          
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              351     const payments = await this.prisma.paymentReceipt.findMany({                             
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              391       const existingPayment = await tx.paymentReceipt.findFirst({                            
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              414       const cashSession = cashPartExists                                                     
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              415         ? await tx.cashSession.findFirst({                                                   
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              418               status: CashSessionStatus.Open,                                                
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              423       if (cashPartExists && !cashSession) {                                                  
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              428       const receiptCount = await tx.paymentReceipt.count({                                   
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              433       const payment = await tx.paymentReceipt.create({                                       
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              437           receiptNumber: this.buildPaymentReceiptNumber(receiptCount),                       
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              455           cashSessionId: cashSession?.id,                                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              470       if (cashSession) {                                                                     
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              471         const liveCash = await this.calculateCashSessionExpected(                            
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              474           cashSession.id,                                                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              476         await tx.cashSession.update({                                                        
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              478             id: cashSession.id,                                                              
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              499       const updatedPayment = await tx.paymentReceipt.update({                                
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              515         entityType: 'PaymentReceipt',                                                        
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              536   async getCurrentCashSession(businessId: string) {                                          
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              537     const session = await this.prisma.cashSession.findFirst({                                
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              540         status: CashSessionStatus.Open,                                                      
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              548       const rows = await tx.paymentReceipt.findMany({                                        
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              551           cashSessionId: session.id,                                                         
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              556       const calculation = await this.calculateCashSessionExpected(                           
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              564       session: this.serializeCashSession({                                                   
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              571   async getCashSessions(businessId: string) {                                                
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              572     const sessions = await this.prisma.cashSession.findMany({                                
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              578       sessions: sessions.map((session) => this.serializeCashSession(session)),               
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              581   async openCashSession(                                                                     
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              584     body: OpenCashSessionDto,                                                                
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              590       const existingOpen = await tx.cashSession.findFirst({                                  
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              593           status: CashSessionStatus.Open,                                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              600       const sessionCount = await tx.cashSession.count({ where: { businessId } });            
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              601       const session = await tx.cashSession.create({                                          
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              604           sessionNumber: this.buildCashSessionNumber(sessionCount),                          
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              605           status: CashSessionStatus.Open,                                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              618           cashSessionId: session.id,                                                         
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              630         action: PaymentAuditAction.CashSessionOpened,                                        
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              631         entityType: 'CashSession',                                                           
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              639       return this.serializeCashSession(session);                                             
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              642   async closeCashSession(                                                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              645     body: CloseCashSessionDto,                                                               
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              651       const session = await tx.cashSession.findFirst({                                       
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              654           status: CashSessionStatus.Open,                                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              661       const calculation = await this.calculateCashSessionExpected(                           
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              667       const updated = await tx.cashSession.update({                                          
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              670           status: CashSessionStatus.Closed,                                                  
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              686         action: PaymentAuditAction.CashSessionClosed,                                        
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              687         entityType: 'CashSession',                                                           
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              701       return this.serializeCashSession(updated);                                             
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              723       const payments = await tx.paymentReceipt.findMany({                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              742             paymentReceiptId: payment.id,                                                    
+C:\Users\Lenovo\Desktop\softzeno-pos\Softzeno-POS\softzeno-production\app\backend\src\modules\payments\services\payments.service.ts              792       await tx.paymentReceipt.updateMany({                                                   

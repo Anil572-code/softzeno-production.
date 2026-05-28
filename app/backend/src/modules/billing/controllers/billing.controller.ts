@@ -1,4 +1,4 @@
-import {
+﻿import {
   Body,
   Controller,
   Get,
@@ -70,7 +70,18 @@ createFinalTaxInvoice(
   );
 }
 
-@Get('invoices/:invoiceId')
+@Get('invoices/source/:sourceReference/receipt')
+@Roles('OWNER', 'MANAGER', 'CASHIER', 'ACCOUNTANT')
+getInvoiceReceiptBySourceReference(
+  @Req() req: AuthRequest,
+  @Param('sourceReference') sourceReference: string,
+) {
+  return this.billingService.getInvoiceReceiptBySourceReference(
+    req.user.businessId,
+    req.user.userId,
+    sourceReference,
+  );
+}@Get('invoices/:invoiceId')
 @Roles('OWNER', 'MANAGER', 'CASHIER', 'ACCOUNTANT')
 getInvoiceById(
   @Req() req: AuthRequest,

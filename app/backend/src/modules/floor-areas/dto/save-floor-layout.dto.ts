@@ -1,14 +1,10 @@
-import {
-  IsArray,
-  IsIn,
-  IsInt,
-  IsObject,
-  IsOptional,
-  Max,
-  Min,
-} from 'class-validator';
+import { IsArray, IsIn, IsInt, IsNumber, IsObject, IsOptional, Max, Min } from "class-validator";
 
 export class SaveFloorLayoutDto {
+  @IsOptional()
+  @IsArray()
+  layoutObjects?: unknown[];
+
   @IsIn(['square', 'standard', 'wide', 'tall', 'custom'])
   canvasType: string;
 
@@ -22,7 +18,13 @@ export class SaveFloorLayoutDto {
   @Max(1600)
   canvasHeight: number;
 
-  @IsArray()
+  
+  rotation?: number;
+
+  @IsOptional()
+  @IsNumber()
+  opacity?: number;
+@IsArray()
   tables: unknown[];
 
   @IsArray()

@@ -1,15 +1,17 @@
-import {
+﻿import {
   BadRequestException,
   Injectable,
   NotFoundException,
-} from '@nestjs/common';
-import {
+} from '@nestjs/common';import {
   AuditAction,
   CbmsSyncStatus,
   OrderStatus,
+  PaymentSource,
+  PaymentStatus,
   Prisma,
   TaxInvoiceStatus,
 } from '@prisma/client';
+
 import { PrismaService } from '../../../database/prisma/prisma.service';
 
 @Injectable()
@@ -263,25 +265,24 @@ async ensureCurrentFiscalYear(businessId: string) {
   };
 }
 
-async createFinalTaxInvoice(
+async createFinalTaxInvoiceInTransaction(
+  tx: Prisma.TransactionClient,
   businessId: string,
   userId: string,
   orderId: string,
 ) {
-  const existingInvoice = await this.prisma.taxInvoice.findFirst({
+  const existingInvoice = await tx.taxInvoice.findFirst({
     where: {
       businessId,
       orderId,
     },
   });
-
   if (existingInvoice) {
     throw new BadRequestException(
       'Final tax invoice already exists for this order',
     );
   }
-
-  const order = await this.prisma.order.findFirst({
+  const order = await tx.order.findFirst({
     where: {
       id: orderId,
       businessId,
@@ -302,39 +303,32 @@ async createFinalTaxInvoice(
       productionTickets: true,
     },
   });
-
   if (!order) {
     throw new NotFoundException('Order not found');
   }
-
   if (order.status !== OrderStatus.COMPLETED) {
     throw new BadRequestException(
       'Only completed orders can be converted to final tax invoice',
     );
   }
-
   if (order.taxInvoice) {
     throw new BadRequestException(
       'Final tax invoice already exists for this order',
     );
   }
-
   if (order.items.length === 0) {
     throw new BadRequestException('Order has no items');
   }
-
   const unfinishedTickets = order.productionTickets.some(
     (ticket) =>
       ticket.status !== 'COMPLETED' && ticket.status !== 'CANCELLED',
   );
-
   if (unfinishedTickets) {
     throw new BadRequestException(
       'All production tickets must be completed before final invoice',
     );
   }
-
-  const activeFiscalYear = await this.prisma.fiscalYear.findFirst({
+  const activeFiscalYear = await tx.fiscalYear.findFirst({
     where: {
       businessId,
       isActive: true,
@@ -343,55 +337,44 @@ async createFinalTaxInvoice(
       startsAt: 'desc',
     },
   });
-
   if (!activeFiscalYear) {
     throw new BadRequestException(
       'No active fiscal year found. Please setup fiscal year first.',
     );
   }
-
-  const activeSequence = await this.prisma.invoiceSequence.findFirst({
+  const activeSequence = await tx.invoiceSequence.findFirst({
     where: {
       businessId,
       fiscalYearId: activeFiscalYear.id,
       isActive: true,
     },
   });
-
   if (!activeSequence) {
     throw new BadRequestException(
       'No active invoice sequence found. Please setup invoice sequence first.',
     );
   }
-
   const vatDivisor = new Prisma.Decimal(1.13);
   const vatRate = new Prisma.Decimal(0.13);
-
   let subtotal = new Prisma.Decimal(0);
   let taxableAmount = new Prisma.Decimal(0);
   let vatAmount = new Prisma.Decimal(0);
   let nonTaxableAmount = new Prisma.Decimal(0);
-
   const invoiceItems = order.items.map((item) => {
     const lineTotal = new Prisma.Decimal(item.totalPrice);
     subtotal = subtotal.plus(lineTotal);
-
     let itemTaxableAmount = new Prisma.Decimal(0);
     let itemVatAmount = new Prisma.Decimal(0);
     let itemNonTaxableAmount = new Prisma.Decimal(0);
-
     if (item.menuItem.vatIncluded) {
       itemTaxableAmount = lineTotal.div(vatDivisor);
       itemVatAmount = lineTotal.minus(itemTaxableAmount);
-
       taxableAmount = taxableAmount.plus(itemTaxableAmount);
       vatAmount = vatAmount.plus(itemVatAmount);
     } else {
       itemNonTaxableAmount = lineTotal;
       nonTaxableAmount = nonTaxableAmount.plus(itemNonTaxableAmount);
     }
-    
-
     return {
       orderItemId: item.id,
       menuItemId: item.menuItemId,
@@ -406,141 +389,354 @@ async createFinalTaxInvoice(
       vatAmount: itemVatAmount.toDecimalPlaces(2),
     };
   });
-
   const finalSubtotal = subtotal.toDecimalPlaces(2);
   const finalTaxableAmount = taxableAmount.toDecimalPlaces(2);
   const finalVatAmount = vatAmount.toDecimalPlaces(2);
   const finalNonTaxableAmount = nonTaxableAmount.toDecimalPlaces(2);
   const discountAmount = new Prisma.Decimal(0);
   const grandTotal = subtotal.toDecimalPlaces(2);
-
-  return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    const sequence = await tx.invoiceSequence.update({
-      where: {
-        id: activeSequence.id,
+  const sequence = await tx.invoiceSequence.update({
+    where: {
+      id: activeSequence.id,
+    },
+    data: {
+      currentNumber: {
+        increment: 1,
       },
-      data: {
-        currentNumber: {
-          increment: 1,
+    },
+  });
+  const invoiceNumber = sequence.currentNumber;
+  const invoiceCode = `${activeFiscalYear.name}-${invoiceNumber
+    .toString()
+    .padStart(6, '0')}`;
+  const invoice = await tx.taxInvoice.create({
+    data: {
+      businessId,
+      orderId,
+      fiscalYearId: activeFiscalYear.id,
+      invoiceNumber,
+      invoiceCode,
+      status: TaxInvoiceStatus.FINALIZED,
+      customerName: order.customerName,
+      customerPhone: order.customerPhone,
+      customerPanOrVat: null,
+      subtotal: finalSubtotal,
+      taxableAmount: finalTaxableAmount,
+      nonTaxableAmount: finalNonTaxableAmount,
+      vatRate,
+      vatAmount: finalVatAmount,
+      discountAmount,
+      grandTotal,
+      createdByUserId: userId,
+      items: {
+        create: invoiceItems,
+      },
+    },
+    include: {
+      business: true,
+      fiscalYear: true,
+      order: {
+        include: {
+          table: true,
         },
       },
-    });
-
-    const invoiceNumber = sequence.currentNumber;
-    const invoiceCode = `${activeFiscalYear.name}-${invoiceNumber
-      .toString()
-      .padStart(6, '0')}`;
-
-    const invoice = await tx.taxInvoice.create({
-      data: {
-        businessId,
+      createdByUser: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+        },
+      },
+      items: true,
+    },
+  });
+  await tx.cbmsSyncLog.create({
+    data: {
+      businessId,
+      taxInvoiceId: invoice.id,
+      status: CbmsSyncStatus.PENDING,
+      requestPayload: {
+        invoiceId: invoice.id,
+        invoiceCode: invoice.invoiceCode,
+        invoiceNumber: invoice.invoiceNumber,
+        fiscalYear: activeFiscalYear.name,
+        businessPanOrVat: invoice.business.panOrVat,
+        customerName: invoice.customerName,
+        customerPhone: invoice.customerPhone,
+        customerPanOrVat: invoice.customerPanOrVat,
+        subtotal: finalSubtotal.toFixed(2),
+        taxableAmount: finalTaxableAmount.toFixed(2),
+        nonTaxableAmount: finalNonTaxableAmount.toFixed(2),
+        vatRate: vatRate.toFixed(2),
+        vatAmount: finalVatAmount.toFixed(2),
+        discountAmount: discountAmount.toFixed(2),
+        grandTotal: grandTotal.toFixed(2),
+        finalizedAt: invoice.finalizedAt.toISOString(),
+        items: invoice.items.map((item) => ({
+          itemName: item.itemName,
+          quantity: item.quantity,
+          unitPrice: new Prisma.Decimal(item.unitPrice).toFixed(2),
+          totalPrice: new Prisma.Decimal(item.totalPrice).toFixed(2),
+          taxableAmount: new Prisma.Decimal(item.taxableAmount).toFixed(2),
+          nonTaxableAmount: new Prisma.Decimal(item.nonTaxableAmount).toFixed(2),
+          vatAmount: new Prisma.Decimal(item.vatAmount).toFixed(2),
+        })),
+      },
+    },
+  });
+  await tx.auditLog.create({
+    data: {
+      businessId,
+      userId,
+      action: AuditAction.FINAL_TAX_INVOICE_CREATED,
+      entityType: 'TaxInvoice',
+      entityId: invoice.id,
+      description: `Final tax invoice ${invoice.invoiceCode} created`,
+      metadata: {
         orderId,
-        fiscalYearId: activeFiscalYear.id,
+        invoiceId: invoice.id,
+        invoiceCode: invoice.invoiceCode,
         invoiceNumber,
-        invoiceCode,
-        status: TaxInvoiceStatus.FINALIZED,
-
-        customerName: order.customerName,
-        customerPhone: order.customerPhone,
-        customerPanOrVat: null,
-
-        subtotal: finalSubtotal,
-        taxableAmount: finalTaxableAmount,
-        nonTaxableAmount: finalNonTaxableAmount,
-        vatRate,
-        vatAmount: finalVatAmount,
-        discountAmount,
-        grandTotal,
-
-        createdByUserId: userId,
-
-        items: {
-          create: invoiceItems,
+        grandTotal: grandTotal.toFixed(2),
+      },
+    },
+  });
+  return {
+    invoiceType: 'FINAL_TAX_INVOICE',
+    immutable: true,
+    message:
+      'Final tax invoice created successfully. This invoice must not be edited or deleted.',
+    invoice,
+  };
+}
+async createFinalTaxInvoice(
+  businessId: string,
+  userId: string,
+  orderId: string,
+) {
+  return this.prisma.$transaction((tx: Prisma.TransactionClient) =>
+    this.createFinalTaxInvoiceInTransaction(tx, businessId, userId, orderId),
+  );
+}
+async getInvoiceReceiptBySourceReference(
+  businessId: string,
+  userId: string,
+  sourceReference: string,
+) {
+  const payment = await this.prisma.paymentReceipt.findFirst({
+    where: {
+      businessId,
+      source: PaymentSource.PosInvoice,
+      sourceReference,
+      status: {
+        notIn: [
+          PaymentStatus.Voided,
+          PaymentStatus.Refunded,
+          PaymentStatus.Failed,
+        ],
+      },
+    },
+    include: {
+      parts: true,
+    },
+    orderBy: {
+      receivedAt: 'desc',
+    },
+  });
+  if (!payment) {
+    throw new NotFoundException('POS invoice payment not found for this source reference');
+  }
+  const invoiceSearch: Prisma.TaxInvoiceWhereInput[] = [];
+  if (payment.taxInvoiceId) {
+    invoiceSearch.push({ id: payment.taxInvoiceId });
+  }
+  if (payment.orderId) {
+    invoiceSearch.push({ orderId: payment.orderId });
+  }
+  if (invoiceSearch.length === 0) {
+    throw new NotFoundException('Payment is not linked to an order or invoice');
+  }
+  const invoice = await this.prisma.taxInvoice.findFirst({
+    where: {
+      businessId,
+      OR: invoiceSearch,
+    },
+    include: {
+      business: true,
+      fiscalYear: true,
+      order: {
+        include: {
+          table: true,
         },
       },
-      include: {
-        business: true,
-        fiscalYear: true,
-        order: {
-          include: {
-            table: true,
-          },
+      createdByUser: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
         },
-        createdByUser: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            role: true,
-          },
-        },
-        items: true,
       },
-    });
-    await tx.cbmsSyncLog.create({
-  data: {
+      items: true,
+    },
+  });
+  if (!invoice) {
+    throw new NotFoundException('Source tax invoice not found for this payment');
+  }
+  const allPayments = payment.orderId
+    ? await this.prisma.paymentReceipt.findMany({
+        where: {
+          businessId,
+          orderId: payment.orderId,
+          status: {
+            notIn: [
+              PaymentStatus.Voided,
+              PaymentStatus.Refunded,
+              PaymentStatus.Failed,
+            ],
+          },
+        },
+        include: {
+          parts: true,
+        },
+        orderBy: {
+          receivedAt: 'asc',
+        },
+      })
+    : [payment];
+  const paymentParts = allPayments.flatMap((row) => {
+    if (row.parts.length > 0) {
+      return row.parts.map((part) => ({
+        paymentReceiptId: row.id,
+        receiptNumber: row.receiptNumber,
+        method: String(part.method),
+        amount: this.toMoney(part.amount),
+        referenceNumber: part.referenceNumber,
+        provider: part.provider,
+        bankName: part.bankName,
+        settlementStatus: part.settlementStatus
+          ? String(part.settlementStatus)
+          : String(row.settlementStatus),
+        receivedAt: row.receivedAt,
+      }));
+    }
+    return [
+      {
+        paymentReceiptId: row.id,
+        receiptNumber: row.receiptNumber,
+        method: String(row.method),
+        amount: this.toMoney(row.amount),
+        referenceNumber: row.referenceNumber,
+        provider: row.provider,
+        bankName: row.bankName,
+        settlementStatus: String(row.settlementStatus),
+        receivedAt: row.receivedAt,
+      },
+    ];
+  });
+  const amountByMethod = paymentParts.reduce<Record<string, Prisma.Decimal>>(
+    (summary, part) => {
+      const method = part.method;
+      const current = summary[method] ?? new Prisma.Decimal(0);
+      summary[method] = current.plus(part.amount);
+      return summary;
+    },
+    {},
+  );
+  const cashAmount = amountByMethod.Cash ?? new Prisma.Decimal(0);
+  const qrAmount = amountByMethod.QR ?? new Prisma.Decimal(0);
+  const cardAmount = amountByMethod.Card ?? new Prisma.Decimal(0);
+  const creditAmount = amountByMethod.Credit ?? new Prisma.Decimal(0);
+  const paidAmount = cashAmount.plus(qrAmount).plus(cardAmount);
+  const grandTotal = new Prisma.Decimal(invoice.grandTotal);
+  const dueAmount = Prisma.Decimal.max(
+    new Prisma.Decimal(0),
+    grandTotal.minus(paidAmount),
+  );
+  await this.createAuditLog({
     businessId,
-    taxInvoiceId: invoice.id,
-    status: CbmsSyncStatus.PENDING,
-    requestPayload: {
+    userId,
+    action: AuditAction.FINAL_TAX_INVOICE_PRINTED,
+    entityType: 'TaxInvoice',
+    entityId: invoice.id,
+    description: `Source bill receipt viewed/reprinted for invoice ${invoice.invoiceCode}`,
+    metadata: {
       invoiceId: invoice.id,
       invoiceCode: invoice.invoiceCode,
+      sourceReference,
+      paymentReceiptId: payment.id,
+      receiptNumber: payment.receiptNumber,
+    },
+  });
+  return {
+    billType: 'ORIGINAL_POS_BILL',
+    label: 'TAX INVOICE',
+    sourceReference,
+    paymentReceipt: {
+      id: payment.id,
+      receiptNumber: payment.receiptNumber,
+      method: String(payment.method),
+      amount: this.toMoney(payment.amount),
+      receivedAmount: this.toMoney(payment.receivedAmount ?? payment.amount),
+      changeReturn: this.toMoney(payment.changeReturn ?? 0),
+      settlementStatus: String(payment.settlementStatus),
+      receivedBy: payment.receivedByName,
+      receivedAt: payment.receivedAt,
+    },
+    invoice: {
+      id: invoice.id,
       invoiceNumber: invoice.invoiceNumber,
-      fiscalYear: activeFiscalYear.name,
-      businessPanOrVat: invoice.business.panOrVat,
+      invoiceCode: invoice.invoiceCode,
+      status: String(invoice.status),
+      fiscalYear: invoice.fiscalYear?.name,
+      finalizedAt: invoice.finalizedAt,
       customerName: invoice.customerName,
       customerPhone: invoice.customerPhone,
       customerPanOrVat: invoice.customerPanOrVat,
-      subtotal: finalSubtotal.toFixed(2),
-      taxableAmount: finalTaxableAmount.toFixed(2),
-      nonTaxableAmount: finalNonTaxableAmount.toFixed(2),
-      vatRate: vatRate.toFixed(2),
-      vatAmount: finalVatAmount.toFixed(2),
-      discountAmount: discountAmount.toFixed(2),
-      grandTotal: grandTotal.toFixed(2),
-      finalizedAt: invoice.finalizedAt.toISOString(),
-      items: invoice.items.map((item) => ({
-        itemName: item.itemName,
-        quantity: item.quantity,
-        unitPrice: new Prisma.Decimal(item.unitPrice).toFixed(2),
-        totalPrice: new Prisma.Decimal(item.totalPrice).toFixed(2),
-        taxableAmount: new Prisma.Decimal(item.taxableAmount).toFixed(2),
-        nonTaxableAmount: new Prisma.Decimal(
-          item.nonTaxableAmount,
-        ).toFixed(2),
-        vatAmount: new Prisma.Decimal(item.vatAmount).toFixed(2),
-      })),
+      tableName: invoice.order?.table?.name ?? null,
+      orderNumber: invoice.order?.orderNumber ?? null,
+      orderId: invoice.orderId,
+      createdBy: invoice.createdByUser?.name ?? null,
     },
-  },
-});
-    await tx.auditLog.create({
-  data: {
-    businessId,
-    userId,
-    action: AuditAction.FINAL_TAX_INVOICE_CREATED,
-    entityType: 'TaxInvoice',
-    entityId: invoice.id,
-    description: `Final tax invoice ${invoice.invoiceCode} created`,
-    metadata: {
-      orderId,
-      invoiceId: invoice.id,
-      invoiceCode: invoice.invoiceCode,
-      invoiceNumber,
-      grandTotal: grandTotal.toFixed(2),
+    items: invoice.items.map((item) => ({
+      id: item.id,
+      name: item.itemName,
+      description: item.itemDescription,
+      quantity: item.quantity,
+      rate: this.toMoney(item.unitPrice),
+      total: this.toMoney(item.totalPrice),
+      taxableAmount: this.toMoney(item.taxableAmount),
+      nonTaxableAmount: this.toMoney(item.nonTaxableAmount),
+      vatAmount: this.toMoney(item.vatAmount),
+      vatIncluded: item.vatIncluded,
+    })),
+    totals: {
+      subtotal: this.toMoney(invoice.subtotal),
+      taxableAmount: this.toMoney(invoice.taxableAmount),
+      nonTaxableAmount: this.toMoney(invoice.nonTaxableAmount),
+      discount: this.toMoney(invoice.discountAmount),
+      serviceCharge: this.toMoney(0),
+      tax: this.toMoney(invoice.vatAmount),
+      grandTotal: this.toMoney(invoice.grandTotal),
+      paidAmount: this.toMoney(paidAmount),
+      dueAmount: this.toMoney(dueAmount),
     },
-  },
-});
-    return {
-      invoiceType: 'FINAL_TAX_INVOICE',
-      immutable: true,
-      message:
-        'Final tax invoice created successfully. This invoice must not be edited or deleted.',
-      invoice,
-    };
-  });
-}
-
-async getInvoiceById(businessId: string, invoiceId: string) {
+    payments: paymentParts,
+    paymentSummary: {
+      cash: this.toMoney(cashAmount),
+      qr: this.toMoney(qrAmount),
+      card: this.toMoney(cardAmount),
+      credit: this.toMoney(creditAmount),
+      paidAmount: this.toMoney(paidAmount),
+      dueAmount: this.toMoney(dueAmount),
+      status:
+        dueAmount.gt(0) || creditAmount.gt(0)
+          ? 'Credit Pending'
+          : 'Paid',
+    },
+  };
+}async getInvoiceById(businessId: string, invoiceId: string) {
   const invoice = await this.prisma.taxInvoice.findFirst({
     where: {
       id: invoiceId,

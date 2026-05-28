@@ -111,6 +111,300 @@ if (token) {
   }
   return response.json() as Promise<T>;
 }
+export type InventorySection = "Kitchen" | "Bar" | "Store" | "General";
+
+export type StockActionType =
+  | "OPENING_STOCK"
+  | "PURCHASE"
+  | "CONSUMPTION"
+  | "WASTAGE"
+  | "ADJUSTMENT"
+  | "RETURN_TO_SUPPLIER";
+
+export type InventorySummary = {
+  totalItems: number;
+  activeItems: number;
+  lowStockItems: number;
+  outOfStockItems: number;
+  stockValue: number;
+  reservedStock: number;
+  availableStock: number;
+};
+
+export type InventoryManagedSetting = {
+  id: string;
+  businessId: string;
+  name: string;
+  description?: string | null;
+  section?: InventorySection | null;
+  actionType?: StockActionType | string | null;
+  isActive: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type InventorySupplier = {
+  id: string;
+  businessId: string;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  note?: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type InventoryItem = {
+  id: string;
+  businessId: string;
+  categoryId?: string | null;
+  itemTypeId?: string | null;
+  locationId?: string | null;
+  supplierId?: string | null;
+  name: string;
+  description?: string | null;
+  section: InventorySection;
+  unit: string;
+  currentStock: number | string;
+  reservedStock?: number | string;
+  availableStock?: number | string;
+  lowStockLimit: number | string;
+  costPrice: number | string;
+  expiryTracking: boolean;
+  batchTracking: boolean;
+  imageUrl?: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  isTrashed: boolean;
+  createdAt: string;
+  updatedAt: string;
+  category?: InventoryManagedSetting | null;
+  itemType?: InventoryManagedSetting | null;
+  location?: InventoryManagedSetting | null;
+  supplier?: InventorySupplier | null;
+};
+
+export type InventoryStockBatch = {
+  id: string;
+  businessId: string;
+  itemId: string;
+  supplierId?: string | null;
+  locationId?: string | null;
+  batchNo?: string | null;
+  quantityIn: number | string;
+  quantityRemaining: number | string;
+  unitCost: number | string;
+  totalCost: number | string;
+  expiryDate?: string | null;
+  note?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  item?: InventoryItem;
+  supplier?: InventorySupplier | null;
+  location?: InventoryManagedSetting | null;
+};
+
+export type InventoryStockMovement = {
+  id: string;
+  businessId: string;
+  itemId: string;
+  batchId?: string | null;
+  actionType: StockActionType | string;
+  quantity: number | string;
+  unitCost: number | string;
+  totalCost: number | string;
+  stockBefore: number | string;
+  stockAfter: number | string;
+  reasonId?: string | null;
+  note?: string | null;
+  referenceType?: string | null;
+  referenceId?: string | null;
+  performedByUserId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  item?: InventoryItem;
+  batch?: InventoryStockBatch | null;
+  reason?: InventoryManagedSetting | null;
+};
+
+export type CreateInventorySupplierInput = {
+  name: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  note?: string;
+  isActive?: boolean;
+};
+
+export type CreateInventoryItemInput = {
+  name: string;
+  description?: string;
+  section?: InventorySection;
+  categoryId?: string;
+  itemTypeId?: string;
+  locationId?: string;
+  supplierId?: string;
+  unit?: string;
+  currentStock?: number;
+  lowStockLimit?: number;
+  costPrice?: number;
+  expiryTracking?: boolean;
+  batchTracking?: boolean;
+  imageUrl?: string;
+  sortOrder?: number;
+};
+
+export type StockActionInput = {
+  itemId: string;
+  actionType: StockActionType;
+  quantity?: number;
+  finalStock?: number;
+  reasonId?: string;
+  batchNo?: string;
+  expiryDate?: string;
+  unitCost?: number;
+  note?: string;
+  referenceType?: string;
+  referenceId?: string;
+};
+export type BackendLedgerAccountType =
+  | "Customer"
+  | "Supplier"
+  | "Staff"
+  | "Owner"
+  | "Other";
+export type BackendLedgerAccountStatus = "Active" | "Blocked" | "Archived";
+export type BackendLedgerPaymentMethod = "Cash" | "QR" | "Card";
+export type BackendLedgerEntryDirection = "Debit" | "Credit";
+export type BackendLedgerAccount = {
+  id: string;
+  businessId?: string;
+  type: BackendLedgerAccountType;
+  status: BackendLedgerAccountStatus;
+  code: string;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  panOrVat?: string | null;
+  address?: string | null;
+  contactPerson?: string | null;
+  creditLimit: string | number;
+  openingBalance: string | number;
+  currentBalance: string | number;
+  notes?: string | null;
+  nextFollowUpDate?: string | null;
+  lastContactedAt?: string | null;
+  reminderCount?: number;
+  blockedReason?: string | null;
+  archivedAt?: string | null;
+  archivedReason?: string | null;
+  createdById?: string | null;
+  createdByName?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  creditUsagePercent?: number;
+  availableCredit?: string | number | null;
+  isOverCreditLimit?: boolean;
+  riskLevel?: string;
+};
+export type BackendLedgerEntry = {
+  id: string;
+  businessId?: string;
+  accountId: string;
+  direction: BackendLedgerEntryDirection;
+  kind: string;
+  sourceType: string;
+  sourceId?: string | null;
+  sourceReference?: string | null;
+  debitAmount: string | number;
+  creditAmount: string | number;
+  balanceAfter: string | number;
+  dueDate?: string | null;
+  paymentMethod?: BackendLedgerPaymentMethod | null;
+  handledByName?: string | null;
+  paymentReceiptId?: string | null;
+  taxInvoiceId?: string | null;
+  orderId?: string | null;
+  description: string;
+  note?: string | null;
+  isVoided?: boolean;
+  voidReason?: string | null;
+  voidedAt?: string | null;
+  voidedById?: string | null;
+  voidedByName?: string | null;
+  createdById?: string | null;
+  createdByName?: string | null;
+  createdAt: string;
+};
+export type BackendLedgerLog = BackendLedgerEntry & {
+  type?: string;
+  account?: BackendLedgerAccount;
+};
+export type BackendLedgerAccountsResponse = {
+  summary?: {
+    outstanding?: string | number;
+    blockedOutstanding?: string | number;
+    overdueFollowUps?: number;
+    accountCount?: number;
+  };
+  accounts: BackendLedgerAccount[];
+};
+export type BackendLedgerStatementResponse = {
+  account: BackendLedgerAccount;
+  entries: BackendLedgerEntry[];
+  allocationStatus?: string;
+};
+export type BackendLedgerLogsResponse = {
+  logs: BackendLedgerLog[];
+};
+export type CreateLedgerAccountInput = {
+  type?: BackendLedgerAccountType;
+  code?: string;
+  name?: string;
+  phone?: string;
+  email?: string;
+  panOrVat?: string;
+  address?: string;
+  contactPerson?: string;
+  creditLimit?: number | string;
+  openingBalance?: number | string;
+  notes?: string;
+  nextFollowUpDate?: string;
+  lastContactedAt?: string;
+};
+export type UpdateLedgerAccountInput = Partial<CreateLedgerAccountInput> & {
+  status?: BackendLedgerAccountStatus;
+  blockedReason?: string;
+  archivedReason?: string;
+};
+export type LedgerFollowUpInput = {
+  nextFollowUpDate?: string;
+  lastContactedAt?: string;
+  contactedAt?: string;
+  incrementReminder?: boolean;
+  note?: string;
+};
+export type ManualLedgerAdjustmentInput = {
+  accountId?: string;
+  direction?: "Debit" | "Credit";
+  amount?: number | string;
+  description?: string;
+  note?: string;
+  dueDate?: string;
+};
+export type CollectLedgerPaymentInput = {
+  accountId?: string;
+  amount?: number | string;
+  method?: BackendLedgerPaymentMethod;
+  referenceNumber?: string;
+  provider?: string;
+  bankName?: string;
+  note?: string;
+};
+export type SupplierLedgerPaymentInput = CollectLedgerPaymentInput;
 export const api = {
   login(email: string, password: string) {
     return apiRequest<LoginResponse>("/auth/login", {
@@ -125,5 +419,297 @@ export const api = {
   },
   logout() {
     authStorage.clear();
+  },
+    inventoryEnsureDefaults() {
+    return apiRequest<{
+      message: string;
+      categories: InventoryManagedSetting[];
+      itemTypes: InventoryManagedSetting[];
+      locations: InventoryManagedSetting[];
+      stockActionReasons: InventoryManagedSetting[];
+    }>("/inventory/setup/ensure-defaults", {
+      method: "POST",
+    });
+  },
+
+  inventorySummary() {
+    return apiRequest<InventorySummary>("/inventory/summary", {
+      method: "GET",
+    });
+  },
+
+  inventoryCategories() {
+    return apiRequest<InventoryManagedSetting[]>("/inventory/categories", {
+      method: "GET",
+    });
+  },
+
+  inventoryItemTypes() {
+    return apiRequest<InventoryManagedSetting[]>("/inventory/item-types", {
+      method: "GET",
+    });
+  },
+
+  inventoryLocations() {
+    return apiRequest<InventoryManagedSetting[]>("/inventory/locations", {
+      method: "GET",
+    });
+  },
+
+  inventoryStockActionReasons() {
+    return apiRequest<InventoryManagedSetting[]>(
+      "/inventory/stock-action-reasons",
+      {
+        method: "GET",
+      },
+    );
+  },
+
+  inventorySuppliers() {
+    return apiRequest<InventorySupplier[]>("/inventory/suppliers", {
+      method: "GET",
+    });
+  },
+
+  createInventorySupplier(input: CreateInventorySupplierInput) {
+    return apiRequest<InventorySupplier>("/inventory/suppliers", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  inventoryItems(params?: {
+    section?: InventorySection | "All";
+    includeTrashed?: boolean;
+  }) {
+    const searchParams = new URLSearchParams();
+
+    if (params?.section && params.section !== "All") {
+      searchParams.set("section", params.section);
+    }
+
+    if (params?.includeTrashed) {
+      searchParams.set("includeTrashed", "true");
+    }
+
+    const query = searchParams.toString();
+
+    return apiRequest<InventoryItem[]>(
+      `/inventory/items${query ? `?${query}` : ""}`,
+      {
+        method: "GET",
+      },
+    );
+  },
+
+  createInventoryItem(input: CreateInventoryItemInput) {
+    return apiRequest<InventoryItem>("/inventory/items", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateInventoryItem(id: string, input: Partial<CreateInventoryItemInput>) {
+    return apiRequest<InventoryItem>(`/inventory/items/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+
+  trashInventoryItem(id: string) {
+    return apiRequest<InventoryItem>(`/inventory/items/${id}`, {
+      method: "DELETE",
+    });
+  },
+
+  restoreInventoryItem(id: string) {
+    return apiRequest<InventoryItem>(`/inventory/items/${id}/restore`, {
+      method: "PATCH",
+    });
+  },
+
+  inventoryLowStockItems() {
+    return apiRequest<InventoryItem[]>("/inventory/items/low-stock", {
+      method: "GET",
+    });
+  },
+
+  inventoryOutOfStockItems() {
+    return apiRequest<InventoryItem[]>("/inventory/items/out-of-stock", {
+      method: "GET",
+    });
+  },
+
+  inventoryBatches(itemId?: string) {
+    const query = itemId ? `?itemId=${encodeURIComponent(itemId)}` : "";
+
+    return apiRequest<InventoryStockBatch[]>(`/inventory/batches${query}`, {
+      method: "GET",
+    });
+  },
+
+  inventoryMovements(itemId?: string) {
+    const query = itemId ? `?itemId=${encodeURIComponent(itemId)}` : "";
+
+    return apiRequest<InventoryStockMovement[]>(
+      `/inventory/movements${query}`,
+      {
+        method: "GET",
+      },
+    );
+  },
+
+  inventoryExpiryAlerts(days = 30) {
+    return apiRequest<InventoryStockBatch[]>(
+      `/inventory/expiry-alerts?days=${days}`,
+      {
+        method: "GET",
+      },
+    );
+  },
+
+  createInventoryStockAction(input: StockActionInput) {
+    return apiRequest<{
+      item: InventoryItem;
+      batch: InventoryStockBatch | null;
+      movement: InventoryStockMovement;
+    }>("/inventory/stock-actions", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },  ledgerAccounts(params?: {
+    type?: BackendLedgerAccountType | "All";
+    status?: BackendLedgerAccountStatus | "All";
+    search?: string;
+  }) {
+    const searchParams = new URLSearchParams();
+    if (params?.type && params.type !== "All") {
+      searchParams.set("type", params.type);
+    }
+    if (params?.status && params.status !== "All") {
+      searchParams.set("status", params.status);
+    }
+    if (params?.search) {
+      searchParams.set("search", params.search);
+    }
+    const query = searchParams.toString();
+    return apiRequest<BackendLedgerAccountsResponse>(
+      `/ledger/accounts${query ? `?${query}` : ""}`,
+      {
+        method: "GET",
+      },
+    );
+  },
+  ledgerStatement(accountId: string) {
+    return apiRequest<BackendLedgerStatementResponse>(
+      `/ledger/accounts/${accountId}/statement`,
+      {
+        method: "GET",
+      },
+    );
+  },
+  ledgerLogs(params?: {
+    accountId?: string;
+    type?: BackendLedgerAccountType | "All";
+    kind?: string;
+    status?: "All" | "Active" | "Voided";
+    search?: string;
+    take?: string | number;
+  }) {
+    const searchParams = new URLSearchParams();
+    if (params?.accountId) searchParams.set("accountId", params.accountId);
+    if (params?.type && params.type !== "All") searchParams.set("type", params.type);
+    if (params?.kind && params.kind !== "All") searchParams.set("kind", params.kind);
+    if (params?.status && params.status !== "All") searchParams.set("status", params.status);
+    if (params?.search) searchParams.set("search", params.search);
+    if (params?.take) searchParams.set("take", String(params.take));
+    const query = searchParams.toString();
+    return apiRequest<BackendLedgerLogsResponse>(
+      `/ledger/logs${query ? `?${query}` : ""}`,
+      {
+        method: "GET",
+      },
+    );
+  },
+  createLedgerAccount(input: CreateLedgerAccountInput) {
+    return apiRequest<BackendLedgerAccount>("/ledger/accounts", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  updateLedgerAccount(id: string, input: UpdateLedgerAccountInput) {
+    return apiRequest<BackendLedgerAccount>(`/ledger/accounts/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+  updateLedgerFollowUp(id: string, input: LedgerFollowUpInput) {
+    return apiRequest<BackendLedgerAccount>(`/ledger/accounts/${id}/follow-up`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+  blockLedgerAccount(id: string, reason: string) {
+    return apiRequest<BackendLedgerAccount>(`/ledger/accounts/${id}/block`, {
+      method: "PATCH",
+      body: JSON.stringify({ reason }),
+    });
+  },
+  unblockLedgerAccount(id: string) {
+    return apiRequest<BackendLedgerAccount>(`/ledger/accounts/${id}/unblock`, {
+      method: "PATCH",
+    });
+  },
+  archiveLedgerAccount(id: string, reason?: string) {
+    return apiRequest<BackendLedgerAccount>(`/ledger/accounts/${id}/archive`, {
+      method: "PATCH",
+      body: JSON.stringify({ reason }),
+    });
+  },
+  restoreLedgerAccount(id: string) {
+    return apiRequest<BackendLedgerAccount>(`/ledger/accounts/${id}/restore`, {
+      method: "PATCH",
+    });
+  },
+  manualLedgerAdjustment(input: ManualLedgerAdjustmentInput) {
+    return apiRequest<{
+      account: BackendLedgerAccount;
+      entry: BackendLedgerEntry;
+    }>("/ledger/manual-adjustment", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  collectLedgerPayment(input: CollectLedgerPaymentInput) {
+    return apiRequest<{
+      allocationStatus?: string;
+      account: BackendLedgerAccount;
+      entry: BackendLedgerEntry;
+      payment: unknown;
+    }>("/ledger/collect-payment", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  supplierLedgerPayment(input: SupplierLedgerPaymentInput) {
+    return apiRequest<{
+      voucherNumber: string;
+      account: BackendLedgerAccount;
+      entry: BackendLedgerEntry;
+    }>("/ledger/supplier-payment", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  voidLedgerEntry(id: string, reason: string) {
+    return apiRequest<{
+      message: string;
+      voidedEntryId: string;
+      reversalEntry: BackendLedgerEntry;
+      account: BackendLedgerAccount;
+    }>(`/ledger/entries/${id}/void`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
   },
 };

@@ -1,0 +1,60 @@
+============================================================
+Ledger Phase 2C Functional Test
+Started: 05/27/2026 00:19:16
+============================================================
+
+1. Login
+PASS: Login returned access token
+
+2. Create customer account
+PASS: Customer created
+
+3. Edit customer account
+PASS: Customer edit name = Phase 2C Customer Test Updated
+
+4. Mark follow-up
+PASS: Follow-up date saved
+
+5. Manual debit adjustment 100
+PASS: Balance after debit = 100
+
+6. Statement after debit
+
+7. Void debit entry
+PASS: Balance after void reversal = 0
+
+8. Block and unblock customer
+PASS: Customer blocked = Blocked
+PASS: Customer unblocked = Active
+
+9. Archive and restore customer
+PASS: Customer archived = Archived
+PASS: Customer restored = Active
+
+10. Customer collection test
+PASS: Customer balance before collection = 120
+PASS: Customer balance after collection = 80
+PASS: Customer balance after cleanup = 0
+
+11. Create supplier account
+PASS: Supplier created
+PASS: Supplier opening balance = 200
+
+12. Supplier payment test
+PASS: Supplier balance after payment = 150
+PASS: Supplier voucher returned
+PASS: Supplier balance after cleanup = 0
+
+13. Logs endpoint checks
+PASS: Customer logs returned
+PASS: Supplier logs returned
+
+14. Final archive test accounts
+PASS: Final customer archive = Archived
+PASS: Final supplier archive = Archived
+
+============================================================
+? Ledger Phase 2C backend functional test PASSED
+Finished: 05/27/2026 00:19:18
+Report: .\tools\ledger-phase2c-functional-test\ledger-phase2c-functional-test-result.txt
+============================================================

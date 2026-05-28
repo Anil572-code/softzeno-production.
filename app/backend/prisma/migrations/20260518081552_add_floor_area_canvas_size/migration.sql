@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "FloorArea" ADD COLUMN     "canvasHeight" INTEGER NOT NULL DEFAULT 720,
+ADD COLUMN     "canvasSize" TEXT NOT NULL DEFAULT 'standard',
+ADD COLUMN     "canvasWidth" INTEGER NOT NULL DEFAULT 1200;

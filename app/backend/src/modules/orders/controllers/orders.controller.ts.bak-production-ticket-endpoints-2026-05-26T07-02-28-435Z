@@ -1,0 +1,75 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { Request } from 'express';
+import { JwtAuthGuard } from '../../../auth/jwt-auth.guard';
+import { RolesGuard } from '../../../common/guards/roles.guard';
+import { Roles } from '../../../common/decorators/roles.decorator';
+import { OrdersService } from '../services/orders.service';
+import { CreateOrderDto } from '../dto/create-order.dto';
+import { AddOrderItemDto } from '../dto/add-order-item.dto';
+type AuthRequest = Request & {
+  user: {
+    userId: string;
+    email: string;
+    role: string;
+    businessId: string;
+  };
+};
+
+@Controller('orders')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class OrdersController {
+  constructor(private readonly ordersService: OrdersService) {}
+
+  @Post()
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  createOrder(@Req() req: AuthRequest, @Body() dto: CreateOrderDto) {
+    return this.ordersService.createOrder(req.user.businessId, dto);
+  }
+
+  @Get('open')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER', 'KITCHEN')
+  getOpenOrders(@Req() req: AuthRequest) {
+    return this.ordersService.getOpenOrders(req.user.businessId);
+  }
+
+  @Get(':id')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER', 'KITCHEN')
+  getOrderById(@Req() req: AuthRequest, @Param('id') id: string) {
+    return this.ordersService.getOrderById(req.user.businessId, id);
+  }
+
+  @Post(':id/items')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  addItemToOrder(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Body() dto: AddOrderItemDto,
+  ) {
+    return this.ordersService.addItemToOrder(req.user.businessId, id, dto);
+  }
+
+  @Post(':id/send-to-production')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  sendOrderToProduction(@Req() req: AuthRequest, @Param('id') id: string) {
+    return this.ordersService.sendOrderToProduction(req.user.businessId, id);
+  }
+  @Patch(':id/complete')
+@Roles('OWNER', 'MANAGER', 'CASHIER')
+completeOrder(@Req() req: AuthRequest, @Param('id') id: string) {
+  return this.ordersService.completeOrder(req.user.businessId, id);
+}
+@Patch(':id/cancel')
+@Roles('OWNER', 'MANAGER', 'CASHIER')
+cancelOrder(@Req() req: AuthRequest, @Param('id') id: string) {
+  return this.ordersService.cancelOrder(req.user.businessId, id);
+}
+}

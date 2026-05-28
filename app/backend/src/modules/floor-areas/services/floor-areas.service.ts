@@ -1,5 +1,4 @@
 import { Prisma } from '@prisma/client';
-import { SaveFloorLayoutDto } from '../dto/save-floor-layout.dto';
 import {
   ForbiddenException,
   Injectable,
@@ -9,49 +8,16 @@ import {
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { CreateFloorAreaDto } from '../dto/create-floor-area.dto';
 import { UpdateFloorAreaDto } from '../dto/update-floor-area.dto';
+import { SaveFloorLayoutDto } from '../dto/save-floor-layout.dto';
 
 @Injectable()
 export class FloorAreasService {
   constructor(private readonly prisma: PrismaService) {}
-  async getLayout(
-  businessId: string,
-  areaId: string,
-) {
-  await this.assertAreaBelongsToBusiness(
-    businessId,
-    areaId,
-  );
 
-  const layout = await this.prisma.floorLayout.findFirst({
-    where: {
-      businessId,
-      areaId,
-      isActive: true,
-    },
-    orderBy: {
-      updatedAt: 'desc',
-    },
-  });
+  async getLayout(businessId: string, areaId: string) {
+    await this.assertAreaBelongsToBusiness(businessId, areaId);
 
-  if (!layout) {
-    throw new NotFoundException('Floor layout not found');
-  }
-
-  return layout;
-}
-
-async saveLayout(
-  businessId: string,
-  areaId: string,
-  dto: SaveFloorLayoutDto,
-) {
-  await this.assertAreaBelongsToBusiness(
-    businessId,
-    areaId,
-  );
-
-  const currentLayout =
-    await this.prisma.floorLayout.findFirst({
+    const layout = await this.prisma.floorLayout.findFirst({
       where: {
         businessId,
         areaId,
@@ -62,66 +28,95 @@ async saveLayout(
       },
     });
 
-  const nextVersion = currentLayout
-    ? currentLayout.version + 1
-    : 1;
+    if (!layout) {
+      throw new NotFoundException('Floor layout not found');
+    }
 
-  if (currentLayout) {
-    await this.prisma.floorLayout.update({
+    return layout;
+  }
+
+  async saveLayout(
+    businessId: string,
+    areaId: string,
+    dto: SaveFloorLayoutDto,
+  ) {
+    await this.assertAreaBelongsToBusiness(businessId, areaId);
+
+    const currentLayout = await this.prisma.floorLayout.findFirst({
       where: {
-        id: currentLayout.id,
+        businessId,
+        areaId,
+        isActive: true,
       },
-      data: {
-        isActive: false,
+      orderBy: {
+        updatedAt: 'desc',
       },
     });
-  }
-  for (const table of dto.tables as any[]) {
-  if (!table.id) continue;
 
-  await this.prisma.restaurantTable.updateMany({
-    where: {
-      id: table.id,
-      businessId,
-      areaId,
-    },
-    data: {
-      x: typeof table.x === 'number' ? table.x : undefined,
-      y: typeof table.y === 'number' ? table.y : undefined,
-      width: typeof table.width === 'number' ? table.width : undefined,
-      height: typeof table.height === 'number' ? table.height : undefined,
-      shape:
-        table.shape === 'round' ||
-        table.shape === 'square' ||
-        table.shape === 'rectangle'
-          ? table.shape
-          : undefined,
-    },
-  });
-}
-  return this.prisma.floorLayout.create({
-    data: {
-      businessId,
-      areaId,
-      canvasType: dto.canvasType,
-      canvasWidth: dto.canvasWidth,
-      canvasHeight: dto.canvasHeight,
-      layoutJson: {
-  tables: dto.tables as Prisma.InputJsonArray,
-  blocks: dto.blocks as Prisma.InputJsonArray,
+    const nextVersion = currentLayout ? currentLayout.version + 1 : 1;
+
+    if (currentLayout) {
+      await this.prisma.floorLayout.update({
+        where: {
+          id: currentLayout.id,
+        },
+        data: {
+          isActive: false,
+        },
+      });
+    }
+
+    for (const table of (dto.tables ?? []) as any[]) {
+      if (!table.id) continue;
+
+      await this.prisma.restaurantTable.updateMany({
+        where: {
+          id: table.id,
+          businessId,
+          areaId,
+        },
+        data: {
+          x: typeof table.x === 'number' ? table.x : undefined,
+          y: typeof table.y === 'number' ? table.y : undefined,
+          width: typeof table.width === 'number' ? table.width : undefined,
+          height: typeof table.height === 'number' ? table.height : undefined,
+          shape:
+            table.shape === 'round' ||
+            table.shape === 'square' ||
+            table.shape === 'rectangle'
+              ? table.shape
+              : undefined,
+          rotation:
+            typeof table.rotation === 'number' ? table.rotation : undefined,
+          opacity: typeof table.opacity === 'number' ? table.opacity : undefined,
+        },
+      });
+    }
+
+    return this.prisma.floorLayout.create({
+      data: {
+        businessId,
+        areaId,
+        canvasType: dto.canvasType,
+        canvasWidth: dto.canvasWidth,
+        canvasHeight: dto.canvasHeight,
+        layoutJson: {
+  tables: (dto.tables ?? []) as Prisma.InputJsonArray,
+  blocks: (dto.blocks ?? []) as Prisma.InputJsonArray,
   lines: (dto.lines ?? []) as Prisma.InputJsonArray,
   texts: (dto.texts ?? []) as Prisma.InputJsonArray,
   zones: (dto.zones ?? []) as Prisma.InputJsonArray,
+  layoutObjects: [],
   meta: (dto.meta ?? {}) as Prisma.InputJsonObject,
 } satisfies Prisma.InputJsonObject,
-      version: nextVersion,
-      isActive: true,
-    },
-  });
-}
+        version: nextVersion,
+        isActive: true,
+      },
+    });
+  }
 
   async create(businessId: string, dto: CreateFloorAreaDto) {
-    const area = await this.prisma.floorArea.create({
+    return this.prisma.floorArea.create({
       data: {
         businessId,
         name: dto.name,
@@ -149,8 +144,6 @@ async saveLayout(
         layouts: true,
       },
     });
-
-    return area;
   }
 
   async findAll(businessId: string) {
@@ -171,6 +164,9 @@ async saveLayout(
           where: {
             isActive: true,
           },
+          orderBy: {
+            updatedAt: 'desc',
+          },
           take: 1,
         },
         tables: {
@@ -185,6 +181,8 @@ async saveLayout(
             width: true,
             height: true,
             shape: true,
+            rotation: true,
+            opacity: true,
           },
         },
       },
@@ -201,6 +199,9 @@ async saveLayout(
         layouts: {
           where: {
             isActive: true,
+          },
+          orderBy: {
+            updatedAt: 'desc',
           },
           take: 1,
         },
@@ -235,14 +236,25 @@ async saveLayout(
       where: {
         id: areaId,
       },
-      data: dto,
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+        ...(dto.description !== undefined
+          ? { description: dto.description?.trim() || null }
+          : {}),
+        ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
+        ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
+        ...(dto.canvasSize !== undefined ? { canvasSize: dto.canvasSize } : {}),
+        ...(dto.canvasWidth !== undefined
+          ? { canvasWidth: dto.canvasWidth }
+          : {}),
+        ...(dto.canvasHeight !== undefined
+          ? { canvasHeight: dto.canvasHeight }
+          : {}),
+      },
     });
   }
 
-  async assertAreaBelongsToBusiness(
-    businessId: string,
-    areaId: string,
-  ) {
+  async assertAreaBelongsToBusiness(businessId: string, areaId: string) {
     const area = await this.prisma.floorArea.findFirst({
       where: {
         id: areaId,

@@ -6,7 +6,7 @@ import {
   Patch,
   Post,
   Req,
-  UseGuards,
+  UseGuards
 } from '@nestjs/common';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../../../auth/jwt-auth.guard';
@@ -61,6 +61,45 @@ export class OrdersController {
   @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
   sendOrderToProduction(@Req() req: AuthRequest, @Param('id') id: string) {
     return this.ordersService.sendOrderToProduction(req.user.businessId, id);
+  }
+
+  @Patch('production-tickets/:ticketId/start')
+  @Roles('OWNER', 'MANAGER', 'KITCHEN')
+  startProductionTicket(
+    @Req() req: AuthRequest,
+    @Param('ticketId') ticketId: string,
+  ) {
+    return this.ordersService.startProductionTicket(
+      req.user.businessId,
+      req.user.userId,
+      ticketId,
+    );
+  }
+  @Patch('production-tickets/:ticketId/complete')
+  @Roles('OWNER', 'MANAGER', 'KITCHEN')
+  completeProductionTicket(
+    @Req() req: AuthRequest,
+    @Param('ticketId') ticketId: string,
+  ) {
+    return this.ordersService.completeProductionTicket(
+      req.user.businessId,
+      req.user.userId,
+      ticketId,
+    );
+  }
+  @Patch('production-tickets/:ticketId/cancel')
+  @Roles('OWNER', 'MANAGER')
+  cancelProductionTicket(
+    @Req() req: AuthRequest,
+    @Param('ticketId') ticketId: string,
+    @Body('reason') reason?: string,
+  ) {
+    return this.ordersService.cancelProductionTicket(
+      req.user.businessId,
+      req.user.userId,
+      ticketId,
+      reason,
+    );
   }
   @Patch(':id/complete')
 @Roles('OWNER', 'MANAGER', 'CASHIER')

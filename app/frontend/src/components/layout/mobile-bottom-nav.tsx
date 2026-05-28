@@ -1,8 +1,9 @@
-﻿"use client";
+"use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { getNavigationForRole } from "../../constants/navigation";
 import { useAuth } from "../../hooks/useAuth";
+import { NavIcon } from "./nav-icon";
 export function MobileBottomNav() {
   const pathname = usePathname();
   const { user } = useAuth();
@@ -24,7 +25,9 @@ export function MobileBottomNav() {
                   : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10",
               ].join(" ")}
             >
-              <span className="text-base">{item.icon}</span>
+              <span className="flex h-6 w-6 items-center justify-center">
+                <NavIcon iconKey={item.iconKey} size={17} />
+              </span>
               <span className="mt-1 max-w-full truncate">{item.label}</span>
             </Link>
           );

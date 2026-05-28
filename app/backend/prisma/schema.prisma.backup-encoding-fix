@@ -1,0 +1,997 @@
+﻿generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  SUPPORT_ADMIN
+  SALES_ADMIN
+  OWNER
+  MANAGER
+  CASHIER
+  WAITER
+  KITCHEN
+  BAR
+  ACCOUNTANT
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING_PASSWORD_CHANGE
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  EXPIRED
+  SUSPENDED
+  CANCELLED
+}
+
+enum ProductionTicketType {
+  KOT
+  BOT
+}
+
+enum OrderStatus {
+  OPEN
+  SENT_TO_KITCHEN
+  COMPLETED
+  CANCELLED
+}
+
+enum OrderItemStatus {
+  PENDING
+  SENT
+  CANCELLED
+}
+
+enum ProductionTicketStatus {
+  PENDING
+  PRINTED
+  COMPLETED
+  CANCELLED
+}
+
+enum TaxInvoiceStatus {
+  FINALIZED
+  VOIDED
+}
+
+enum AuditAction {
+  REGULAR_BILL_PRINTED
+  FINAL_TAX_INVOICE_CREATED
+  FINAL_TAX_INVOICE_PRINTED
+  FINAL_TAX_INVOICE_VOIDED
+  ORDER_COMPLETED
+}
+
+enum CbmsSyncStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  SKIPPED
+}
+
+enum InventorySection {
+  Kitchen
+  Bar
+  Store
+  General
+}
+
+model BillPrintLog {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id])
+
+  printNumber Int
+
+  printedByUserId String?
+  printedByUser   User?   @relation(fields: [printedByUserId], references: [id])
+
+  printedAt DateTime @default(now())
+
+  note String?
+
+  @@unique([orderId, printNumber])
+  @@index([businessId])
+  @@index([orderId])
+  @@index([printedByUserId])
+}
+
+model Business {
+  id        String  @id @default(cuid())
+  name      String
+  legalName String?
+  phone     String?
+  address   String?
+  panOrVat  String?
+
+  users         User[]
+  subscriptions Subscription[]
+
+  tables        RestaurantTable[]
+  menuItems     MenuItem[]
+  billPrintLogs BillPrintLog[]
+
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  floorAreas            FloorArea[]
+  floorLayouts          FloorLayout[]
+  productionDepartments ProductionDepartment[]
+  menuCategories        MenuCategory[]
+  orders                Order[]
+  productionTickets     ProductionTicket[]
+  tableReservations     TableReservation[]
+  fiscalYears           FiscalYear[]
+  invoiceSequences      InvoiceSequence[]
+  taxInvoices           TaxInvoice[]
+  invoicePrintLogs      InvoicePrintLog[]
+  auditLogs             AuditLog[]
+  cbmsSyncLogs          CbmsSyncLog[]
+
+  inventoryCategories         InventoryCategory[]
+  inventoryItemTypes          InventoryItemType[]
+  inventoryLocations          InventoryLocation[]
+  inventoryUnits              InventoryUnit[]
+  inventorySuppliers          InventorySupplier[]
+  inventoryItems              InventoryItem[]
+  inventoryStockBatches       InventoryStockBatch[]
+  inventoryStockMovements     InventoryStockMovement[]
+  inventoryStockActionReasons InventoryStockActionReason[]
+  inventoryRecipeIngredients  InventoryRecipeIngredient[]
+}
+
+model User {
+  id String @id @default(cuid())
+
+  businessId String?
+  business   Business? @relation(fields: [businessId], references: [id])
+
+  name     String
+  email    String @unique
+  password String
+
+  role   UserRole
+  status UserStatus @default(PENDING_PASSWORD_CHANGE)
+
+  mustChangePassword Boolean        @default(true)
+  billPrintLogs      BillPrintLog[]
+
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  createdTaxInvoices TaxInvoice[]
+  invoicePrintLogs   InvoicePrintLog[]
+  auditLogs          AuditLog[]
+}
+
+model Subscription {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  planName String
+  status   SubscriptionStatus @default(ACTIVE)
+
+  startsAt DateTime
+  endsAt   DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model RestaurantTable {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  areaId String?
+  area   FloorArea? @relation(fields: [areaId], references: [id])
+
+  name     String
+  capacity Int
+  seats    Int    @default(4)
+  status   String
+
+  x        Float?
+  y        Float?
+  width    Float?
+  height   Float?
+  rotation Float   @default(0)
+  opacity  Float   @default(100)
+  shape    String? @default("round")
+  orders   Order[]
+
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  tableReservations TableReservation[]
+
+  @@index([businessId])
+  @@index([areaId])
+}
+
+model MenuItem {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  categoryId String
+  category   MenuCategory @relation(fields: [categoryId], references: [id])
+
+  departmentId String
+  department   ProductionDepartment @relation(fields: [departmentId], references: [id])
+
+  name        String
+  description String?
+
+  price     Decimal
+  costPrice Decimal?
+
+  vatIncluded Boolean @default(true)
+
+  showInPOS   Boolean @default(true)
+  isAvailable Boolean @default(true)
+  isDeleted   Boolean @default(false)
+
+  stock         Int?
+  lowStockLimit Int?
+
+  imageUrl  String?
+  sortOrder Int     @default(0)
+
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
+  orderItems        OrderItem[]
+  recipeIngredients InventoryRecipeIngredient[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@index([categoryId])
+  @@index([departmentId])
+}
+
+model FloorArea {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  name          String
+  description   String?
+  sortOrder     Int     @default(0)
+  isActive      Boolean @default(true)
+  canvasSize    String  @default("standard")
+  canvasWidth   Int     @default(1200)
+  canvasHeight  Int     @default(720)
+  layoutObjects Json?
+
+  layouts FloorLayout[]
+  tables  RestaurantTable[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([businessId])
+}
+
+model FloorLayout {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  areaId String
+  area   FloorArea @relation(fields: [areaId], references: [id])
+
+  canvasType   String @default("standard")
+  canvasWidth  Int    @default(1200)
+  canvasHeight Int    @default(720)
+
+  layoutJson Json
+
+  version  Int     @default(1)
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([businessId])
+  @@index([areaId])
+}
+
+model ProductionDepartment {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  name       String
+  ticketType ProductionTicketType
+
+  printerName String?
+  isActive    Boolean @default(true)
+  sortOrder   Int     @default(0)
+
+  menuItems         MenuItem[]
+  productionTickets ProductionTicket[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([businessId, name])
+  @@index([businessId])
+}
+
+model MenuCategory {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  name        String
+  description String?
+  isActive    Boolean @default(true)
+  sortOrder   Int     @default(0)
+
+  menuItems MenuItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([businessId, name])
+  @@index([businessId])
+}
+
+model Order {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  tableId String?
+  table   RestaurantTable? @relation(fields: [tableId], references: [id])
+
+  orderNumber Int
+  status      OrderStatus @default(OPEN)
+
+  customerName  String?
+  customerPhone String?
+  billPrintLogs BillPrintLog[]
+
+  note String?
+
+  items             OrderItem[]
+  productionTickets ProductionTicket[]
+
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  taxInvoice TaxInvoice?
+
+  @@unique([businessId, orderNumber])
+  @@index([businessId])
+  @@index([tableId])
+  @@index([status])
+}
+
+model OrderItem {
+  id String @id @default(cuid())
+
+  businessId String
+
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id])
+
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+
+  quantity Int
+
+  unitPrice  Decimal
+  totalPrice Decimal
+
+  note String?
+
+  status OrderItemStatus @default(PENDING)
+
+  productionTicketItems ProductionTicketItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([businessId])
+  @@index([orderId])
+  @@index([menuItemId])
+  @@index([status])
+}
+
+model ProductionTicket {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id])
+
+  departmentId String
+  department   ProductionDepartment @relation(fields: [departmentId], references: [id])
+
+  ticketType ProductionTicketType
+  status     ProductionTicketStatus @default(PENDING)
+
+  ticketNumber Int
+
+  items ProductionTicketItem[]
+
+  printedAt   DateTime?
+  completedAt DateTime?
+  cancelledAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([businessId, ticketNumber])
+  @@index([businessId])
+  @@index([orderId])
+  @@index([departmentId])
+  @@index([ticketType])
+  @@index([status])
+}
+
+model ProductionTicketItem {
+  id String @id @default(cuid())
+
+  productionTicketId String
+  productionTicket   ProductionTicket @relation(fields: [productionTicketId], references: [id])
+
+  orderItemId String
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id])
+
+  quantity Int
+
+  note String?
+
+  createdAt DateTime @default(now())
+
+  @@index([productionTicketId])
+  @@index([orderItemId])
+}
+
+model FiscalYear {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  name     String
+  startsAt DateTime
+  endsAt   DateTime
+  isActive Boolean  @default(true)
+
+  invoiceSequences InvoiceSequence[]
+  taxInvoices      TaxInvoice[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@index([isActive])
+}
+
+model InvoiceSequence {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  fiscalYearId String
+  fiscalYear   FiscalYear @relation(fields: [fiscalYearId], references: [id])
+
+  prefix        String?
+  currentNumber Int     @default(0)
+  isActive      Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([businessId, fiscalYearId])
+  @@index([businessId])
+  @@index([fiscalYearId])
+  @@index([isActive])
+}
+
+model TaxInvoice {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  orderId String @unique
+  order   Order  @relation(fields: [orderId], references: [id])
+
+  fiscalYearId String
+  fiscalYear   FiscalYear @relation(fields: [fiscalYearId], references: [id])
+
+  invoiceNumber Int
+  invoiceCode   String
+
+  status TaxInvoiceStatus @default(FINALIZED)
+
+  customerName     String?
+  customerPhone    String?
+  customerPanOrVat String?
+
+  subtotal         Decimal
+  taxableAmount    Decimal
+  nonTaxableAmount Decimal
+  vatRate          Decimal @default(0.13)
+  vatAmount        Decimal
+  discountAmount   Decimal @default(0)
+  grandTotal       Decimal
+
+  createdByUserId String?
+  createdByUser   User?   @relation(fields: [createdByUserId], references: [id])
+
+  finalizedAt DateTime @default(now())
+
+  voidedAt   DateTime?
+  voidReason String?
+
+  items        TaxInvoiceItem[]
+  printLogs    InvoicePrintLog[]
+  cbmsSyncLogs CbmsSyncLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([businessId, fiscalYearId, invoiceNumber])
+  @@unique([businessId, invoiceCode])
+  @@index([businessId])
+  @@index([orderId])
+  @@index([fiscalYearId])
+  @@index([status])
+  @@index([createdByUserId])
+}
+
+model TaxInvoiceItem {
+  id String @id @default(cuid())
+
+  taxInvoiceId String
+  taxInvoice   TaxInvoice @relation(fields: [taxInvoiceId], references: [id])
+
+  orderItemId String?
+
+  menuItemId String?
+
+  itemName        String
+  itemDescription String?
+
+  quantity Int
+
+  unitPrice  Decimal
+  totalPrice Decimal
+
+  vatIncluded      Boolean
+  taxableAmount    Decimal
+  nonTaxableAmount Decimal
+  vatAmount        Decimal
+
+  createdAt DateTime @default(now())
+
+  @@index([taxInvoiceId])
+  @@index([orderItemId])
+  @@index([menuItemId])
+}
+
+model InvoicePrintLog {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  taxInvoiceId String
+  taxInvoice   TaxInvoice @relation(fields: [taxInvoiceId], references: [id])
+
+  printNumber Int
+
+  printedByUserId String?
+  printedByUser   User?   @relation(fields: [printedByUserId], references: [id])
+
+  printedAt DateTime @default(now())
+
+  note String?
+
+  @@unique([taxInvoiceId, printNumber])
+  @@index([businessId])
+  @@index([taxInvoiceId])
+  @@index([printedByUserId])
+}
+
+model AuditLog {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id])
+
+  action AuditAction
+
+  entityType String
+  entityId   String
+
+  description String?
+
+  metadata Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([businessId])
+  @@index([userId])
+  @@index([action])
+  @@index([entityType])
+  @@index([entityId])
+  @@index([createdAt])
+}
+
+model CbmsSyncLog {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  taxInvoiceId String
+  taxInvoice   TaxInvoice @relation(fields: [taxInvoiceId], references: [id])
+
+  status CbmsSyncStatus @default(PENDING)
+
+  requestPayload  Json?
+  responsePayload Json?
+
+  retryCount Int @default(0)
+
+  lastError String?
+
+  syncedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([businessId])
+  @@index([taxInvoiceId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model TableReservation {
+  id            String          @id @default(cuid())
+  businessId    String
+  business      Business        @relation(fields: [businessId], references: [id])
+  tableId       String
+  table         RestaurantTable @relation(fields: [tableId], references: [id])
+  customerName  String
+  customerPhone String?
+  guests        Int
+  reservedAt    DateTime
+  note          String?
+  status        String          @default("RESERVED")
+  seatedAt      DateTime?
+  cancelledAt   DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([businessId])
+  @@index([tableId])
+  @@index([status])
+  @@index([reservedAt])
+}
+
+model InventoryCategory {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  name        String
+  description String?
+  section     InventorySection?
+  isActive    Boolean           @default(true)
+  sortOrder   Int               @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items InventoryItem[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@index([section])
+  @@index([isActive])
+}
+
+model InventoryItemType {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  name        String
+  description String?
+  section     InventorySection?
+  isActive    Boolean           @default(true)
+  sortOrder   Int               @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items InventoryItem[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@index([section])
+  @@index([isActive])
+}
+
+model InventoryLocation {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  name        String
+  description String?
+  section     InventorySection?
+  isActive    Boolean           @default(true)
+  sortOrder   Int               @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items        InventoryItem[]
+  stockBatches InventoryStockBatch[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@index([section])
+  @@index([isActive])
+}
+
+model InventoryUnit {
+  id String @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+  name        String
+  value       String
+  description String?
+  section     InventorySection?
+  isActive    Boolean           @default(true)
+  sortOrder   Int               @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([businessId, value])
+  @@index([businessId])
+  @@index([section])
+  @@index([isActive])
+}model InventorySupplier {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  name     String
+  phone    String?
+  email    String?
+  address  String?
+  note     String?
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items        InventoryItem[]
+  stockBatches InventoryStockBatch[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@index([isActive])
+}
+
+model InventoryItem {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  categoryId String?
+  category   InventoryCategory? @relation(fields: [categoryId], references: [id])
+
+  itemTypeId String?
+  itemType   InventoryItemType? @relation(fields: [itemTypeId], references: [id])
+
+  locationId String?
+  location   InventoryLocation? @relation(fields: [locationId], references: [id])
+
+  supplierId String?
+  supplier   InventorySupplier? @relation(fields: [supplierId], references: [id])
+
+  name        String
+  description String?
+  section     InventorySection @default(General)
+
+  unit          String  @default("pcs")
+  currentStock  Decimal @default(0)
+  lowStockLimit Decimal @default(0)
+  costPrice     Decimal @default(0)
+
+  expiryTracking Boolean @default(false)
+  batchTracking  Boolean @default(false)
+
+  imageUrl  String?
+  sortOrder Int     @default(0)
+
+  isActive  Boolean @default(true)
+  isTrashed Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  stockBatches      InventoryStockBatch[]
+  stockMovements    InventoryStockMovement[]
+  recipeIngredients InventoryRecipeIngredient[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@index([categoryId])
+  @@index([itemTypeId])
+  @@index([locationId])
+  @@index([supplierId])
+  @@index([section])
+  @@index([isActive])
+  @@index([isTrashed])
+}
+
+model InventoryStockBatch {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  itemId String
+  item   InventoryItem @relation(fields: [itemId], references: [id])
+
+  supplierId String?
+  supplier   InventorySupplier? @relation(fields: [supplierId], references: [id])
+
+  locationId String?
+  location   InventoryLocation? @relation(fields: [locationId], references: [id])
+
+  batchNo           String?
+  quantityIn        Decimal @default(0)
+  quantityRemaining Decimal @default(0)
+  unitCost          Decimal @default(0)
+  totalCost         Decimal @default(0)
+
+  expiryDate DateTime?
+  note       String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  stockMovements InventoryStockMovement[]
+
+  @@index([businessId])
+  @@index([itemId])
+  @@index([supplierId])
+  @@index([locationId])
+  @@index([batchNo])
+  @@index([expiryDate])
+}
+
+model InventoryStockMovement {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  itemId String
+  item   InventoryItem @relation(fields: [itemId], references: [id])
+
+  batchId String?
+  batch   InventoryStockBatch? @relation(fields: [batchId], references: [id])
+
+  actionType String
+
+  quantity    Decimal @default(0)
+  unitCost    Decimal @default(0)
+  totalCost   Decimal @default(0)
+  stockBefore Decimal @default(0)
+  stockAfter  Decimal @default(0)
+
+  reasonId String?
+  reason   InventoryStockActionReason? @relation(fields: [reasonId], references: [id])
+
+  note          String?
+  referenceType String?
+  referenceId   String?
+
+  performedByUserId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([businessId])
+  @@index([itemId])
+  @@index([batchId])
+  @@index([actionType])
+  @@index([reasonId])
+  @@index([createdAt])
+}
+
+model InventoryStockActionReason {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  name        String
+  actionType  String
+  description String?
+  isActive    Boolean @default(true)
+  sortOrder   Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  stockMovements InventoryStockMovement[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@index([actionType])
+  @@index([isActive])
+}
+
+model InventoryRecipeIngredient {
+  id String @id @default(cuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+
+  inventoryItemId String
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id])
+
+  quantity     Decimal @default(0)
+  unit         String
+  wastePercent Decimal @default(0)
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([businessId, menuItemId, inventoryItemId])
+  @@index([businessId])
+  @@index([menuItemId])
+  @@index([inventoryItemId])
+  @@index([isActive])
+}
+

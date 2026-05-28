@@ -1,13 +1,14 @@
-import {
+﻿import {
   BadRequestException,
   Injectable,
-  NotFoundException,
+  NotFoundException
 } from '@nestjs/common';
 import {
+  InventoryReservationStatus,
   OrderItemStatus,
   OrderStatus,
   Prisma,
-  ProductionTicketStatus,
+  ProductionTicketStatus
 } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { CreateOrderDto } from '../dto/create-order.dto';
@@ -16,79 +17,59 @@ import { AddOrderItemDto } from '../dto/add-order-item.dto';
 @Injectable()
 export class OrdersService {
   constructor(private readonly prisma: PrismaService) {}
-
   async createOrder(businessId: string, dto: CreateOrderDto) {
-  return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    if (dto.tableId) {
-      const table = await tx.restaurantTable.findFirst({
-        where: {
-          id: dto.tableId,
-          businessId,
-        },
-      });
-
-      if (!table) {
-        throw new NotFoundException('Table not found');
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      if (dto.tableId) {
+        const table = await tx.restaurantTable.findFirst({
+          where: {
+            id: dto.tableId,
+            businessId,
+          },
+        });
+        if (!table) {
+          throw new NotFoundException('Table not found');
+        }
+        if (table.status === 'Occupied' || table.status === 'OCCUPIED') {
+          throw new BadRequestException('Table is already occupied');
+        }
       }
-
-      if (table.status === 'Occupied' || table.status === 'OCCUPIED') {
-  throw new BadRequestException('Table is already occupied');
-}
-    }
-
-    const lastOrder = await tx.order.findFirst({
-      where: { businessId },
-      orderBy: { orderNumber: 'desc' },
-    });
-
-    const nextOrderNumber = (lastOrder?.orderNumber ?? 0) + 1;
-
-    const order = await tx.order.create({
-      data: {
-        businessId,
-        tableId: dto.tableId,
-        orderNumber: nextOrderNumber,
-        customerName: dto.customerName,
-        customerPhone: dto.customerPhone,
-        note: dto.note,
-        status: OrderStatus.OPEN,
-      },
-      include: {
-        table: true,
-        items: {
-          include: {
-            menuItem: {
-              include: {
-                category: true,
-                department: true,
+      const lastOrder = await tx.order.findFirst({
+        where: { businessId },
+        orderBy: { orderNumber: 'desc' },
+      });
+      const nextOrderNumber = (lastOrder?.orderNumber ?? 0) + 1;
+      return tx.order.create({
+        data: {
+          businessId,
+          tableId: dto.tableId,
+          orderNumber: nextOrderNumber,
+          customerName: dto.customerName,
+          customerPhone: dto.customerPhone,
+          note: dto.note,
+          status: OrderStatus.OPEN,
+        },
+        include: {
+          table: true,
+          items: {
+            include: {
+              menuItem: {
+                include: {
+                  category: true,
+                  department: true,
+                },
               },
             },
           },
-        },
-        productionTickets: {
-          include: {
-            department: true,
-            items: true,
+          productionTickets: {
+            include: {
+              department: true,
+              items: true,
+            },
           },
         },
-      },
-    });
-
-    if (dto.tableId) {
-      await tx.restaurantTable.update({
-        where: {
-          id: dto.tableId,
-        },
-        data: {
-          status: 'Occupied',
-        },
       });
-    }
-
-    return order;
-  });
-}
-
+    });
+  }
   async getOpenOrders(businessId: string) {
     return this.prisma.order.findMany({
       where: {
@@ -233,6 +214,300 @@ export class OrdersService {
       },
     });
   }
+  private toNumber(value: unknown) {
+    const parsed = Number(value ?? 0);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  private toDecimal(value: unknown, fallback = 0) {
+    const parsed = Number(value ?? fallback);
+    return new Prisma.Decimal(Number.isFinite(parsed) ? parsed : fallback);
+  }
+  private recipeRequiredQuantity(
+    recipe: { quantity: unknown; wastePercent: unknown },
+    orderQuantity: number,
+  ) {
+    const recipeQuantity = this.toNumber(recipe.quantity);
+    const wastePercent = this.toNumber(recipe.wastePercent);
+    return recipeQuantity * orderQuantity * (1 + wastePercent / 100);
+  }
+  private async reserveInventoryForOrderItems(
+    tx: Prisma.TransactionClient,
+    businessId: string,
+    orderId: string,
+    orderItems: Array<{ id: string; menuItemId: string; quantity: number }>,
+  ) {
+    if (orderItems.length === 0) return;
+    const orderItemIds = orderItems.map((item) => item.id);
+    const existingReservation = await tx.inventoryStockReservation.findFirst({
+      where: {
+        businessId,
+        orderId,
+        orderItemId: { in: orderItemIds },
+        status: {
+          in: [
+            InventoryReservationStatus.DRAFT,
+            InventoryReservationStatus.CONSUMED,
+          ],
+        },
+      },
+    });
+    if (existingReservation) {
+      throw new BadRequestException(
+        'Inventory reservation already exists for one or more order items',
+      );
+    }
+    const menuItemIds = [...new Set(orderItems.map((item) => item.menuItemId))];
+    const recipes = await tx.inventoryRecipeIngredient.findMany({
+      where: {
+        businessId,
+        isActive: true,
+        menuItemId: { in: menuItemIds },
+      },
+      include: {
+        inventoryItem: true,
+      },
+    });
+    if (recipes.length === 0) return;
+    const recipesByMenuItem = new Map<string, typeof recipes>();
+    for (const recipe of recipes) {
+      const rows = recipesByMenuItem.get(recipe.menuItemId) ?? [];
+      rows.push(recipe);
+      recipesByMenuItem.set(recipe.menuItemId, rows);
+    }
+    const reservationRows: Array<{
+      businessId: string;
+      orderId: string;
+      orderItemId: string;
+      menuItemId: string;
+      inventoryItemId: string;
+      quantity: Prisma.Decimal;
+      unit: string;
+      status: InventoryReservationStatus;
+      note: string;
+    }> = [];
+    const requiredByInventoryItem = new Map<string, number>();
+    const inventoryItemNames = new Map<string, string>();
+    for (const orderItem of orderItems) {
+      const itemRecipes = recipesByMenuItem.get(orderItem.menuItemId) ?? [];
+      for (const recipe of itemRecipes) {
+        if (!recipe.inventoryItem.isActive || recipe.inventoryItem.isTrashed) {
+          throw new BadRequestException(
+            `Recipe ingredient "${recipe.inventoryItem.name}" is inactive or trashed`,
+          );
+        }
+        const requiredQuantity = this.recipeRequiredQuantity(
+          recipe,
+          orderItem.quantity,
+        );
+        if (requiredQuantity <= 0) continue;
+        reservationRows.push({
+          businessId,
+          orderId,
+          orderItemId: orderItem.id,
+          menuItemId: orderItem.menuItemId,
+          inventoryItemId: recipe.inventoryItemId,
+          quantity: this.toDecimal(requiredQuantity),
+          unit: recipe.unit,
+          status: InventoryReservationStatus.DRAFT,
+          note: 'Reserved for POS order production',
+        });
+        requiredByInventoryItem.set(
+          recipe.inventoryItemId,
+          (requiredByInventoryItem.get(recipe.inventoryItemId) ?? 0) +
+            requiredQuantity,
+        );
+        inventoryItemNames.set(recipe.inventoryItemId, recipe.inventoryItem.name);
+      }
+    }
+    if (reservationRows.length === 0) return;
+    const inventoryItemIds = [...requiredByInventoryItem.keys()];
+    const inventoryItems = await tx.inventoryItem.findMany({
+      where: {
+        businessId,
+        id: { in: inventoryItemIds },
+        isTrashed: false,
+      },
+    });
+    const inventoryById = new Map(inventoryItems.map((item) => [item.id, item]));
+    const activeReservations = await tx.inventoryStockReservation.groupBy({
+      by: ['inventoryItemId'],
+      where: {
+        businessId,
+        inventoryItemId: { in: inventoryItemIds },
+        status: InventoryReservationStatus.DRAFT,
+      },
+      _sum: {
+        quantity: true,
+      },
+    });
+    const activeReservedByItem = new Map(
+      activeReservations.map((row) => [
+        row.inventoryItemId,
+        this.toNumber(row._sum.quantity),
+      ]),
+    );
+    for (const [inventoryItemId, requiredQuantity] of requiredByInventoryItem) {
+      const inventoryItem = inventoryById.get(inventoryItemId);
+      if (!inventoryItem || !inventoryItem.isActive) {
+        throw new BadRequestException(
+          `Inventory item "${inventoryItemNames.get(inventoryItemId) || inventoryItemId}" is unavailable`,
+        );
+      }
+      const availableStock =
+        this.toNumber(inventoryItem.currentStock) -
+        (activeReservedByItem.get(inventoryItemId) ?? 0);
+      if (requiredQuantity > availableStock + 0.000001) {
+        throw new BadRequestException(
+          `Not enough stock for ${inventoryItem.name}. Required ${requiredQuantity}, available ${availableStock}`,
+        );
+      }
+    }
+    await tx.inventoryStockReservation.createMany({
+      data: reservationRows,
+    });
+  }
+  private async deductTrackedBatches(
+    tx: Prisma.TransactionClient,
+    businessId: string,
+    inventoryItemId: string,
+    quantity: number,
+  ) {
+    let remainingToDeduct = quantity;
+    let firstBatchId: string | null = null;
+    const batches = await tx.inventoryStockBatch.findMany({
+      where: {
+        businessId,
+        itemId: inventoryItemId,
+        quantityRemaining: { gt: 0 },
+      },
+      orderBy: [{ createdAt: 'asc' }, { expiryDate: 'asc' }],
+    });
+    for (const batch of batches) {
+      if (remainingToDeduct <= 0) break;
+      const batchRemaining = this.toNumber(batch.quantityRemaining);
+      const deductNow = Math.min(batchRemaining, remainingToDeduct);
+      const nextRemaining = batchRemaining - deductNow;
+      await tx.inventoryStockBatch.update({
+        where: { id: batch.id },
+        data: {
+          quantityRemaining: this.toDecimal(nextRemaining),
+        },
+      });
+      firstBatchId = firstBatchId || batch.id;
+      remainingToDeduct -= deductNow;
+    }
+    if (remainingToDeduct > 0.000001) {
+      throw new BadRequestException(
+        'Not enough batch stock available for POS recipe deduction',
+      );
+    }
+    return firstBatchId;
+  }
+  private async consumeInventoryReservations(
+    tx: Prisma.TransactionClient,
+    businessId: string,
+    orderId: string,
+  ) {
+    const reservations = await tx.inventoryStockReservation.findMany({
+      where: {
+        businessId,
+        orderId,
+        status: InventoryReservationStatus.DRAFT,
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (reservations.length === 0) return;
+    const reservationsByInventoryItem = new Map<string, typeof reservations>();
+    for (const reservation of reservations) {
+      const rows =
+        reservationsByInventoryItem.get(reservation.inventoryItemId) ?? [];
+      rows.push(reservation);
+      reservationsByInventoryItem.set(reservation.inventoryItemId, rows);
+    }
+    for (const [inventoryItemId, rows] of reservationsByInventoryItem) {
+      const item = await tx.inventoryItem.findFirst({
+        where: {
+          id: inventoryItemId,
+          businessId,
+          isTrashed: false,
+        },
+      });
+      if (!item) {
+        throw new BadRequestException('Reserved inventory item was not found');
+      }
+      const requiredQuantity = rows.reduce(
+        (sum, reservation) => sum + this.toNumber(reservation.quantity),
+        0,
+      );
+      const stockBefore = this.toNumber(item.currentStock);
+      const stockAfter = stockBefore - requiredQuantity;
+      if (stockAfter < -0.000001) {
+        throw new BadRequestException(
+          `Not enough stock to complete order for ${item.name}. Required ${requiredQuantity}, available ${stockBefore}`,
+        );
+      }
+      const batchId = item.batchTracking
+        ? await this.deductTrackedBatches(
+            tx,
+            businessId,
+            item.id,
+            requiredQuantity,
+          )
+        : null;
+      const updatedItem = await tx.inventoryItem.update({
+        where: { id: item.id },
+        data: {
+          currentStock: this.toDecimal(stockAfter),
+        },
+      });
+      const movement = await tx.inventoryStockMovement.create({
+        data: {
+          businessId,
+          itemId: updatedItem.id,
+          batchId,
+          actionType: 'CONSUMPTION',
+          quantity: this.toDecimal(requiredQuantity),
+          unitCost: this.toDecimal(item.costPrice),
+          totalCost: this.toDecimal(
+            requiredQuantity * this.toNumber(item.costPrice),
+          ),
+          stockBefore: this.toDecimal(stockBefore),
+          stockAfter: this.toDecimal(stockAfter),
+          referenceType: 'POS_ORDER_RECIPE_CONSUMPTION',
+          referenceId: orderId,
+          note: 'POS recipe stock deduction after order completion',
+        },
+      });
+      await tx.inventoryStockReservation.updateMany({
+        where: {
+          id: { in: rows.map((reservation) => reservation.id) },
+        },
+        data: {
+          status: InventoryReservationStatus.CONSUMED,
+          consumedMovementId: movement.id,
+          consumedAt: new Date(),
+        },
+      });
+    }
+  }
+  private async releaseInventoryReservations(
+    tx: Prisma.TransactionClient,
+    businessId: string,
+    orderId: string,
+  ) {
+    await tx.inventoryStockReservation.updateMany({
+      where: {
+        businessId,
+        orderId,
+        status: InventoryReservationStatus.DRAFT,
+      },
+      data: {
+        status: InventoryReservationStatus.RELEASED,
+        releasedAt: new Date(),
+        note: 'Released because POS order was cancelled',
+      },
+    });
+  }
 
   async sendOrderToProduction(businessId: string, orderId: string) {
     const order = await this.prisma.order.findFirst({
@@ -255,46 +530,36 @@ export class OrdersService {
         },
       },
     });
-
     if (!order) {
       throw new NotFoundException('Order not found');
     }
-
     if (order.status === OrderStatus.COMPLETED) {
       throw new BadRequestException('Completed order cannot be sent again');
     }
-
     if (order.status === OrderStatus.CANCELLED) {
       throw new BadRequestException('Cancelled order cannot be sent');
     }
-
     if (order.items.length === 0) {
       throw new BadRequestException('No pending items to send');
     }
-
     return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      const groupedItems = new Map<string, typeof order.items>();
+      await this.reserveInventoryForOrderItems(tx, businessId, orderId, order.items);
 
+      const groupedItems = new Map<string, typeof order.items>();
       for (const item of order.items) {
         const departmentId = item.menuItem.departmentId;
-
         const existing = groupedItems.get(departmentId) ?? [];
         existing.push(item);
         groupedItems.set(departmentId, existing);
       }
-
       const createdTickets = [];
-
       for (const [departmentId, items] of groupedItems.entries()) {
         const department = items[0].menuItem.department;
-
         const lastTicket = await tx.productionTicket.findFirst({
           where: { businessId },
           orderBy: { ticketNumber: 'desc' },
         });
-
         const nextTicketNumber = (lastTicket?.ticketNumber ?? 0) + 1;
-
         const ticket = await tx.productionTicket.create({
           data: {
             businessId,
@@ -304,11 +569,11 @@ export class OrdersService {
             ticketNumber: nextTicketNumber,
             status: ProductionTicketStatus.PENDING,
             items: {
-              create:items.map((item: (typeof order.items)[number]) => ({
-  orderItemId: item.id,
-  quantity: item.quantity,
-  note: item.note,
-})),
+              create: items.map((item: (typeof order.items)[number]) => ({
+                orderItemId: item.id,
+                quantity: item.quantity,
+                note: item.note,
+              })),
             },
           },
           include: {
@@ -324,10 +589,8 @@ export class OrdersService {
             },
           },
         });
-
         createdTickets.push(ticket);
       }
-
       await tx.orderItem.updateMany({
         where: {
           businessId,
@@ -338,7 +601,6 @@ export class OrdersService {
           status: OrderItemStatus.SENT,
         },
       });
-
       await tx.order.update({
         where: {
           id: orderId,
@@ -347,60 +609,233 @@ export class OrdersService {
           status: OrderStatus.SENT_TO_KITCHEN,
         },
       });
-
+      if (order.tableId) {
+        await tx.restaurantTable.update({
+          where: {
+            id: order.tableId,
+          },
+          data: {
+            status: 'Occupied',
+          },
+        });
+      }
       return {
         message: 'Order sent to production successfully',
         tickets: createdTickets,
       };
     });
   }
-  async completeOrder(businessId: string, orderId: string) {
-  const order = await this.prisma.order.findFirst({
-    where: {
-      id: orderId,
-      businessId,
-    },
-    include: {
-      productionTickets: true,
-      items: true,
-    },
-  });
 
-  if (!order) {
-    throw new NotFoundException('Order not found');
+  private async findProductionTicketForAction(
+    tx: Prisma.TransactionClient,
+    businessId: string,
+    ticketId: string,
+  ) {
+    const ticket = await tx.productionTicket.findFirst({
+      where: {
+        id: ticketId,
+        businessId,
+      },
+      include: {
+        order: true,
+        department: true,
+        items: {
+          include: {
+            orderItem: {
+              include: {
+                menuItem: true,
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!ticket) {
+      throw new NotFoundException('Production ticket not found');
+    }
+    if (ticket.order.status === OrderStatus.COMPLETED) {
+      throw new BadRequestException('Completed order ticket cannot be changed');
+    }
+    if (ticket.order.status === OrderStatus.CANCELLED) {
+      throw new BadRequestException('Cancelled order ticket cannot be changed');
+    }
+    return ticket;
   }
-
-  if (order.status === OrderStatus.COMPLETED) {
-    throw new BadRequestException('Order is already completed');
+  async startProductionTicket(
+    businessId: string,
+    userId: string,
+    ticketId: string,
+  ) {
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const ticket = await this.findProductionTicketForAction(
+        tx,
+        businessId,
+        ticketId,
+      );
+      if (ticket.status === ProductionTicketStatus.COMPLETED) {
+        throw new BadRequestException('Completed ticket cannot be started');
+      }
+      if (ticket.status === ProductionTicketStatus.CANCELLED) {
+        throw new BadRequestException('Cancelled ticket cannot be started');
+      }
+      if (ticket.status === ProductionTicketStatus.IN_PROGRESS) {
+        throw new BadRequestException('Ticket is already in progress');
+      }
+      return tx.productionTicket.update({
+        where: { id: ticket.id },
+        data: {
+          status: ProductionTicketStatus.IN_PROGRESS,
+          startedAt: new Date(),
+          startedByUserId: userId,
+        },
+        include: {
+          order: true,
+          department: true,
+          items: {
+            include: {
+              orderItem: {
+                include: {
+                  menuItem: true,
+                },
+              },
+            },
+          },
+        },
+      });
+    });
   }
-
-  if (order.status === OrderStatus.CANCELLED) {
-    throw new BadRequestException('Cancelled order cannot be completed');
+  async completeProductionTicket(
+    businessId: string,
+    userId: string,
+    ticketId: string,
+  ) {
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const ticket = await this.findProductionTicketForAction(
+        tx,
+        businessId,
+        ticketId,
+      );
+      if (ticket.status === ProductionTicketStatus.COMPLETED) {
+        throw new BadRequestException('Ticket is already completed');
+      }
+      if (ticket.status === ProductionTicketStatus.CANCELLED) {
+        throw new BadRequestException('Cancelled ticket cannot be completed');
+      }
+      const now = new Date();
+      return tx.productionTicket.update({
+        where: { id: ticket.id },
+        data: {
+          status: ProductionTicketStatus.COMPLETED,
+          startedAt: ticket.startedAt ?? now,
+          startedByUserId: ticket.startedByUserId ?? userId,
+          completedAt: now,
+          completedByUserId: userId,
+        },
+        include: {
+          order: true,
+          department: true,
+          items: {
+            include: {
+              orderItem: {
+                include: {
+                  menuItem: true,
+                },
+              },
+            },
+          },
+        },
+      });
+    });
   }
-
-  if (order.items.length === 0) {
-    throw new BadRequestException('Order has no items');
+  async cancelProductionTicket(
+    businessId: string,
+    userId: string,
+    ticketId: string,
+    reason?: string,
+  ) {
+    const cleanReason = String(reason ?? '').trim();
+    if (!cleanReason) {
+      throw new BadRequestException('Cancellation reason is required');
+    }
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const ticket = await this.findProductionTicketForAction(
+        tx,
+        businessId,
+        ticketId,
+      );
+      if (ticket.status === ProductionTicketStatus.COMPLETED) {
+        throw new BadRequestException('Completed ticket cannot be cancelled');
+      }
+      if (ticket.status === ProductionTicketStatus.CANCELLED) {
+        throw new BadRequestException('Ticket is already cancelled');
+      }
+      return tx.productionTicket.update({
+        where: { id: ticket.id },
+        data: {
+          status: ProductionTicketStatus.CANCELLED,
+          cancelledAt: new Date(),
+          cancelledByUserId: userId,
+          cancelReason: cleanReason,
+        },
+        include: {
+          order: true,
+          department: true,
+          items: {
+            include: {
+              orderItem: {
+                include: {
+                  menuItem: true,
+                },
+              },
+            },
+          },
+        },
+      });
+    });
   }
-
-  if (order.productionTickets.length === 0) {
-    throw new BadRequestException(
-      'Order has not been sent to production yet',
+  async completeOrderInTransaction(
+    tx: Prisma.TransactionClient,
+    businessId: string,
+    orderId: string,
+  ) {
+    const order = await tx.order.findFirst({
+      where: {
+        id: orderId,
+        businessId,
+      },
+      include: {
+        productionTickets: true,
+        items: true,
+      },
+    });
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+    if (order.status === OrderStatus.COMPLETED) {
+      throw new BadRequestException('Order is already completed');
+    }
+    if (order.status === OrderStatus.CANCELLED) {
+      throw new BadRequestException('Cancelled order cannot be completed');
+    }
+    if (order.items.length === 0) {
+      throw new BadRequestException('Order has no items');
+    }
+    if (order.productionTickets.length === 0) {
+      throw new BadRequestException(
+        'Order has not been sent to production yet',
+      );
+    }
+    const hasUnfinishedTickets = order.productionTickets.some(
+      (ticket) =>
+        ticket.status !== ProductionTicketStatus.COMPLETED &&
+        ticket.status !== ProductionTicketStatus.CANCELLED,
     );
-  }
-
-  const hasUnfinishedTickets = order.productionTickets.some(
-    (ticket) =>
-      ticket.status !== ProductionTicketStatus.COMPLETED &&
-      ticket.status !== ProductionTicketStatus.CANCELLED,
-  );
-
-  if (hasUnfinishedTickets) {
-    throw new BadRequestException(
-      'All production tickets must be completed before completing the order',
-    );
-  }
-
-  return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    if (hasUnfinishedTickets) {
+      throw new BadRequestException(
+        'All production tickets must be completed before completing the order',
+      );
+    }
+    await this.consumeInventoryReservations(tx, businessId, orderId);
     const completedOrder = await tx.order.update({
       where: {
         id: orderId,
@@ -436,7 +871,6 @@ export class OrdersService {
         },
       },
     });
-
     if (completedOrder.tableId) {
       const activeOrdersOnTable = await tx.order.count({
         where: {
@@ -447,7 +881,6 @@ export class OrdersService {
           },
         },
       });
-
       if (activeOrdersOnTable === 0) {
         await tx.restaurantTable.update({
           where: {
@@ -459,10 +892,13 @@ export class OrdersService {
         });
       }
     }
-
     return completedOrder;
-  });
-}
+  }
+  async completeOrder(businessId: string, orderId: string) {
+    return this.prisma.$transaction((tx: Prisma.TransactionClient) =>
+      this.completeOrderInTransaction(tx, businessId, orderId),
+    );
+  }
 async cancelOrder(businessId: string, orderId: string) {
   const order = await this.prisma.order.findFirst({
     where: {
@@ -499,6 +935,8 @@ async cancelOrder(businessId: string, orderId: string) {
   }
 
   return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    await this.releaseInventoryReservations(tx, businessId, orderId);
+
     const cancelledOrder = await tx.order.update({
       where: {
         id: orderId,

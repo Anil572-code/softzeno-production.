@@ -1,11 +1,4 @@
-import {
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  Max,
-  Min,
-} from 'class-validator';
+﻿import { IsEnum, IsInt, IsNumber, IsOptional, IsString, Max, Min } from "class-validator";
 
 export class UpdateTableDto {
   @IsOptional()
@@ -14,21 +7,45 @@ export class UpdateTableDto {
 
   @IsOptional()
   @IsInt()
-  @Min(1)
+  @Min(0)
   @Max(50)
   seats?: number;
 
   @IsOptional()
   @IsInt()
-  @Min(1)
+  @Min(0)
   @Max(50)
   capacity?: number;
 
   @IsOptional()
-  @IsIn(['Free', 'Occupied', 'Reserved'])
-  status?: string;
+  @IsString()
+  shape?: string;
 
   @IsOptional()
-  @IsIn(['round', 'square', 'rectangle'])
-  shape?: string;
+  @IsNumber()
+  x?: number;
+
+  @IsOptional()
+  @IsNumber()
+  y?: number;
+
+  @IsOptional()
+  @IsNumber()
+  width?: number;
+
+  @IsOptional()
+  @IsNumber()
+  height?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(360)
+  rotation?: number;
+
+  @IsOptional()
+  @IsNumber()
+  opacity?: number;
 }
+
+

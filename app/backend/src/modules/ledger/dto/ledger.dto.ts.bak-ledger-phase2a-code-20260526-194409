@@ -1,0 +1,42 @@
+export type CreateLedgerAccountDto = {
+  type?: "Customer" | "Supplier" | "Staff" | "Owner" | "Other";
+  code?: string;
+  name?: string;
+  phone?: string;
+  email?: string;
+  panOrVat?: string;
+  address?: string;
+  contactPerson?: string;
+  creditLimit?: number | string;
+  openingBalance?: number | string;
+  notes?: string;
+};
+export type UpdateLedgerAccountDto = Partial<CreateLedgerAccountDto> & {
+  status?: "Active" | "Blocked" | "Archived";
+  blockedReason?: string;
+};
+export type ManualLedgerAdjustmentDto = {
+  accountId?: string;
+  direction?: "Debit" | "Credit";
+  amount?: number | string;
+  description?: string;
+  note?: string;
+};
+export type CollectLedgerPaymentDto = {
+  accountId?: string;
+  amount?: number | string;
+  method?: "Cash" | "QR" | "Card";
+  referenceNumber?: string;
+  provider?: string;
+  bankName?: string;
+  note?: string;
+};
+export type SupplierPaymentDto = {
+  accountId?: string;
+  amount?: number | string;
+  method?: "Cash" | "QR" | "Card";
+  referenceNumber?: string;
+  provider?: string;
+  bankName?: string;
+  note?: string;
+};

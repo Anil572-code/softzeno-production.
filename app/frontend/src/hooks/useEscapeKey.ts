@@ -1,26 +1,30 @@
 ﻿"use client";
 import { useEffect } from "react";
-type UseEscapeKeyOptions = {
-  enabled?: boolean;
-  stopPropagation?: boolean;
-};
 export function useEscapeKey(
-  onEscape: () => void,
-  options: UseEscapeKeyOptions = {},
+  callback: () => void,
+  options?: {
+    enabled?: boolean;
+    capture?: boolean;
+    stopPropagation?: boolean;
+  },
 ) {
-  const { enabled = true, stopPropagation = true } = options;
+  const enabled = options?.enabled ?? true;
+  const capture = options?.capture ?? true;
+  const stopPropagation = options?.stopPropagation ?? true;
   useEffect(() => {
     if (!enabled) return;
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
+      event.preventDefault();
       if (stopPropagation) {
         event.stopPropagation();
+        event.stopImmediatePropagation();
       }
-      onEscape();
+      callback();
     }
-    document.addEventListener("keydown", handleKeyDown, true);
+    document.addEventListener("keydown", handleKeyDown, capture);
     return () => {
-      document.removeEventListener("keydown", handleKeyDown, true);
+      document.removeEventListener("keydown", handleKeyDown, capture);
     };
-  }, [enabled, onEscape, stopPropagation]);
+  }, [callback, enabled, capture, stopPropagation]);
 }
