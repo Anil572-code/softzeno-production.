@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { getNavigationForRole } from "../../constants/navigation";
@@ -14,7 +14,7 @@ function getInitials(email?: string) {
   return email.split("@")[0]?.slice(0, 2).toUpperCase() || "U";
 }
 export function Sidebar() {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "";
   const { user } = useAuth();
   const items = getNavigationForRole(user?.role);
   return (
@@ -35,7 +35,7 @@ export function Sidebar() {
       <nav className="sidebar-scrollbar min-h-0 flex-1 overflow-y-auto pr-1">
         <div className="flex flex-col gap-1">
           {items.map((item) => {
-            const active = isRouteActive(pathname, item.href);
+            const active = isRouteActive(pathname ?? "", item.href);
             return (
               <Link
                 key={item.href}

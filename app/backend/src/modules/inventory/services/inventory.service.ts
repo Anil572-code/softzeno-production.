@@ -21,6 +21,12 @@ import {
   InventorySection,
 } from '../dto/inventory.dto';
 
+type BatchDeductionCost = {
+  batchId: string | null;
+  quantity: number;
+  unitCost: number;
+  totalCost: number;
+};
 @Injectable()
 export class InventoryService {
   constructor(private readonly prisma: PrismaService) {}
@@ -661,6 +667,70 @@ async restoreItem(businessId: string, id: string) {
     },
   });
 }
+  private async deductBatchStock(
+    tx: Prisma.TransactionClient,
+    businessId: string,
+    itemId: string,
+    quantity: number,
+  ): Promise<BatchDeductionCost> {
+    let remainingToDeduct = quantity;
+    let firstBatchId: string | null = null;
+    let actualTotalCost = 0;
+    const availableBatches = await tx.inventoryStockBatch.findMany({
+      where: {
+        businessId,
+        itemId,
+        quantityRemaining: {
+          gt: 0,
+        },
+      },
+      orderBy: [{ createdAt: 'asc' }],
+    });
+    availableBatches.sort((first, second) => {
+      const firstExpiry = first.expiryDate
+        ? new Date(first.expiryDate).getTime()
+        : Number.MAX_SAFE_INTEGER;
+      const secondExpiry = second.expiryDate
+        ? new Date(second.expiryDate).getTime()
+        : Number.MAX_SAFE_INTEGER;
+      if (firstExpiry !== secondExpiry) {
+        return firstExpiry - secondExpiry;
+      }
+      return (
+        new Date(first.createdAt).getTime() -
+        new Date(second.createdAt).getTime()
+      );
+    });
+    for (const currentBatch of availableBatches) {
+      if (remainingToDeduct <= 0) break;
+      const batchRemaining = this.toNumber(currentBatch.quantityRemaining);
+      const deductNow = Math.min(batchRemaining, remainingToDeduct);
+      const batchUnitCost = this.toNumber(currentBatch.unitCost);
+      const nextRemaining = batchRemaining - deductNow;
+      await tx.inventoryStockBatch.update({
+        where: { id: currentBatch.id },
+        data: {
+          quantityRemaining: this.toDecimal(nextRemaining),
+        },
+      });
+      if (!firstBatchId) {
+        firstBatchId = currentBatch.id;
+      }
+      actualTotalCost += deductNow * batchUnitCost;
+      remainingToDeduct -= deductNow;
+    }
+    if (remainingToDeduct > 0.000001) {
+      throw new BadRequestException(
+        'Not enough batch stock available for this action',
+      );
+    }
+    return {
+      batchId: firstBatchId,
+      quantity,
+      unitCost: quantity > 0 ? actualTotalCost / quantity : 0,
+      totalCost: actualTotalCost,
+    };
+  }
   async stockAction(businessId: string, userId: string, dto: StockActionDto) {
     const item = await this.ensureItem(businessId, dto.itemId);
     if (!dto.actionType) {
@@ -698,10 +768,7 @@ async restoreItem(businessId: string, id: string) {
         'Stock cannot go below reserved quantity. Quantity is greater than available stock',
       );
     }
-    if (
-      dto.actionType === 'ADJUSTMENT' &&
-      finalStock < reservedQuantity
-    ) {
+    if (dto.actionType === 'ADJUSTMENT' && finalStock < reservedQuantity) {
       throw new BadRequestException(
         'Final stock cannot be lower than reserved stock',
       );
@@ -715,10 +782,10 @@ async restoreItem(businessId: string, id: string) {
     if (dto.actionType === 'ADJUSTMENT') after = finalStock;
     const movementQuantity =
       dto.actionType === 'ADJUSTMENT' ? Math.abs(after - before) : quantity;
-    const unitCost = this.toDecimal(dto.unitCost);
-    const totalCost = this.toDecimal(
-      Number(movementQuantity) * Number(dto.unitCost || 0),
-    );
+    const inputUnitCost = this.toNumber(dto.unitCost);
+    let movementBatchId: string | null = null;
+    let movementUnitCost = inputUnitCost;
+    let movementTotalCost = movementQuantity * inputUnitCost;
     return this.prisma.$transaction(async (tx) => {
       const updatedItem = await tx.inventoryItem.update({
         where: { id: item.id },
@@ -733,6 +800,8 @@ async restoreItem(businessId: string, id: string) {
         ['OPENING_STOCK', 'PURCHASE'].includes(dto.actionType) &&
         (dto.batchNo || dto.expiryDate || item.batchTracking)
       ) {
+        movementUnitCost = inputUnitCost;
+        movementTotalCost = quantity * inputUnitCost;
         batch = await tx.inventoryStockBatch.create({
           data: {
             businessId,
@@ -742,62 +811,37 @@ async restoreItem(businessId: string, id: string) {
             batchNo: dto.batchNo || null,
             quantityIn: this.toDecimal(quantity),
             quantityRemaining: this.toDecimal(quantity),
-            unitCost,
-            totalCost,
+            unitCost: this.toDecimal(movementUnitCost),
+            totalCost: this.toDecimal(movementTotalCost),
             expiryDate: dto.expiryDate ? new Date(dto.expiryDate) : null,
             note: dto.note || null,
           },
         });
+        movementBatchId = batch.id;
       }
       if (
         ['CONSUMPTION', 'WASTAGE', 'RETURN_TO_SUPPLIER'].includes(dto.actionType) &&
         item.batchTracking
       ) {
-        let remainingToDeduct = movementQuantity;
-        const availableBatches = await tx.inventoryStockBatch.findMany({
-          where: {
-            businessId,
-            itemId: item.id,
-            quantityRemaining: {
-              gt: 0,
-            },
-          },
-          orderBy: [
-            { createdAt: 'asc' },
-            { expiryDate: 'asc' },
-          ],
-        });
-        for (const currentBatch of availableBatches) {
-          if (remainingToDeduct <= 0) break;
-          const batchRemaining = this.toNumber(currentBatch.quantityRemaining);
-          const deductNow = Math.min(batchRemaining, remainingToDeduct);
-          const nextRemaining = batchRemaining - deductNow;
-          await tx.inventoryStockBatch.update({
-            where: { id: currentBatch.id },
-            data: {
-              quantityRemaining: this.toDecimal(nextRemaining),
-            },
-          });
-          if (!batch) {
-            batch = currentBatch;
-          }
-          remainingToDeduct -= deductNow;
-        }
-        if (remainingToDeduct > 0.000001) {
-          throw new BadRequestException(
-            'Not enough batch stock available for this action',
-          );
-        }
+        const batchCost = await this.deductBatchStock(
+          tx,
+          businessId,
+          item.id,
+          movementQuantity,
+        );
+        movementBatchId = batchCost.batchId;
+        movementUnitCost = batchCost.unitCost;
+        movementTotalCost = batchCost.totalCost;
       }
       const movement = await tx.inventoryStockMovement.create({
         data: {
           businessId,
           itemId: item.id,
-          batchId: batch?.id || null,
+          batchId: movementBatchId,
           actionType: dto.actionType,
           quantity: this.toDecimal(movementQuantity),
-          unitCost,
-          totalCost,
+          unitCost: this.toDecimal(movementUnitCost),
+          totalCost: this.toDecimal(movementTotalCost),
           stockBefore: this.toDecimal(before),
           stockAfter: this.toDecimal(after),
           reasonId: dto.reasonId || null,
@@ -1096,10 +1140,40 @@ async outOfStockItems(businessId: string) {
       const availableStock = this.toNumber((item as any).availableStock ?? item.currentStock);
       return availableStock <= 0;
     }).length;
-    const stockValue = items.reduce(
-      (sum, item) => sum + this.toNumber(item.currentStock) * this.toNumber(item.costPrice),
+    const remainingBatches = await this.prisma.inventoryStockBatch.findMany({
+      where: {
+        businessId,
+        quantityRemaining: {
+          gt: 0,
+        },
+        item: {
+          isTrashed: false,
+          isActive: true,
+        },
+      },
+      select: {
+        itemId: true,
+        quantityRemaining: true,
+        unitCost: true,
+      },
+    });
+    const batchTrackedItemIds = new Set(
+      remainingBatches.map((batch) => batch.itemId),
+    );
+    const batchStockValue = remainingBatches.reduce(
+      (sum, batch) =>
+        sum +
+        this.toNumber(batch.quantityRemaining) * this.toNumber(batch.unitCost),
       0,
     );
+    const nonBatchStockValue = items
+      .filter((item) => !batchTrackedItemIds.has(item.id))
+      .reduce(
+        (sum, item) =>
+          sum + this.toNumber(item.currentStock) * this.toNumber(item.costPrice),
+        0,
+      );
+    const stockValue = batchStockValue + nonBatchStockValue;
     const reservedStock = items.reduce(
       (sum, item) => sum + this.toNumber((item as any).reservedStock),
       0,

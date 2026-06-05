@@ -31,7 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { apiRequest } from "../../services/api";
+import { api } from "../../services/api";
 import { LayoutEditor } from "./components/layout-editor";
 import { AreaManager } from "./components/area-manager";
 import { TableVisual } from "./components/table-visual";
@@ -422,10 +422,10 @@ export default function TablesPage() {
       setIsLoading(true);
       setError("");
       const [tablesPayload, areasPayload] = await Promise.all([
-        apiRequest<unknown>("/tables", {
+        api.request<unknown>("/tables", {
           method: "GET",
         }),
-        apiRequest<unknown>("/floor-areas", {
+        api.request<unknown>("/floor-areas", {
           method: "GET",
         }),
       ]);
@@ -659,7 +659,7 @@ export default function TablesPage() {
               </h2>
               <p className="mt-0.5 truncate text-[11px] font-bold text-[var(--muted)]">
                 {viewMode === "map"
-                  ? currentAreaName + " Ã‚Â· " + (editorArea?.canvasSize || "standard") + " Ã‚Â· " + (editorArea?.canvasWidth || 1200) + "Ãƒâ€”" + (editorArea?.canvasHeight || 720)
+                  ? currentAreaName + " ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· " + (editorArea?.canvasSize || "standard") + " ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· " + (editorArea?.canvasWidth || 1200) + "ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â" + (editorArea?.canvasHeight || 720)
                   : "Quickly select tables from the current filter."}
               </p>
             </div>
@@ -1284,8 +1284,9 @@ function PreviewLayoutObject({
   useEffect(() => {
     const element = viewportRef.current;
     if (!element) return;
+    const viewportElement = element;
     function updateSize() {
-      const rect = element.getBoundingClientRect();
+      const rect = viewportElement.getBoundingClientRect();
       setViewportPixels({ width: rect.width, height: rect.height });
     }
     updateSize();
@@ -1486,10 +1487,10 @@ function PreviewLayoutObject({
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <p className="min-w-0 text-[11px] font-bold text-[var(--muted)]">
           <span className="font-black text-[var(--foreground)]">{areaName}</span>
-          <span className="mx-1.5 opacity-50">Ã‚Â·</span>
+          <span className="mx-1.5 opacity-50">ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â·</span>
           {canvasLabel}
-          <span className="mx-1.5 opacity-50">Ã‚Â·</span>
-          {canvasWidth}Ãƒâ€”{canvasHeight}
+          <span className="mx-1.5 opacity-50">ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â·</span>
+          {canvasWidth}ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â{canvasHeight}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex min-w-[220px] items-center gap-2 rounded-xl border border-[var(--border)] bg-white/75 px-3 py-2 shadow-sm shadow-slate-900/[0.03] dark:bg-[var(--panel-soft)]">
@@ -1713,7 +1714,7 @@ function TableCard({
           {table.name}
         </p>
         <p className="mt-1 truncate text-[11px] font-bold text-[var(--muted)]">
-          {table.seats} seats Ã‚Â· {table.shape}
+          {table.seats} seats ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {table.shape}
         </p>
       </div>
       <div className="relative mt-4 flex items-center justify-between gap-2">
@@ -1824,6 +1825,7 @@ function TableEditModal({
     setError("");
   }, [isOpen, table]);
   if (!isOpen || !table) return null;
+  const selectedTable = table;
   async function saveTable() {
     const cleanName = name.trim();
     if (!cleanName) {
@@ -1833,7 +1835,7 @@ function TableEditModal({
     try {
       setIsSaving(true);
       setError("");
-      await apiRequest(`/tables/${table.id}`, {
+      await api.request(`/tables/${selectedTable.id}`, {
         method: "PATCH",
         body: JSON.stringify({
           name: cleanName,

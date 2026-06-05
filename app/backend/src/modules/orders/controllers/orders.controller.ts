@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -29,6 +30,22 @@ type AuthRequest = Request & {
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
+  @Get('control-settings')
+  @Roles('OWNER', 'MANAGER')
+  getOrderControlSettings(@Req() req: AuthRequest) {
+    return this.ordersService.getOrderControlSettings(req.user.businessId);
+  }
+  @Patch('control-settings')
+  @Roles('OWNER', 'MANAGER')
+  updateOrderControlSettings(
+    @Req() req: AuthRequest,
+    @Body() dto: Record<string, unknown>,
+  ) {
+    return this.ordersService.updateOrderControlSettings(
+      req.user.businessId,
+      dto,
+    );
+  }
   @Post()
   @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
   createOrder(@Req() req: AuthRequest, @Body() dto: CreateOrderDto) {
@@ -57,6 +74,70 @@ export class OrdersController {
     return this.ordersService.addItemToOrder(req.user.businessId, id, dto);
   }
 
+  @Post(':id/custom-items')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  addCustomItemToOrder(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Body() dto: Record<string, unknown>,
+  ) {
+    return this.ordersService.addCustomItemToOrder(
+      req.user.businessId,
+      id,
+      req.user.userId,
+      dto,
+    );
+  }
+  @Patch(':id/items/:itemId')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  updatePendingOrderItemQuantity(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Param('itemId') itemId: string,
+    @Body('quantity') quantity: number,
+  ) {
+    return this.ordersService.updatePendingOrderItemQuantity(
+      req.user.businessId,
+      id,
+      itemId,
+      quantity,
+    );
+  }
+  @Post(':id/items/void-bulk')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  voidPlacedOrderItemsBulk(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Body() dto: Record<string, unknown>,
+  ) {
+    return this.ordersService.voidPlacedOrderItemsBulk(
+      req.user.businessId,
+      id,
+      req.user.userId,
+      req.user.role,
+      dto,
+    );
+  }
+  @Post(':id/items/:itemId/void')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  voidPlacedOrderItem(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Param('itemId') itemId: string,
+    @Body() dto: Record<string, unknown>,
+  ) {
+    return this.ordersService.voidPlacedOrderItemsBulk(
+      req.user.businessId,
+      id,
+      req.user.userId,
+      req.user.role,
+      {
+        items: [{ orderItemId: itemId, quantity: dto.quantity || 999999 }],
+        reason: dto.reason,
+        note: dto.note,
+      },
+    );
+  }
   @Post(':id/send-to-production')
   @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
   sendOrderToProduction(@Req() req: AuthRequest, @Param('id') id: string) {

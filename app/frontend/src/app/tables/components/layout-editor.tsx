@@ -17,7 +17,7 @@ import {
 import React, { PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeKey } from "../../../hooks/useEscapeKey";
-import { apiRequest } from "../../../services/api";
+import { api } from "../../../services/api";
 import { TablePropertiesPanel } from "./table-properties-panel";
 import { TableVisual } from "./table-visual";
 import { clamp } from "./table-ui";
@@ -1025,14 +1025,14 @@ const pinchStateRef = useRef<{
         labelFontSize:
           tablePreset?.labelFontSize ?? DEFAULT_TABLE_LABEL_FONT_SIZE,
       };
-      const createdTable = await apiRequest<RestaurantTableApi>("/tables", {
+      const createdTable = await api.request<RestaurantTableApi>("/tables", {
         method: "POST",
         body: JSON.stringify({
           areaId: area.id,
           ...layoutPayload,
         }),
       });
-      await apiRequest<RestaurantTableApi>(`/tables/${createdTable.id}`, {
+      await api.request<RestaurantTableApi>(`/tables/${createdTable.id}`, {
         method: "PATCH",
         body: JSON.stringify(layoutPayload),
       });
@@ -1166,14 +1166,14 @@ const pinchStateRef = useRef<{
       labelFontSize:
         sourceTable.labelFontSize ?? DEFAULT_TABLE_LABEL_FONT_SIZE,
       };
-    const createdTable = await apiRequest<RestaurantTableApi>("/tables", {
+    const createdTable = await api.request<RestaurantTableApi>("/tables", {
       method: "POST",
       body: JSON.stringify({
         areaId: area.id,
         ...layoutPayload,
       }),
     });
-    await apiRequest<RestaurantTableApi>(`/tables/${createdTable.id}`, {
+    await api.request<RestaurantTableApi>(`/tables/${createdTable.id}`, {
       method: "PATCH",
       body: JSON.stringify(layoutPayload),
     });
@@ -1259,14 +1259,14 @@ const pinchStateRef = useRef<{
       setSaveError("");
       await Promise.all(
         deletedTableIds.map((tableId) =>
-          apiRequest(`/tables/${tableId}`, {
+          api.request(`/tables/${tableId}`, {
             method: "DELETE",
           }),
         ),
       );
       await Promise.all(
         changedTables.map(({ tableId, patch }) =>
-          apiRequest(`/tables/${tableId}`, {
+          api.request(`/tables/${tableId}`, {
             method: "PATCH",
             body: JSON.stringify(patch),
           }),
@@ -1282,7 +1282,7 @@ const pinchStateRef = useRef<{
       const lines = layoutItems.filter((item) => item.type === "line");
       const texts = layoutItems.filter((item) => item.type === "text");
       const zones = layoutItems.filter((item) => item.type === "zone");
-      await apiRequest(`/floor-areas/${area.id}/layout`, {
+      await api.request(`/floor-areas/${area.id}/layout`, {
         method: "PUT",
         body: JSON.stringify({
           canvasType: area.canvasSize || "standard",
@@ -1769,7 +1769,7 @@ const pinchStateRef = useRef<{
 </button>
 
 <LayoutObjectAddMenu
-                areaId={area.id}
+                areaId={area?.id ?? ""}
                 items={layoutItems}
                 onItemsChange={setLayoutItemsWithUndo}
                 onSelectItem={selectLayoutItemInEditor}
@@ -2132,7 +2132,7 @@ const pinchStateRef = useRef<{
     try {
       setIsSaving(true);
       setSaveError("");
-      await apiRequest(`/floor-areas/${area.id}`, {
+      await api.request(`/floor-areas/${area.id}`, {
         method: "PATCH",
         body: JSON.stringify({
           canvasSize: floorSizeDraft.canvasSize,
@@ -2374,7 +2374,7 @@ function RotateGrip({
         "cursor-grab transition hover:scale-105 hover:border-violet-400 hover:bg-violet-50 active:cursor-grabbing active:scale-95",
         "dark:border-violet-300/35 dark:bg-slate-950/92 dark:text-violet-200 dark:shadow-[0_12px_28px_rgba(0,0,0,0.42)] dark:hover:bg-violet-500/14",
       ].join(" ")}
-      title="Drag to rotate table. Hold Shift to snap 15Â°."
+      title="Drag to rotate table. Hold Shift to snap 15Ãƒâ€šÃ‚Â°."
     >
       <RotateCcw className="h-4.5 w-4.5" />
     </span>

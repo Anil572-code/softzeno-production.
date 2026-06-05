@@ -8,6 +8,8 @@ import { ProductionTicketType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { CreateMenuCategoryDto } from '../dto/create-menu-category.dto';
 import { UpdateMenuCategoryDto } from '../dto/update-menu-category.dto';
+import { CreateMenuTypeDto } from '../dto/create-menu-type.dto';
+import { UpdateMenuTypeDto } from '../dto/update-menu-type.dto';
 import { CreateMenuItemDto } from '../dto/create-menu-item.dto';
 import { UpdateMenuItemDto } from '../dto/update-menu-item.dto';
 type DepartmentPayload = {
@@ -20,6 +22,110 @@ type DepartmentPayload = {
 @Injectable()
 export class MenuService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private async ensureDepartmentCanBeDeactivated(
+    businessId: string,
+    departmentId: string,
+  ) {
+    const activeItemCount = await this.prisma.menuItem.count({
+      where: {
+        businessId,
+        departmentId,
+        isDeleted: false,
+      },
+    });
+    if (activeItemCount > 0) {
+      throw new ConflictException(
+        'This department has menu items. Move or trash those items before deactivating it.',
+      );
+    }
+  }
+  private async ensureCategoryCanBeDeactivated(
+    businessId: string,
+    categoryId: string,
+  ) {
+    const activeItemCount = await this.prisma.menuItem.count({
+      where: {
+        businessId,
+        categoryId,
+        isDeleted: false,
+      },
+    });
+    if (activeItemCount > 0) {
+      throw new ConflictException(
+        'This category has menu items. Move or trash those items before deactivating it.',
+      );
+    }
+    const activeTypeCount = await this.prisma.menuType.count({
+      where: {
+        businessId,
+        categoryId,
+        isActive: true,
+      },
+    });
+    if (activeTypeCount > 0) {
+      throw new ConflictException(
+        'This category has active types. Deactivate those types first.',
+      );
+    }
+  }
+  private async ensureTypeCanBeDeactivated(
+    businessId: string,
+    typeId: string,
+  ) {
+    const activeItemCount = await this.prisma.menuItem.count({
+      where: {
+        businessId,
+        typeId,
+        isDeleted: false,
+      },
+    });
+    if (activeItemCount > 0) {
+      throw new ConflictException(
+        'This type has menu items. Move or trash those items before deactivating it.',
+      );
+    }
+  }
+  private async ensureMenuItemParentsAreActive(
+    businessId: string,
+    departmentId: string,
+    categoryId: string,
+    typeId?: string | null,
+  ) {
+    const department = await this.prisma.productionDepartment.findFirst({
+      where: {
+        id: departmentId,
+        businessId,
+        isActive: true,
+      },
+    });
+    if (!department) {
+      throw new NotFoundException('Active production department not found');
+    }
+    const category = await this.prisma.menuCategory.findFirst({
+      where: {
+        id: categoryId,
+        businessId,
+        isActive: true,
+      },
+    });
+    if (!category) {
+      throw new NotFoundException('Active menu category not found');
+    }
+    if (typeId) {
+      const type = await this.prisma.menuType.findFirst({
+        where: {
+          id: typeId,
+          businessId,
+          categoryId,
+          isActive: true,
+        },
+      });
+      if (!type) {
+        throw new NotFoundException('Active menu type not found for selected category');
+      }
+    }
+  }
   private cleanText(value: unknown) {
     return String(value ?? '').trim();
   }
@@ -60,6 +166,24 @@ export class MenuService {
     });
     if (duplicate) {
       throw new ConflictException('Menu category already exists');
+    }
+  }
+  private async ensureUniqueTypeName(
+    businessId: string,
+    categoryId: string,
+    name: string,
+    excludeId?: string,
+  ) {
+    const duplicate = await this.prisma.menuType.findFirst({
+      where: {
+        businessId,
+        categoryId,
+        name,
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+    });
+    if (duplicate) {
+      throw new ConflictException('Menu type already exists in this category');
     }
   }
   private async ensureUniqueItemName(
@@ -174,6 +298,9 @@ export class MenuService {
     if (nextName && nextName !== department.name) {
       await this.ensureUniqueDepartmentName(businessId, nextName, departmentId);
     }
+    if (dto.isActive === false && department.isActive === true) {
+      await this.ensureDepartmentCanBeDeactivated(businessId, departmentId);
+    }
     return this.prisma.productionDepartment.update({
       where: {
         id: departmentId,
@@ -244,6 +371,9 @@ export class MenuService {
     if (nextName && nextName !== category.name) {
       await this.ensureUniqueCategoryName(businessId, nextName, categoryId);
     }
+    if (dto.isActive === false && category.isActive === true) {
+      await this.ensureCategoryCanBeDeactivated(businessId, categoryId);
+    }
     return this.prisma.menuCategory.update({
       where: {
         id: categoryId,
@@ -258,6 +388,117 @@ export class MenuService {
       },
     });
   }
+  async findTypes(businessId: string) {
+    return this.prisma.menuType.findMany({
+      where: {
+        businessId,
+      },
+      include: {
+        category: true,
+      },
+      orderBy: [
+        {
+          category: {
+            sortOrder: 'asc',
+          },
+        },
+        { sortOrder: 'asc' },
+        { name: 'asc' },
+      ],
+    });
+  }
+  async createType(
+    businessId: string,
+    dto: CreateMenuTypeDto,
+  ) {
+    const name = this.cleanText(dto.name);
+    if (!name) {
+      throw new BadRequestException('Menu type name is required');
+    }
+    const category = await this.prisma.menuCategory.findFirst({
+      where: {
+        id: dto.categoryId,
+        businessId,
+        isActive: true,
+      },
+    });
+    if (!category) {
+      throw new NotFoundException('Menu category not found');
+    }
+    await this.ensureUniqueTypeName(businessId, dto.categoryId, name);
+    return this.prisma.menuType.create({
+      data: {
+        businessId,
+        categoryId: dto.categoryId,
+        name,
+        description: dto.description ? this.cleanText(dto.description) : null,
+        sortOrder: dto.sortOrder ?? 0,
+        isActive: dto.isActive ?? true,
+      },
+      include: {
+        category: true,
+      },
+    });
+  }
+  async updateType(
+    businessId: string,
+    typeId: string,
+    dto: UpdateMenuTypeDto,
+  ) {
+    const type = await this.prisma.menuType.findFirst({
+      where: {
+        id: typeId,
+        businessId,
+      },
+    });
+    if (!type) {
+      throw new NotFoundException('Menu type not found');
+    }
+    let nextCategoryId = type.categoryId;
+    if (dto.categoryId !== undefined) {
+      const category = await this.prisma.menuCategory.findFirst({
+        where: {
+          id: dto.categoryId,
+          businessId,
+          isActive: true,
+        },
+      });
+      if (!category) {
+        throw new NotFoundException('Menu category not found');
+      }
+      nextCategoryId = dto.categoryId;
+    }
+    const nextName = dto.name !== undefined ? this.cleanText(dto.name) : undefined;
+    if (nextName !== undefined && !nextName) {
+      throw new BadRequestException('Menu type name is required');
+    }
+    if (
+      nextName &&
+      (nextName !== type.name || nextCategoryId !== type.categoryId)
+    ) {
+      await this.ensureUniqueTypeName(businessId, nextCategoryId, nextName, typeId);
+    }
+    if (dto.isActive === false && type.isActive === true) {
+      await this.ensureTypeCanBeDeactivated(businessId, typeId);
+    }
+    return this.prisma.menuType.update({
+      where: {
+        id: typeId,
+      },
+      data: {
+        ...(dto.categoryId !== undefined ? { categoryId: nextCategoryId } : {}),
+        ...(nextName !== undefined ? { name: nextName } : {}),
+        ...(dto.description !== undefined
+          ? { description: dto.description ? this.cleanText(dto.description) : null }
+          : {}),
+        ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
+        ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
+      },
+      include: {
+        category: true,
+      },
+    });
+  }
   async findTrashedItems(businessId: string) {
     return this.prisma.menuItem.findMany({
       where: {
@@ -267,6 +508,7 @@ export class MenuService {
       include: {
         category: true,
         department: true,
+        type: true,
       },
       orderBy: [
         { updatedAt: 'desc' },
@@ -283,6 +525,7 @@ export class MenuService {
       include: {
         category: true,
         department: true,
+        type: true,
       },
       orderBy: [
         { sortOrder: 'asc' },
@@ -303,10 +546,15 @@ export class MenuService {
         department: {
           isActive: true,
         },
+        OR: [
+          { typeId: null },
+          { type: { isActive: true } },
+        ],
       },
       include: {
         category: true,
         department: true,
+        type: true,
       },
       orderBy: [
         {
@@ -347,12 +595,32 @@ export class MenuService {
     if (!department) {
       throw new NotFoundException('Production department not found');
     }
+    if (dto.typeId) {
+      const type = await this.prisma.menuType.findFirst({
+        where: {
+          id: dto.typeId,
+          businessId,
+          categoryId: dto.categoryId,
+          isActive: true,
+        },
+      });
+      if (!type) {
+        throw new NotFoundException('Menu type not found for selected category');
+      }
+    }
+    await this.ensureMenuItemParentsAreActive(
+      businessId,
+      dto.departmentId,
+      dto.categoryId,
+      dto.typeId,
+    );
     await this.ensureUniqueItemName(businessId, name);
     return this.prisma.menuItem.create({
       data: {
         businessId,
         categoryId: dto.categoryId,
         departmentId: dto.departmentId,
+        typeId: dto.typeId ?? null,
         name,
         description: dto.description ? this.cleanText(dto.description) : null,
         price: new Prisma.Decimal(dto.price),
@@ -371,6 +639,7 @@ export class MenuService {
       include: {
         category: true,
         department: true,
+        type: true,
       },
     });
   }
@@ -413,6 +682,34 @@ export class MenuService {
         throw new NotFoundException('Production department not found');
       }
     }
+    if (dto.typeId !== undefined) {
+      if (dto.typeId) {
+        const categoryId = dto.categoryId ?? item.categoryId;
+        const type = await this.prisma.menuType.findFirst({
+          where: {
+            id: dto.typeId,
+            businessId,
+            categoryId,
+            isActive: true,
+          },
+        });
+        if (!type) {
+          throw new NotFoundException('Menu type not found for selected category');
+        }
+      }
+    }
+    if (
+      dto.departmentId !== undefined ||
+      dto.categoryId !== undefined ||
+      dto.typeId !== undefined
+    ) {
+      await this.ensureMenuItemParentsAreActive(
+        businessId,
+        dto.departmentId ?? item.departmentId,
+        dto.categoryId ?? item.categoryId,
+        dto.typeId !== undefined ? dto.typeId : item.typeId,
+      );
+    }
     const nextName = dto.name !== undefined ? this.cleanText(dto.name) : undefined;
     if (nextName !== undefined && !nextName) {
       throw new BadRequestException('Menu item name is required');
@@ -427,6 +724,7 @@ export class MenuService {
       data: {
         ...(dto.categoryId !== undefined ? { categoryId: dto.categoryId } : {}),
         ...(dto.departmentId !== undefined ? { departmentId: dto.departmentId } : {}),
+        ...(dto.typeId !== undefined ? { typeId: dto.typeId || null } : {}),
         ...(nextName !== undefined ? { name: nextName } : {}),
         ...(dto.description !== undefined
           ? { description: dto.description ? this.cleanText(dto.description) : null }
@@ -453,13 +751,11 @@ export class MenuService {
       include: {
         category: true,
         department: true,
+        type: true,
       },
     });
   }
-  async softDeleteItem(
-    businessId: string,
-    itemId: string,
-  ) {
+async softDeleteItem(businessId: string, itemId: string) {
     const item = await this.prisma.menuItem.findFirst({
       where: {
         id: itemId,
@@ -476,15 +772,17 @@ export class MenuService {
       },
       data: {
         isDeleted: true,
-        showInPOS: false,
         isAvailable: false,
+        showInPOS: false,
+      },
+      include: {
+        category: true,
+        department: true,
+        type: true,
       },
     });
   }
-  async restoreItem(
-    businessId: string,
-    itemId: string,
-  ) {
+async restoreItem(businessId: string, itemId: string) {
     const item = await this.prisma.menuItem.findFirst({
       where: {
         id: itemId,
@@ -495,6 +793,12 @@ export class MenuService {
     if (!item) {
       throw new NotFoundException('Trashed menu item not found');
     }
+    await this.ensureMenuItemParentsAreActive(
+      businessId,
+      item.departmentId,
+      item.categoryId,
+      item.typeId,
+    );
     return this.prisma.menuItem.update({
       where: {
         id: itemId,
@@ -502,11 +806,14 @@ export class MenuService {
       data: {
         isDeleted: false,
         isAvailable: true,
+        showInPOS: false,
       },
       include: {
         category: true,
         department: true,
+        type: true,
       },
     });
   }
+
 }

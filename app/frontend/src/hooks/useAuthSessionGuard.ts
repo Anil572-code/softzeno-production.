@@ -1,6 +1,6 @@
-﻿"use client";
+"use client";
 import { useEffect } from "react";
-import { apiRequest } from "../services/api";
+import { api } from "../services/api";
 import {
   forceLogout,
   getStoredToken,
@@ -23,7 +23,7 @@ export function useAuthSessionGuard(enabled = true) {
       }
       try {
         isChecking = true;
-        await apiRequest("/auth/me");
+        await api.request("/auth/me");
       } catch {
         forceLogout();
       } finally {

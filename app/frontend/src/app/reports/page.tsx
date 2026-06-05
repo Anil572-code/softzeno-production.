@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import {
   AlertTriangle,
   Archive,
@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { apiRequest } from "../../services/api";
+import { api } from "../../services/api";
 type ReportKey =
   | "Overview"
   | "Fiscal / IRD"
@@ -318,10 +318,10 @@ function getOfficialPageForView(view: ReportKey): OfficialPageLink | null {
   }
   if (view === "Fiscal / IRD" || view === "Invoices" || view === "CBMS Sync") {
     return {
-      href: "/billing",
-      label: "Open Billing",
-      description: "Go to billing and fiscal invoice tools.",
-      icon: Receipt,
+      href: "/ird",
+      label: "Open IRD",
+      description: "Go to IRD, fiscal invoices, VAT, and CBMS compliance tools.",
+      icon: ShieldCheck,
     };
   }
   if (view === "Payments" || view === "Cash Drawer") {
@@ -857,13 +857,13 @@ export default function ReportsPage() {
           ledger,
           inventory,
         ] = await Promise.all([
-          apiRequest<ReportOverview>(reportUrl("/reports/overview", rangeMode), { method: "GET" }),
-          apiRequest<TaxInvoiceReport>(reportUrl("/reports/tax-invoices", rangeMode), { method: "GET" }),
-          apiRequest<PaymentReceiptReport>(reportUrl("/reports/payment-receipts", rangeMode), { method: "GET" }),
-          apiRequest<CashSessionReport>(reportUrl("/reports/cash-sessions", rangeMode), { method: "GET" }),
-          apiRequest<CbmsSyncReport>(reportUrl("/reports/cbms-sync-logs", rangeMode), { method: "GET" }),
-          apiRequest<LedgerSummaryReport>(reportUrl("/reports/ledger-summary", rangeMode), { method: "GET" }),
-          apiRequest<InventorySummaryReport>(reportUrl("/reports/inventory-summary", rangeMode), { method: "GET" }),
+          api.request<ReportOverview>(reportUrl("/reports/overview", rangeMode), { method: "GET" }),
+          api.request<TaxInvoiceReport>(reportUrl("/reports/tax-invoices", rangeMode), { method: "GET" }),
+          api.request<PaymentReceiptReport>(reportUrl("/reports/payment-receipts", rangeMode), { method: "GET" }),
+          api.request<CashSessionReport>(reportUrl("/reports/cash-sessions", rangeMode), { method: "GET" }),
+          api.request<CbmsSyncReport>(reportUrl("/reports/cbms-sync-logs", rangeMode), { method: "GET" }),
+          api.request<LedgerSummaryReport>(reportUrl("/reports/ledger-summary", rangeMode), { method: "GET" }),
+          api.request<InventorySummaryReport>(reportUrl("/reports/inventory-summary", rangeMode), { method: "GET" }),
         ]);
         setData({
           overview,
@@ -916,7 +916,7 @@ export default function ReportsPage() {
       if (row.kind === "invoice") {
         setDetailLoading(true);
         try {
-          const response = await apiRequest<TaxInvoiceDetail>(`/reports/tax-invoices/${row.id}`, {
+          const response = await api.request<TaxInvoiceDetail>(`/reports/tax-invoices/${row.id}`, {
             method: "GET",
           });
           setInvoiceDetail(response);
@@ -930,7 +930,7 @@ export default function ReportsPage() {
       if (row.kind === "cash") {
         setDetailLoading(true);
         try {
-          const response = await apiRequest<CashSessionDetail>(`/reports/cash-sessions/${row.id}`, {
+          const response = await api.request<CashSessionDetail>(`/reports/cash-sessions/${row.id}`, {
             method: "GET",
           });
           setCashSessionDetail(response);
@@ -968,14 +968,14 @@ export default function ReportsPage() {
   return (
     <main
       data-softzeno-reports="true"
-      className="box-border h-full max-h-full min-h-0 overflow-hidden bg-transparent px-3 py-2 text-slate-950 dark:text-white md:px-3"
+      className="box-border h-full max-h-full min-h-0 overflow-hidden bg-transparent px-3 py-3 text-slate-950 dark:text-white md:px-4"
     >
-      <section className="mx-auto grid h-full min-h-0 max-w-[1720px] grid-cols-1 gap-3 xl:grid-cols-[238px_minmax(0,1fr)]">
-        <aside className="relative hidden h-full min-h-0 w-[224px] shrink-0 bg-transparent pr-4 xl:sticky xl:top-2 xl:block xl:h-[calc(100%-0.25rem)]">
+      <section className="mx-auto grid h-full min-h-0 max-w-[1720px] grid-cols-1 gap-4 xl:grid-cols-[218px_minmax(0,1fr)]">
+        <aside className="relative hidden h-full min-h-0 w-[206px] shrink-0 bg-transparent pr-3 xl:sticky xl:top-3 xl:block xl:h-[calc(100%-0.5rem)]">
           <div className="absolute right-0 top-1 h-[calc(100%-0.5rem)] w-px bg-gradient-to-b from-transparent via-white/[0.12] to-transparent" />
           <div className="flex h-full min-h-0 flex-col">
-            <div className="mb-4 flex items-center gap-2.5 px-1.5">
-              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl border border-violet-200 bg-violet-600 text-white shadow-[0_10px_24px_rgba(124,58,237,0.22)] dark:border-violet-400/20 dark:bg-violet-500/15">
+            <div className="mb-3 flex items-center gap-2.5 px-1">
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl border border-violet-300/40 bg-violet-600 text-white shadow-[0_12px_30px_rgba(124,58,237,0.22)] dark:border-violet-400/20 dark:bg-violet-500/15">
                 <BarChart3 className="h-5 w-5" />
               </div>
               <div className="min-w-0">
@@ -1003,7 +1003,7 @@ export default function ReportsPage() {
                     }`}
                   >
                     <span
-                      className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${
+                      className={`grid h-7 w-7 shrink-0 place-items-center rounded-xl ${
                         active
                           ? "bg-purple-100 text-purple-600 dark:bg-purple-500/20 dark:text-purple-100"
                           : "bg-slate-100 text-slate-500 group-hover:bg-slate-200 group-hover:text-slate-950 dark:bg-white/[0.04] dark:text-slate-500 dark:group-hover:bg-white/[0.06] dark:group-hover:text-white"
@@ -1011,7 +1011,7 @@ export default function ReportsPage() {
                     >
                       <Icon className="h-4 w-4" />
                     </span>
-                    <span className="block flex-1 whitespace-nowrap text-[12.5px] font-medium leading-none">
+                    <span className="block flex-1 whitespace-nowrap text-[12px] font-semibold leading-none">
                       {item.label}
                     </span>
                     <ChevronRight className="h-3.5 w-3.5 opacity-30" />
@@ -1019,7 +1019,7 @@ export default function ReportsPage() {
                 );
               })}
             </div>
-            <div className="mt-auto rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 dark:border-emerald-500/10 dark:bg-emerald-500/[0.045]">
+            <div className="mt-auto rounded-2xl border border-emerald-300/30 bg-emerald-50/80 px-3 py-2.5 shadow-sm shadow-emerald-100/50 dark:border-emerald-500/10 dark:bg-emerald-500/[0.045] dark:shadow-none">
               <p className="flex items-center justify-center gap-2 text-[10.5px] font-bold text-emerald-700 dark:text-emerald-400">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>IRD-safe report history enabled</span>
@@ -1027,7 +1027,7 @@ export default function ReportsPage() {
             </div>
           </div>
         </aside>
-        <section className="flex min-h-0 min-w-0 flex-col gap-2 overflow-hidden">
+        <section className="flex min-h-0 min-w-0 flex-col gap-3 overflow-hidden">
           <HeaderBar
             view={view}
             eyebrow={activeNav.eyebrow}
@@ -1079,8 +1079,8 @@ export default function ReportsPage() {
               );
             })}
           </div>
-          <div className="grid shrink-0 gap-2 xl:grid-cols-[minmax(0,1fr)_auto]">
-            <label className="flex h-11 min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white/95 px-3 shadow-sm shadow-slate-200/50 dark:border-white/[0.08] dark:bg-black/20 dark:shadow-none">
+          <div className="grid shrink-0 gap-2.5 xl:grid-cols-[minmax(0,1fr)_auto]">
+            <label className="flex h-11 min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white/95 px-3.5 shadow-sm shadow-slate-200/50 transition focus-within:border-violet-300 focus-within:ring-3 focus-within:ring-violet-500/10 dark:border-white/[0.08] dark:bg-white/[0.035] dark:shadow-none dark:focus-within:border-violet-400/30">
               <Search className="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" />
               <input
                 value={query}
@@ -1157,25 +1157,25 @@ function HeaderBar({
   const showFiscalQueue =
     view === "Fiscal / IRD" || view === "Invoices" || view === "CBMS Sync";
   return (
-    <div className="grid shrink-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
+    <div className="grid shrink-0 grid-cols-1 gap-3 rounded-3xl border border-slate-200 bg-white/80 px-4 py-3 shadow-sm shadow-slate-200/60 backdrop-blur-xl dark:border-white/[0.08] dark:bg-white/[0.025] dark:shadow-none lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
       <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-purple-600 dark:text-purple-400">
+        <p className="text-[10px] font-black uppercase tracking-[0.24em] text-purple-600 dark:text-purple-400">
           {eyebrow}
         </p>
-        <h2 className="text-[20px] font-semibold leading-tight text-slate-950 dark:text-white">
+        <h2 className="mt-1 text-[22px] font-black leading-tight text-slate-950 dark:text-white">
           {view}
         </h2>
-        <p className="mt-0.5 max-w-[760px] text-[12.5px] font-medium leading-5 text-slate-500 dark:text-slate-400">
+        <p className="mt-1 max-w-[780px] text-[12.5px] font-semibold leading-5 text-slate-500 dark:text-slate-400">
           {description}
         </p>
       </div>
       <div className="flex min-w-0 justify-start lg:justify-end">
-        <div className="inline-flex max-w-full items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-200 bg-white/80 p-1 shadow-sm shadow-slate-200/60 backdrop-blur-xl dark:border-white/[0.08] dark:bg-white/[0.035] dark:shadow-none">
+        <div className="inline-flex max-w-full items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-200 bg-slate-50/80 p-1 shadow-inner shadow-slate-200/40 dark:border-white/[0.08] dark:bg-black/20 dark:shadow-none">
           <button
             type="button"
             onClick={onRefresh}
             disabled={loading || saving}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-[11.5px] font-bold text-slate-600 transition hover:bg-slate-100 disabled:opacity-60 dark:text-slate-200 dark:hover:bg-white/[0.07]"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[11.5px] font-black text-slate-600 transition hover:bg-white disabled:opacity-60 dark:text-slate-200 dark:hover:bg-white/[0.07]"
           >
             {saving ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1188,7 +1188,7 @@ function HeaderBar({
             <button
               type="button"
               onClick={onFiscalQueue}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500/10 px-2.5 text-[11.5px] font-bold text-emerald-700 transition hover:bg-emerald-500/15 dark:text-emerald-300"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.08] px-3 text-[11.5px] font-black text-emerald-700 transition hover:bg-emerald-500/[0.13] dark:text-emerald-300"
             >
               <Database className="h-3.5 w-3.5" />
               Queue
@@ -1199,7 +1199,7 @@ function HeaderBar({
               type="button"
               onClick={onOpenOfficial}
               title={officialPage.description}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-500/10 px-2.5 text-[11.5px] font-bold text-indigo-700 transition hover:bg-indigo-500/15 dark:text-indigo-300"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-indigo-400/20 bg-indigo-500/[0.08] px-3 text-[11.5px] font-black text-indigo-700 transition hover:bg-indigo-500/[0.13] dark:text-indigo-300"
             >
               <OfficialIcon className="h-3.5 w-3.5" />
               {officialLabel}
@@ -1208,10 +1208,10 @@ function HeaderBar({
           <button
             type="button"
             onClick={onExport}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl bg-purple-600 px-3 text-[11.5px] font-bold text-white shadow-lg shadow-purple-500/25 transition hover:bg-purple-500 dark:shadow-purple-600/20"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-[11.5px] font-black text-white shadow-lg shadow-purple-500/25 transition hover:bg-purple-500 dark:shadow-purple-600/20"
           >
             <Download className="h-3.5 w-3.5" />
-            Export
+            Export JSON
           </button>
         </div>
       </div>
@@ -1589,54 +1589,54 @@ function MetricCard({
       icon: string;
       activeIcon: string;
       label: string;
-      activeBadge: string;
-      activeLine: string;
+      dot: string;
+      line: string;
     }
   > = {
     blue: {
-      card: "border-blue-200/50 bg-white/95 hover:border-blue-300 hover:bg-blue-50/35 dark:border-blue-500/15 dark:bg-[#0d1320] dark:hover:border-blue-400/35 dark:hover:bg-blue-500/[0.06]",
-      activeCard: "border-blue-400 bg-blue-50/90 shadow-blue-200/70 ring-2 ring-blue-500/20 dark:border-blue-400/65 dark:bg-blue-500/[0.16] dark:shadow-none dark:ring-blue-400/20",
-      icon: "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-300",
-      activeIcon: "border-blue-300 bg-blue-600 text-white dark:border-blue-400/50 dark:bg-blue-500 dark:text-white",
-      label: "text-blue-700 dark:text-blue-300",
-      activeBadge: "border-blue-200 bg-blue-100 text-blue-700 dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-200",
-      activeLine: "bg-blue-500",
+      card: "border-sky-400/10 bg-sky-500/[0.035] hover:border-sky-400/25 hover:bg-sky-500/[0.06]",
+      activeCard: "border-sky-400/45 bg-sky-500/[0.11] ring-2 ring-sky-400/15",
+      icon: "border-sky-400/15 bg-sky-500/[0.08] text-sky-300",
+      activeIcon: "border-sky-400/35 bg-sky-500/[0.18] text-sky-200",
+      label: "text-sky-300",
+      dot: "bg-sky-400",
+      line: "from-sky-400/60",
     },
     green: {
-      card: "border-emerald-200/50 bg-white/95 hover:border-emerald-300 hover:bg-emerald-50/35 dark:border-emerald-500/15 dark:bg-[#0d1320] dark:hover:border-emerald-400/35 dark:hover:bg-emerald-500/[0.06]",
-      activeCard: "border-emerald-400 bg-emerald-50/90 shadow-emerald-200/70 ring-2 ring-emerald-500/20 dark:border-emerald-400/65 dark:bg-emerald-500/[0.16] dark:shadow-none dark:ring-emerald-400/20",
-      icon: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300",
-      activeIcon: "border-emerald-300 bg-emerald-600 text-white dark:border-emerald-400/50 dark:bg-emerald-500 dark:text-white",
-      label: "text-emerald-700 dark:text-emerald-300",
-      activeBadge: "border-emerald-200 bg-emerald-100 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/15 dark:text-emerald-200",
-      activeLine: "bg-emerald-500",
+      card: "border-emerald-400/10 bg-emerald-500/[0.035] hover:border-emerald-400/25 hover:bg-emerald-500/[0.06]",
+      activeCard: "border-emerald-400/45 bg-emerald-500/[0.11] ring-2 ring-emerald-400/15",
+      icon: "border-emerald-400/15 bg-emerald-500/[0.08] text-emerald-300",
+      activeIcon: "border-emerald-400/35 bg-emerald-500/[0.18] text-emerald-200",
+      label: "text-emerald-300",
+      dot: "bg-emerald-400",
+      line: "from-emerald-400/60",
     },
     amber: {
-      card: "border-amber-200/50 bg-white/95 hover:border-amber-300 hover:bg-amber-50/35 dark:border-amber-500/15 dark:bg-[#0d1320] dark:hover:border-amber-400/35 dark:hover:bg-amber-500/[0.06]",
-      activeCard: "border-amber-400 bg-amber-50/90 shadow-amber-200/70 ring-2 ring-amber-500/20 dark:border-amber-400/65 dark:bg-amber-500/[0.16] dark:shadow-none dark:ring-amber-400/20",
-      icon: "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300",
-      activeIcon: "border-amber-300 bg-amber-500 text-white dark:border-amber-400/50 dark:bg-amber-500 dark:text-white",
-      label: "text-amber-700 dark:text-amber-300",
-      activeBadge: "border-amber-200 bg-amber-100 text-amber-700 dark:border-amber-400/25 dark:bg-amber-500/15 dark:text-amber-200",
-      activeLine: "bg-amber-500",
+      card: "border-amber-400/10 bg-amber-500/[0.035] hover:border-amber-400/25 hover:bg-amber-500/[0.06]",
+      activeCard: "border-amber-400/45 bg-amber-500/[0.11] ring-2 ring-amber-400/15",
+      icon: "border-amber-400/15 bg-amber-500/[0.08] text-amber-300",
+      activeIcon: "border-amber-400/35 bg-amber-500/[0.18] text-amber-200",
+      label: "text-amber-300",
+      dot: "bg-amber-400",
+      line: "from-amber-400/60",
     },
     red: {
-      card: "border-rose-200/50 bg-white/95 hover:border-rose-300 hover:bg-rose-50/35 dark:border-rose-500/15 dark:bg-[#0d1320] dark:hover:border-rose-400/35 dark:hover:bg-rose-500/[0.06]",
-      activeCard: "border-rose-400 bg-rose-50/90 shadow-rose-200/70 ring-2 ring-rose-500/20 dark:border-rose-400/65 dark:bg-rose-500/[0.16] dark:shadow-none dark:ring-rose-400/20",
-      icon: "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300",
-      activeIcon: "border-rose-300 bg-rose-600 text-white dark:border-rose-400/50 dark:bg-rose-500 dark:text-white",
-      label: "text-rose-700 dark:text-rose-300",
-      activeBadge: "border-rose-200 bg-rose-100 text-rose-700 dark:border-rose-400/25 dark:bg-rose-500/15 dark:text-rose-200",
-      activeLine: "bg-rose-500",
+      card: "border-rose-400/10 bg-rose-500/[0.035] hover:border-rose-400/25 hover:bg-rose-500/[0.06]",
+      activeCard: "border-rose-400/45 bg-rose-500/[0.11] ring-2 ring-rose-400/15",
+      icon: "border-rose-400/15 bg-rose-500/[0.08] text-rose-300",
+      activeIcon: "border-rose-400/35 bg-rose-500/[0.18] text-rose-200",
+      label: "text-rose-300",
+      dot: "bg-rose-400",
+      line: "from-rose-400/60",
     },
     purple: {
-      card: "border-purple-200/50 bg-white/95 hover:border-purple-300 hover:bg-purple-50/35 dark:border-purple-500/15 dark:bg-[#0d1320] dark:hover:border-purple-400/35 dark:hover:bg-purple-500/[0.06]",
-      activeCard: "border-purple-400 bg-purple-50/90 shadow-purple-200/70 ring-2 ring-purple-500/20 dark:border-purple-400/65 dark:bg-purple-500/[0.16] dark:shadow-none dark:ring-purple-400/20",
-      icon: "border-purple-200 bg-purple-50 text-purple-700 dark:border-purple-500/20 dark:bg-purple-500/10 dark:text-purple-300",
-      activeIcon: "border-purple-300 bg-purple-600 text-white dark:border-purple-400/50 dark:bg-purple-500 dark:text-white",
-      label: "text-purple-700 dark:text-purple-300",
-      activeBadge: "border-purple-200 bg-purple-100 text-purple-700 dark:border-purple-400/25 dark:bg-purple-500/15 dark:text-purple-200",
-      activeLine: "bg-purple-500",
+      card: "border-violet-400/10 bg-violet-500/[0.035] hover:border-violet-400/25 hover:bg-violet-500/[0.06]",
+      activeCard: "border-violet-400/45 bg-violet-500/[0.11] ring-2 ring-violet-400/15",
+      icon: "border-violet-400/15 bg-violet-500/[0.08] text-violet-300",
+      activeIcon: "border-violet-400/35 bg-violet-500/[0.18] text-violet-200",
+      label: "text-violet-300",
+      dot: "bg-violet-400",
+      line: "from-violet-400/60",
     },
   };
   const styles = toneMap[tone] ?? toneMap.blue;
@@ -1644,14 +1644,12 @@ function MetricCard({
     <button
       type="button"
       onClick={onClick}
-      className={`group relative min-h-[96px] overflow-hidden rounded-xl border p-3 text-left shadow-sm shadow-slate-200/60 transition hover:-translate-y-0.5 hover:shadow-md dark:shadow-none ${
+      className={`group relative min-h-[92px] overflow-hidden rounded-2xl border p-3.5 text-left transition duration-200 hover:-translate-y-0.5 active:scale-[0.99] ${
         active ? styles.activeCard : styles.card
       }`}
     >
       <span
-        className={`absolute inset-x-3 bottom-0 h-[3px] rounded-t-full transition ${
-          active ? styles.activeLine : "bg-transparent"
-        }`}
+        className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r ${styles.line} via-white/20 to-transparent opacity-70`}
       />
       <div className="flex items-start justify-between gap-3">
         <div
@@ -1661,30 +1659,34 @@ function MetricCard({
         >
           <Icon className="h-5 w-5" />
         </div>
-        <div className="flex flex-col items-end gap-1">
-          <p className="text-[13px] font-bold text-slate-950 dark:text-white">
+        <div className="min-w-0 text-right">
+          <p className="truncate text-[17px] font-black leading-none text-slate-950 dark:text-white">
             {value}
           </p>
           {active ? (
-            <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${styles.activeBadge}`}>
+            <span className="mt-1.5 inline-flex rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-black text-white/65">
               Active
             </span>
           ) : null}
         </div>
       </div>
-      <p
-        className={`mt-3 text-[10.5px] font-bold uppercase tracking-[0.22em] transition ${
-          active ? styles.label : "text-slate-400 dark:text-slate-500"
-        }`}
-      >
-        {label}
-      </p>
-      <p className="mt-1 text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
-        {hint}
-      </p>
+      <div className="mt-3">
+        <p
+          className={`text-[10.5px] font-black uppercase tracking-[0.22em] ${
+            active ? styles.label : "text-slate-400 dark:text-white/35"
+          }`}
+        >
+          {label}
+        </p>
+        <p className="mt-1 line-clamp-1 text-[12px] font-semibold text-slate-500 dark:text-white/38">
+          {hint}
+        </p>
+      </div>
+      <span className={`absolute bottom-3 right-3 h-1.5 w-1.5 rounded-full ${styles.dot}`} />
     </button>
   );
-}function ReportTable({
+}
+function ReportTable({
   loading,
   view,
   data,
@@ -1721,7 +1723,7 @@ function MetricCard({
     );
   }
   return (
-    <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-sm shadow-slate-200/70 dark:border-white/[0.08] dark:bg-black/10 dark:shadow-none">
+    <div className="min-h-0 flex-1 overflow-hidden rounded-2xl border border-slate-200 bg-white/95 shadow-sm shadow-slate-200/70 dark:border-white/[0.08] dark:bg-white/[0.025] dark:shadow-none">
       <div className="flex shrink-0 flex-col gap-2 border-b border-slate-200 px-3 py-2 dark:border-white/[0.08] sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-[10.5px] font-bold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-500">

@@ -5,7 +5,7 @@ import { getNavigationForRole } from "../../constants/navigation";
 import { useAuth } from "../../hooks/useAuth";
 import { NavIcon } from "./nav-icon";
 export function MobileBottomNav() {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "";
   const { user } = useAuth();
   const items = getNavigationForRole(user?.role).slice(0, 5);
   return (

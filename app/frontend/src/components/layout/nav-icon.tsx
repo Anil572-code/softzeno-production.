@@ -1,7 +1,5 @@
 ﻿import { BookOpenText,
   BarChart3,
-  Beer,
-  ChefHat,
   ClipboardList,
   CreditCard,
   FileText,
@@ -14,6 +12,7 @@
   Utensils,
   Warehouse,
   WalletCards,
+  ShieldCheck,
 } from "lucide-react";
 import type { NavigationIconKey } from "../../constants/navigation";
 type Props = {
@@ -26,10 +25,9 @@ export function NavIcon({ iconKey, size = 18 }: Props) {
     pos: <ShoppingCart size={size} />,
     tables: <Table2 size={size} />,
     orders: <ClipboardList size={size} />,
-    kitchen: <ChefHat size={size} />,
-    bar: <Beer size={size} />,
     menu: <Utensils size={size} />,
     billing: <ReceiptText size={size} />,
+    ird: <ShieldCheck size={size} />,
     reports: <BarChart3 size={size} />,
     settings: <Settings size={size} />,
     inventory: <Warehouse size={size} />,
@@ -38,4 +36,6 @@ export function NavIcon({ iconKey, size = 18 }: Props) {
   };
   return icons[iconKey] ?? <Home size={size} />;
 }
+
+
 

@@ -8,7 +8,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { FormEvent, useMemo, useState } from "react";
-import { apiRequest } from "../../../services/api";
+import { api } from "../../../services/api";
 import { AppModal } from "../../../components/ui/app-modal";
 import { AreaGroup, FloorCanvasSize } from "./table-types";
 function normalizeFloorCanvasSize(value: unknown): FloorCanvasSize {
@@ -96,10 +96,10 @@ export function AreaManager({
   }, [areas, editingAreaId]);
   const activeCanvasLabel = useMemo(() => {
     if (canvasSize === "custom") {
-      return `Custom · ${customWidth}×${customHeight}`;
+      return `Custom Â· ${customWidth}Ã—${customHeight}`;
     }
     const preset = CANVAS_PRESETS[canvasSize];
-    return `${preset.label} · ${preset.width}×${preset.height}`;
+    return `${preset.label} Â· ${preset.width}Ã—${preset.height}`;
   }, [canvasSize, customHeight, customWidth]);
   function openManager() {
     setIsOpen(true);
@@ -172,7 +172,7 @@ export function AreaManager({
       setError("");
       const canvasPayload = buildCanvasPayload();
       if (editingArea) {
-        await apiRequest(`/floor-areas/${editingArea.id}`, {
+        await api.request(`/floor-areas/${editingArea.id}`, {
           method: "PATCH",
           body: JSON.stringify({
             name: cleanName,
@@ -182,7 +182,7 @@ export function AreaManager({
         await onRefresh();
         return;
       }
-      const createdArea = await apiRequest<{ id: string; name: string }>(
+      const createdArea = await api.request<{ id: string; name: string }>(
         "/floor-areas",
         {
           method: "POST",
@@ -191,7 +191,7 @@ export function AreaManager({
           }),
         },
       );
-      await apiRequest(`/floor-areas/${createdArea.id}`, {
+      await api.request(`/floor-areas/${createdArea.id}`, {
         method: "PATCH",
         body: JSON.stringify(canvasPayload),
       });
@@ -218,7 +218,7 @@ export function AreaManager({
     try {
       setIsSaving(true);
       setError("");
-      await apiRequest(`/floor-areas/${area.id}`, {
+      await api.request(`/floor-areas/${area.id}`, {
         method: "DELETE",
       });
       const nextArea = areas.find((item) => item.id !== area.id);
@@ -316,7 +316,7 @@ export function AreaManager({
                               {area.tables.length === 1 ? "" : "s"}
                             </span>
                             <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-white/50">
-                              {label} · {areaCanvas.canvasWidth}×
+                              {label} Â· {areaCanvas.canvasWidth}Ã—
                               {areaCanvas.canvasHeight}
                             </span>
                           </span>
@@ -403,7 +403,7 @@ export function AreaManager({
                       {preset.label}
                     </span>
                     <span className="mt-0.5 block text-[10.5px] font-semibold text-white/40">
-                      {preset.width}×{preset.height}
+                      {preset.width}Ã—{preset.height}
                     </span>
                   </button>
                 ))}

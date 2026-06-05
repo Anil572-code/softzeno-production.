@@ -1,4 +1,4 @@
-﻿import {
+import {
   AUTH_TOKEN_KEY,
   AUTH_USER_KEY,
   forceLogout,
@@ -386,6 +386,11 @@ export type LedgerFollowUpInput = {
   contactedAt?: string;
   incrementReminder?: boolean;
   note?: string;
+  allocations?: Array<{
+    entryId?: string;
+    invoiceId?: string;
+    amount?: number | string;
+  }>;
 };
 export type ManualLedgerAdjustmentInput = {
   accountId?: string;
@@ -403,9 +408,74 @@ export type CollectLedgerPaymentInput = {
   provider?: string;
   bankName?: string;
   note?: string;
+  allocations?: Array<{
+    entryId?: string;
+    invoiceId?: string;
+    amount?: number | string;
+  }>;
 };
 export type SupplierLedgerPaymentInput = CollectLedgerPaymentInput;
-export const api = {
+export type IrdRangeMode = "today" | "thisWeek" | "thisMonth" | "30days" | "custom";
+export type IrdReportQuery = {
+  range?: IrdRangeMode;
+  from?: string;
+  to?: string;
+  search?: string;
+  status?: string;
+  limit?: number;
+  take?: number;
+};
+export type IrdOverviewResponse = {
+  range: {
+    mode?: string;
+    from: string;
+    to: string;
+  };
+  business?: Record<string, unknown> | null;
+  fiscal?: Record<string, unknown>;
+  totals: {
+    invoiceCount: number;
+    finalizedCount: number;
+    voidedCount: number;
+    taxableSales: number;
+    nonTaxableSales: number;
+    vatTotal: number;
+    discountTotal: number;
+    grandTotal: number;
+  };
+  cbms: {
+    pending: number;
+    success: number;
+    failed: number;
+    skipped: number;
+    total: number;
+  };
+  latestInvoices?: Array<Record<string, unknown>>;
+};
+export type IrdTaxInvoiceReportResponse = {
+  items: Array<Record<string, unknown>>;
+};
+export type IrdCbmsSyncReportResponse = {
+  items: Array<Record<string, unknown>>;
+};
+export type IrdVoidReviewResponse = {
+  items: Array<Record<string, unknown>>;
+};
+function buildIrdReportQuery(params?: IrdReportQuery & Record<string, unknown>) {
+  const searchParams = new URLSearchParams();
+  if (params?.range) searchParams.set("range", String(params.range));
+  if (params?.from) searchParams.set("from", String(params.from));
+  if (params?.to) searchParams.set("to", String(params.to));
+  if (params?.search) searchParams.set("search", String(params.search));
+  if (params?.status) searchParams.set("status", String(params.status));
+  const limit = params?.limit ?? params?.take;
+  if (limit) searchParams.set("limit", String(limit));
+  const query = searchParams.toString();
+  return query ? `?${query}` : "";
+}export const api = {
+  request<T = unknown>(path: string, options: RequestInit = {}) {
+    return apiRequest<T>(path, options);
+  },
   login(email: string, password: string) {
     return apiRequest<LoginResponse>("/auth/login", {
       method: "POST",
@@ -416,6 +486,30 @@ export const api = {
     return apiRequest<AuthUser>("/auth/me", {
       method: "GET",
     });
+  },
+  irdOverview(params?: IrdReportQuery) {
+    return apiRequest<IrdOverviewResponse>(
+      `/ird/overview${buildIrdReportQuery(params)}`,
+      {
+        method: "GET",
+      },
+    );
+  },
+  irdTaxInvoices(params?: IrdReportQuery) {
+    return apiRequest<IrdTaxInvoiceReportResponse>(
+      `/ird/tax-invoices${buildIrdReportQuery(params)}`,
+      {
+        method: "GET",
+      },
+    );
+  },
+  irdCbmsSyncLogs(params?: IrdReportQuery) {
+    return apiRequest<IrdCbmsSyncReportResponse>(
+      `/ird/cbms-queue${buildIrdReportQuery(params)}`,
+      {
+        method: "GET",
+      },
+    );
   },
   logout() {
     authStorage.clear();
@@ -806,6 +900,346 @@ export const api = {
     }>(`/ledger/entries/${id}/void`, {
       method: "POST",
       body: JSON.stringify({ reason }),
+    });
+  },
+
+  /* =========================================================
+     POS / Tables / Orders
+  ========================================================= */
+  posFloorAreas<T = unknown>() {
+    return apiRequest<T>("/floor-areas", {
+      method: "GET",
+    });
+  },
+  posTables<T = unknown>() {
+    return apiRequest<T>("/tables", {
+      method: "GET",
+    });
+  },
+  posTodayReservations<T = unknown>() {
+    return apiRequest<T>("/tables/reservations/today", {
+      method: "GET",
+    });
+  },
+  createTableReservation<T = unknown>(
+    tableId: string,
+    payload: Record<string, unknown>,
+  ) {
+    return apiRequest<T>(`/tables/${encodeURIComponent(tableId)}/reservations`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  updateTableReservation<T = unknown>(
+    reservationId: string,
+    payload: Record<string, unknown>,
+  ) {
+    return apiRequest<T>(`/tables/reservations/${encodeURIComponent(reservationId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+  cancelTableReservation<T = unknown>(reservationId: string) {
+    return apiRequest<T>(`/tables/reservations/${encodeURIComponent(reservationId)}/cancel`, {
+      method: "PATCH",
+    });
+  },
+  posMenuItems<T = unknown>() {
+    return apiRequest<T>("/menu/pos-items", {
+      method: "GET",
+    });
+  },
+  openOrders<T = unknown>() {
+    return apiRequest<T>("/orders/open", {
+      method: "GET",
+    });
+  },
+  getOrder<T = unknown>(orderId: string) {
+    return apiRequest<T>(`/orders/${encodeURIComponent(orderId)}`, {
+      method: "GET",
+    });
+  },
+  createOrder<T = unknown>(payload: Record<string, unknown>) {
+    return apiRequest<T>("/orders", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  addOrderItem<T = unknown>(
+    orderId: string,
+    payload: Record<string, unknown>,
+  ) {
+    return apiRequest<T>(`/orders/${encodeURIComponent(orderId)}/items`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  updateOrderItem<T = unknown>(
+    orderId: string,
+    itemId: string,
+    payload: Record<string, unknown>,
+  ) {
+    return apiRequest<T>(
+      `/orders/${encodeURIComponent(orderId)}/items/${encodeURIComponent(itemId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+  removePendingOrderItem<T = unknown>(orderId: string, itemId: string) {
+    return apiRequest<T>(
+      `/orders/${encodeURIComponent(orderId)}/items/${encodeURIComponent(itemId)}`,
+      {
+        method: "DELETE",
+      },
+    );
+  },
+  addCustomOrderItem<T = unknown>(
+    orderId: string,
+    payload: Record<string, unknown>,
+  ) {
+    return apiRequest<T>(`/orders/${encodeURIComponent(orderId)}/custom-items`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  sendOrderToProduction<T = unknown>(orderId: string) {
+    return apiRequest<T>(`/orders/${encodeURIComponent(orderId)}/send-to-production`, {
+      method: "POST",
+    });
+  },
+  voidPlacedOrderItemsBulk<T = unknown>(
+    orderId: string,
+    payload: {
+      items: Array<{ orderItemId: string; quantity: number }>;
+      reason: string;
+      note?: string;
+    },
+  ) {
+    return apiRequest<T>(`/orders/${encodeURIComponent(orderId)}/items/void-bulk`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  getOrderControlSettings<T = unknown>() {
+    return apiRequest<T>("/orders/control-settings", {
+      method: "GET",
+    });
+  },
+  updateOrderControlSettings<T = unknown>(payload: Record<string, unknown>) {
+    return apiRequest<T>("/orders/control-settings", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+  updateTableStatus<T = unknown>(
+    tableId: string,
+    payload: Record<string, unknown>,
+  ) {
+    return apiRequest<T>(`/tables/${encodeURIComponent(tableId)}/status`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+  updateTable<T = unknown>(
+    tableId: string,
+    payload: Record<string, unknown>,
+  ) {
+    return apiRequest<T>(`/tables/${encodeURIComponent(tableId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+  invoiceRegisterDetail<T = unknown>(invoiceId: string) {
+    return apiRequest<T>(
+      `/reports/tax-invoices/${encodeURIComponent(invoiceId)}`,
+      {
+        method: "GET",
+      },
+    );
+  },
+  taxInvoiceDetail<T = unknown>(invoiceId: string) {
+    return apiRequest<T>(
+      `/reports/tax-invoices/${encodeURIComponent(invoiceId)}`,
+      {
+        method: "GET",
+      },
+    );
+  },
+  /* =========================================================
+     POS Billing
+  ========================================================= */
+  billingPreview<T = unknown>(orderId: string) {
+    return apiRequest<T>(`/billing/orders/${encodeURIComponent(orderId)}/preview`, {
+method: "GET",
+    });
+  },
+  printRegularBill<T = unknown>(orderId: string) {
+    return apiRequest<T>(
+      `/billing/orders/${encodeURIComponent(orderId)}/print-regular-bill`,
+      {
+        method: "POST",
+      },
+    );
+  },
+  payOrder<T = unknown>(
+    orderId: string,
+    payload: Record<string, unknown>,
+  ) {
+    return apiRequest<T>(`/billing/orders/${encodeURIComponent(orderId)}/pay`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  finalizeBill<T = unknown>(orderId: string, payload?: Record<string, unknown>) {
+    return apiRequest<T>(
+      `/billing/orders/${encodeURIComponent(orderId)}/finalize-bill`,
+      {
+        method: "POST",
+        body: payload ? JSON.stringify(payload) : undefined,
+      },
+    );
+  },
+  settleBill<T = unknown>(orderId: string, payload: Record<string, unknown>) {
+    return apiRequest<T>(
+      `/billing/orders/${encodeURIComponent(orderId)}/settle`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+  createFinalTaxInvoice<T = unknown>(payload: Record<string, unknown>) {
+    return apiRequest<T>("/billing/final-tax-invoice", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  invoiceByOrder<T = unknown>(orderId: string) {
+    return apiRequest<T>(
+      `/billing/invoices/by-order/${encodeURIComponent(orderId)}`,
+      {
+        method: "GET",
+      },
+    );
+  },
+  invoiceDetail<T = unknown>(invoiceId: string) {
+    return apiRequest<T>(
+      `/billing/invoices/${encodeURIComponent(invoiceId)}`,
+      {
+        method: "GET",
+      },
+    );
+  },
+  printFinalInvoice<T = unknown>(invoiceId: string) {
+    return apiRequest<T>(
+      `/billing/invoices/${encodeURIComponent(invoiceId)}/print`,
+      {
+        method: "POST",
+      },
+    );
+  },
+
+  printProvisionalBill<T = unknown>(orderId: string) {
+    return apiRequest<T>(`/billing/orders/${orderId}/print-provisional-bill`, {
+      method: "POST",
+    });
+  },
+  /* =========================================================
+     Menu API
+  ========================================================= */
+  menuDepartments<T = unknown>() {
+    return apiRequest<T>("/menu/departments", {
+      method: "GET",
+    });
+  },
+  menuEnsureDepartments<T = unknown>() {
+    return apiRequest<T>("/menu/departments/ensure-defaults", {
+      method: "POST",
+    });
+  },
+  menuCategories<T = unknown>() {
+    return apiRequest<T>("/menu/categories", {
+      method: "GET",
+    });
+  },
+  menuTypes<T = unknown>() {
+    return apiRequest<T>("/menu/types", {
+      method: "GET",
+    });
+  },
+  menuItems<T = unknown>() {
+    return apiRequest<T>("/menu/items", {
+      method: "GET",
+    });
+  },
+  menuTrashedItems<T = unknown>() {
+    return apiRequest<T>("/menu/items/trash", {
+      method: "GET",
+    });
+  },
+  menuRecipes<T = unknown>() {
+    return apiRequest<T>("/inventory/recipes", {
+      method: "GET",
+    });
+  },
+  createMenuDepartment<T = unknown>(payload: unknown) {
+    return apiRequest<T>("/menu/departments", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  updateMenuDepartment<T = unknown>(id: string, payload: unknown) {
+    return apiRequest<T>(`/menu/departments/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+  createMenuCategory<T = unknown>(payload: unknown) {
+    return apiRequest<T>("/menu/categories", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  updateMenuCategory<T = unknown>(id: string, payload: unknown) {
+    return apiRequest<T>(`/menu/categories/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+  createMenuType<T = unknown>(payload: unknown) {
+    return apiRequest<T>("/menu/types", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  updateMenuType<T = unknown>(id: string, payload: unknown) {
+    return apiRequest<T>(`/menu/types/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+  createMenuItem<T = unknown>(payload: unknown) {
+    return apiRequest<T>("/menu/items", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  updateMenuItem<T = unknown>(id: string, payload: unknown) {
+    return apiRequest<T>(`/menu/items/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+  deleteMenuItem<T = unknown>(id: string) {
+    return apiRequest<T>(`/menu/items/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  },
+  restoreMenuItem<T = unknown>(id: string) {
+    return apiRequest<T>(`/menu/items/${encodeURIComponent(id)}/restore`, {
+      method: "PATCH",
     });
   },
 };

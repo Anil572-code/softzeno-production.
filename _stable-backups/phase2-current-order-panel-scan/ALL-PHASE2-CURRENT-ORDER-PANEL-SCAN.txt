@@ -1,0 +1,3958 @@
+
+
+==================== 01-current-order-panel-boundary.txt ====================
+
+
+  app\frontend\src\app\pos\page.tsx:2417:      />
+  app\frontend\src\app\pos\page.tsx:2418:    </>
+  app\frontend\src\app\pos\page.tsx:2419:  ) : (
+  app\frontend\src\app\pos\page.tsx:2420:    <OrderPortal
+> app\frontend\src\app\pos\page.tsx:2421:      
+activeOrder={activeOrder}
+  app\frontend\src\app\pos\page.tsx:2422:      
+itemSearchRef={itemSearchRef}
+  app\frontend\src\app\pos\page.tsx:2423:      
+itemSearch={itemSearch}
+  app\frontend\src\app\pos\page.tsx:2424:      
+setItemSearch={setItemSearch}
+  app\frontend\src\app\pos\page.tsx:2425:      
+isItemDropdownOpen={isItemDropdownOpen}
+  app\frontend\src\app\pos\page.tsx:2426:      
+setIsItemDropdownOpen={setIsItemDropdownOpen}
+  app\frontend\src\app\pos\page.tsx:2427:      
+dropdownItems={dropdownItems}
+  app\frontend\src\app\pos\page.tsx:2428:      
+menuError={menuError}
+  app\frontend\src\app\pos\page.tsx:2429:      
+addItem={addItem}
+  app\frontend\src\app\pos\page.tsx:2430:      
+openCustomItem={() => setIsCustomItemOpen(true)}
+  app\frontend\src\app\pos\page.tsx:2431:      
+adminLogs={adminLogs}
+  app\frontend\src\app\pos\page.tsx:2432:      
+closeOrderView={closeOrderView}
+  app\frontend\src\app\pos\page.tsx:2433:      
+canOpenBilling={canOpenBilling}
+  app\frontend\src\app\pos\page.tsx:2451:</main>
+  app\frontend\src\app\pos\page.tsx:2452:        </div>
+  app\frontend\src\app\pos\page.tsx:2453:
+  app\frontend\src\app\pos\page.tsx:2454:        <aside 
+className="fixed bottom-6 right-6 top-[88px] z-40 hidden 
+w-[390px] flex-col overflow-hidden rounded-xl border 
+border-slate-200 bg-white text-slate-950 shadow-2xl 
+shadow-slate-300/60 dark:border-white/[0.07] 
+dark:bg-[#0d1117] dark:text-white dark:shadow-black/40 
+xl:flex">
+> app\frontend\src\app\pos\page.tsx:2455:          
+<CurrentOrderPanel
+> app\frontend\src\app\pos\page.tsx:2456:            
+activeOrder={activeOrder}
+> app\frontend\src\app\pos\page.tsx:2457:            
+previewTable={selectedTablePreview}
+  app\frontend\src\app\pos\page.tsx:2458:                    
+    canSendKOT={canSendKOT}
+  app\frontend\src\app\pos\page.tsx:2459:            
+isSendingKOT={isSendingKOT}
+  app\frontend\src\app\pos\page.tsx:2460:            
+canOpenBilling={canOpenBilling}
+  app\frontend\src\app\pos\page.tsx:2461:            
+onStartOrderFromPreview={() => {
+  app\frontend\src\app\pos\page.tsx:2462:              if 
+(selectedTablePreview) selectTable(selectedTablePreview);
+  app\frontend\src\app\pos\page.tsx:2463:            }}
+  app\frontend\src\app\pos\page.tsx:2464:            
+onSendKOT={() => setIsSendOrderConfirmOpen(true)}
+  app\frontend\src\app\pos\page.tsx:2465:            
+onOpenBilling={openBillingFromFreshBackend}
+  app\frontend\src\app\pos\page.tsx:2466:            
+onOpenVoidItems={openVoidItemsPortal}
+  app\frontend\src\app\pos\page.tsx:2467:            
+onOpenReserveTable={() => {
+  app\frontend\src\app\pos\page.tsx:2468:              if 
+(selectedTablePreview) 
+openReserveTable(selectedTablePreview);
+  app\frontend\src\app\pos\page.tsx:2469:            }}
+  app\frontend\src\app\pos\page.tsx:2479:        </aside>
+  app\frontend\src\app\pos\page.tsx:2480:      </div>
+  app\frontend\src\app\pos\page.tsx:2481:{isSendOrderConfirmO
+pen && activeOrder && (
+  app\frontend\src\app\pos\page.tsx:2482:        
+<SendOrderConfirmModal
+> app\frontend\src\app\pos\page.tsx:2483:          
+activeOrder={activeOrder}
+  app\frontend\src\app\pos\page.tsx:2484:          
+isSending={isSendingKOT}
+  app\frontend\src\app\pos\page.tsx:2485:          
+onClose={() => {
+  app\frontend\src\app\pos\page.tsx:2486:            if 
+(!isSendingKOT) setIsSendOrderConfirmOpen(false);
+  app\frontend\src\app\pos\page.tsx:2487:          }}
+  app\frontend\src\app\pos\page.tsx:2488:          
+onConfirm={sendKOT}
+  app\frontend\src\app\pos\page.tsx:2489:        />
+  app\frontend\src\app\pos\page.tsx:2490:      )}
+  app\frontend\src\app\pos\page.tsx:2491:      
+{isBillingOpen && activeOrder && (
+  app\frontend\src\app\pos\page.tsx:2492:
+  app\frontend\src\app\pos\page.tsx:2493:        
+<BillingPortalComponent
+  app\frontend\src\app\pos\page.tsx:2494:          
+portalMode={billingPortalMode}
+  app\frontend\src\app\pos\page.tsx:2495:          
+activeOrder={{ ...activeOrder, placedItems: 
+billablePlacedItems }}
+  app\frontend\src\app\pos\page.tsx:2614:        />
+  app\frontend\src\app\pos\page.tsx:2615:      )}
+  app\frontend\src\app\pos\page.tsx:2616:      
+{isVoidPortalOpen && activeOrder && (
+  app\frontend\src\app\pos\page.tsx:2617:        
+<VoidPlacedItemsPortal
+> app\frontend\src\app\pos\page.tsx:2618:          
+activeOrder={activeOrder}
+  app\frontend\src\app\pos\page.tsx:2619:          
+selections={voidSelections}
+  app\frontend\src\app\pos\page.tsx:2620:          
+setSelections={setVoidSelections}
+  app\frontend\src\app\pos\page.tsx:2621:          
+note={voidNote}
+  app\frontend\src\app\pos\page.tsx:2622:          
+setNote={setVoidNote}
+  app\frontend\src\app\pos\page.tsx:2623:          
+error={voidError}
+  app\frontend\src\app\pos\page.tsx:2624:          
+isSaving={isVoidingPlacedItem}
+  app\frontend\src\app\pos\page.tsx:2625:          
+onClose={closeVoidPlacedItemModal}
+  app\frontend\src\app\pos\page.tsx:2626:          
+onConfirm={confirmVoidPlacedItem}
+  app\frontend\src\app\pos\page.tsx:2627:        />
+  app\frontend\src\app\pos\page.tsx:2628:      )}
+  app\frontend\src\app\pos\page.tsx:2629:    </div>
+  app\frontend\src\app\pos\page.tsx:2630:  );
+  app\frontend\src\app\pos\page.tsx:3650:      </button>
+  app\frontend\src\app\pos\page.tsx:3651:    </div>
+  app\frontend\src\app\pos\page.tsx:3652:  );
+  app\frontend\src\app\pos\page.tsx:3653:}
+> app\frontend\src\app\pos\page.tsx:3654:function 
+CurrentOrderPanel({
+  app\frontend\src\app\pos\page.tsx:3655:  activeOrder,
+  app\frontend\src\app\pos\page.tsx:3656:  previewTable,
+  app\frontend\src\app\pos\page.tsx:3657:  canSendKOT,
+  app\frontend\src\app\pos\page.tsx:3658:  isSendingKOT,
+  app\frontend\src\app\pos\page.tsx:3659:  canOpenBilling,
+  app\frontend\src\app\pos\page.tsx:3660:  
+onStartOrderFromPreview,
+  app\frontend\src\app\pos\page.tsx:3661:  onSendKOT,
+  app\frontend\src\app\pos\page.tsx:3662:  onOpenBilling,
+  app\frontend\src\app\pos\page.tsx:3663:  onOpenVoidItems,
+  app\frontend\src\app\pos\page.tsx:3664:  
+onOpenReserveTable,
+  app\frontend\src\app\pos\page.tsx:3665:  
+onCancelReservation,
+  app\frontend\src\app\pos\page.tsx:3666:  
+changeUnplacedQuantity,
+  app\frontend\src\app\pos\page.tsx:3957:      </div>
+  app\frontend\src\app\pos\page.tsx:3958:    </div>
+  app\frontend\src\app\pos\page.tsx:3959:  );
+  app\frontend\src\app\pos\page.tsx:3960:}
+> app\frontend\src\app\pos\page.tsx:3961:function 
+PlacedOrderList({ placedItems }: { placedItems: OrderItem[] 
+}) {
+  app\frontend\src\app\pos\page.tsx:3962:  const totalQty = 
+placedItems.reduce((sum, item) => sum + item.quantity, 0);
+  app\frontend\src\app\pos\page.tsx:3963:  const totalAmount 
+= getItemsTotal(placedItems);
+  app\frontend\src\app\pos\page.tsx:3964:
+  app\frontend\src\app\pos\page.tsx:3965:  return (
+  app\frontend\src\app\pos\page.tsx:3966:    <div 
+className="rounded-xl border border-white/[0.08] 
+bg-white/[0.055] p-4 shadow-sm dark:border-white/[0.07] 
+dark:bg-white/[0.055]">
+  app\frontend\src\app\pos\page.tsx:3967:      <div 
+className="mb-4 flex items-center justify-between gap-3">
+  app\frontend\src\app\pos\page.tsx:3968:        <div>
+  app\frontend\src\app\pos\page.tsx:3969:          <h2 
+className="font-semibold text-slate-950 
+dark:text-white">Placed Orders</h2>
+  app\frontend\src\app\pos\page.tsx:3970:          <p 
+className="mt-0.5 text-xs text-slate-400">KOT-sent items for 
+this table.</p>
+  app\frontend\src\app\pos\page.tsx:3971:        </div>
+  app\frontend\src\app\pos\page.tsx:3972:        <div 
+className="flex items-center gap-2">
+  app\frontend\src\app\pos\page.tsx:3973:          <span 
+className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs 
+font-medium text-slate-600 dark:bg-white/[0.05] 
+dark:text-slate-300">{totalQty} qty</span>
+  app\frontend\src\app\pos\page.tsx:4011:    </div>
+  app\frontend\src\app\pos\page.tsx:4012:  );
+  app\frontend\src\app\pos\page.tsx:4013:}
+  app\frontend\src\app\pos\page.tsx:4014:
+> app\frontend\src\app\pos\page.tsx:4015:function 
+BillingPortal({ activeOrder, subtotal, taxableAmount, vat, 
+discountAmount, grandTotal, paidAmount, remainingAmount, 
+changeReturn, paymentMode, setPaymentMode, paymentAmount, 
+setPaymentAmount, addPaymentEntry, removePaymentEntry, 
+setDiscountPercent, completePayment, onClose }: { 
+activeOrder: ActiveOrder; subtotal: number; taxableAmount: 
+number; vat: number; discountAmount: number; grandTotal: 
+number; paidAmount: number; remainingAmount: number; 
+changeReturn: number; paymentMode: PaymentMode; 
+setPaymentMode: (value: PaymentMode) => void; paymentAmount: 
+string; setPaymentAmount: (value: string) => void; 
+addPaymentEntry: () => void; removePaymentEntry: (id: 
+string) => void; setDiscountPercent: (value: number) => 
+void; completePayment: () => void; onClose: () => void }) {
+  app\frontend\src\app\pos\page.tsx:4016:  const 
+paymentAmountNumber = Number(paymentAmount) || 0;
+  app\frontend\src\app\pos\page.tsx:4017:  const 
+qrOrCardOverRemaining = paymentMode !== "Cash" && 
+paymentAmountNumber > remainingAmount;
+  app\frontend\src\app\pos\page.tsx:4018:
+  app\frontend\src\app\pos\page.tsx:4019:  return (
+  app\frontend\src\app\pos\page.tsx:4020:    <div 
+className="fixed inset-0 z-[95] bg-white/[0.055] 
+text-slate-900 dark:bg-[#0d1117] dark:text-white">
+  app\frontend\src\app\pos\page.tsx:4021:      <div 
+className="flex h-[100dvh] flex-col">
+  app\frontend\src\app\pos\page.tsx:4022:        <header 
+className="shrink-0 border-b border-slate-200 
+dark:border-white/[0.06] bg-white/[0.055] px-5 py-4 
+dark:border-slate-200 dark:border-white/[0.06] 
+dark:bg-[#0d1117]">
+  app\frontend\src\app\pos\page.tsx:4023:          <div 
+className="flex items-start justify-between gap-4">
+  app\frontend\src\app\pos\page.tsx:4024:            <div>
+  app\frontend\src\app\pos\page.tsx:4025:              <p 
+className="text-xs font-semibold uppercase tracking-wider 
+text-blue-500 dark:text-blue-400">Payment Portal</p>
+  app\frontend\src\app\pos\page.tsx:4026:              <h2 
+className="mt-1 text-2xl font-bold">Billing</h2>
+  app\frontend\src\app\pos\page.tsx:4027:              <p 
+className="mt-0.5 text-sm text-slate-400">
+
+
+
+
+==================== 02-current-order-panel-dependencies.txt ====================
+
+
+  app\frontend\src\app\pos\page.tsx:4:  AlertTriangle,
+  app\frontend\src\app\pos\page.tsx:5:  Armchair,
+> app\frontend\src\app\pos\page.tsx:6:  CalendarClock,
+> app\frontend\src\app\pos\page.tsx:7:  CheckCircle2,
+  app\frontend\src\app\pos\page.tsx:8:  ChevronDown,
+> app\frontend\src\app\pos\page.tsx:9:  Clock,
+> app\frontend\src\app\pos\page.tsx:10:  CreditCard,
+  app\frontend\src\app\pos\page.tsx:11:  Loader2,
+> app\frontend\src\app\pos\page.tsx:12:  Minus,
+> app\frontend\src\app\pos\page.tsx:13:  Plus,
+  app\frontend\src\app\pos\page.tsx:14:  Printer,
+> app\frontend\src\app\pos\page.tsx:15:  ReceiptText,
+  app\frontend\src\app\pos\page.tsx:16:  RefreshCw,
+  app\frontend\src\app\pos\page.tsx:17:  Search,
+> app\frontend\src\app\pos\page.tsx:18:  ShoppingCart,
+> app\frontend\src\app\pos\page.tsx:19:  Trash2,
+  app\frontend\src\app\pos\page.tsx:20:  Users,
+  app\frontend\src\app\pos\page.tsx:21:  Utensils,
+  app\frontend\src\app\pos\page.tsx:22:  X,
+  app\frontend\src\app\pos\page.tsx:23:  Zap,
+  app\frontend\src\app\pos\page.tsx:24:} from "lucide-react";
+  app\frontend\src\app\pos\page.tsx:25:import { useEffect, 
+useMemo, useRef, useState, type ReactNode } from "react";
+  app\frontend\src\app\pos\page.tsx:55:  minCovers?: number;
+  app\frontend\src\app\pos\page.tsx:56:  status?: string;
+> app\frontend\src\app\pos\page.tsx:57:  activeOrder?: 
+string | null;
+> app\frontend\src\app\pos\page.tsx:58:  activeOrderId?: 
+string | null;
+  app\frontend\src\app\pos\page.tsx:59:  guests?: number | 
+null;
+  app\frontend\src\app\pos\page.tsx:60:  amount?: number | 
+null;
+  app\frontend\src\app\pos\page.tsx:61:  totalAmount?: 
+number | null;
+  app\frontend\src\app\pos\page.tsx:62:  currentAmount?: 
+number | null;
+  app\frontend\src\app\pos\page.tsx:63:  lastOrderAtISO?: 
+string | null;
+  app\frontend\src\app\pos\page.tsx:64:  lastOrderAt?: 
+string | null;
+  app\frontend\src\app\pos\page.tsx:76:  status: string;
+  app\frontend\src\app\pos\page.tsx:77:};
+> app\frontend\src\app\pos\page.tsx:78:type RestaurantTable 
+= {
+  app\frontend\src\app\pos\page.tsx:79:  id: string;
+  app\frontend\src\app\pos\page.tsx:80:  name: string;
+  app\frontend\src\app\pos\page.tsx:81:  area: string;
+  app\frontend\src\app\pos\page.tsx:82:  seats: number;
+  app\frontend\src\app\pos\page.tsx:83:  status: TableStatus;
+> app\frontend\src\app\pos\page.tsx:84:  activeOrder?: 
+string;
+  app\frontend\src\app\pos\page.tsx:85:  guests?: number;
+  app\frontend\src\app\pos\page.tsx:86:  amount?: number;
+  app\frontend\src\app\pos\page.tsx:87:  lastOrderAtISO?: 
+string;
+  app\frontend\src\app\pos\page.tsx:88:  reservation?: 
+TableReservation;
+  app\frontend\src\app\pos\page.tsx:89:};
+  app\frontend\src\app\pos\page.tsx:90:
+  app\frontend\src\app\pos\page.tsx:101:};
+  app\frontend\src\app\pos\page.tsx:102:
+> app\frontend\src\app\pos\page.tsx:103:type OrderItem = 
+MenuItem & {
+  app\frontend\src\app\pos\page.tsx:104:  menuItemId?: 
+string;
+  app\frontend\src\app\pos\page.tsx:105:  quantity: number;
+  app\frontend\src\app\pos\page.tsx:106:  ticketType?: "KOT" 
+| "BOT" | "BILLING_ONLY" | string;
+  app\frontend\src\app\pos\page.tsx:107:  kotNo?: string;
+  app\frontend\src\app\pos\page.tsx:108:  placedAt?: string;
+  app\frontend\src\app\pos\page.tsx:109:  placedAtISO?: 
+string;
+  app\frontend\src\app\pos\page.tsx:154:} | null;
+  app\frontend\src\app\pos\page.tsx:155:
+> app\frontend\src\app\pos\page.tsx:156:type ActiveOrder = {
+  app\frontend\src\app\pos\page.tsx:157:  backendOrderId?: 
+string;
+  app\frontend\src\app\pos\page.tsx:158:  orderNumber: 
+string;
+> app\frontend\src\app\pos\page.tsx:159:  table: 
+RestaurantTable;
+  app\frontend\src\app\pos\page.tsx:160:  kotStatus: 
+KotStatus;
+> app\frontend\src\app\pos\page.tsx:161:  unplacedItems: 
+OrderItem[];
+> app\frontend\src\app\pos\page.tsx:162:  placedItems: 
+OrderItem[];
+  app\frontend\src\app\pos\page.tsx:163:  paymentEntries: 
+PaymentEntry[];
+  app\frontend\src\app\pos\page.tsx:164:  discountPercent: 
+number;
+  app\frontend\src\app\pos\page.tsx:165:};
+> app\frontend\src\app\pos\page.tsx:166:type 
+BackendOrderItem = {
+  app\frontend\src\app\pos\page.tsx:167:  id?: string;
+  app\frontend\src\app\pos\page.tsx:168:  menuItemId?: 
+string | null;
+  app\frontend\src\app\pos\page.tsx:169:  customName?: 
+string | null;
+  app\frontend\src\app\pos\page.tsx:170:  
+customCategoryName?: string | null;
+  app\frontend\src\app\pos\page.tsx:171:  
+customDepartmentName?: string | null;
+  app\frontend\src\app\pos\page.tsx:172:  customTicketType?: 
+"KOT" | "BOT" | "BILLING_ONLY" | string | null;
+  app\frontend\src\app\pos\page.tsx:194:  tableId?: string;
+  app\frontend\src\app\pos\page.tsx:195:  table?: 
+BackendTable;
+> app\frontend\src\app\pos\page.tsx:196:  items?: 
+BackendOrderItem[];
+  app\frontend\src\app\pos\page.tsx:197:  createdAt?: string;
+  app\frontend\src\app\pos\page.tsx:198:  updatedAt?: string;
+  app\frontend\src\app\pos\page.tsx:199:  
+productionTickets?: Array<{
+  app\frontend\src\app\pos\page.tsx:200:    ticketNumber?: 
+number;
+  app\frontend\src\app\pos\page.tsx:201:    ticketType?: 
+"KOT" | "BOT" | string;
+  app\frontend\src\app\pos\page.tsx:202:    createdAt?: 
+string;
+  app\frontend\src\app\pos\page.tsx:203:    items?: Array<{
+> app\frontend\src\app\pos\page.tsx:204:      orderItemId?: 
+string;
+> app\frontend\src\app\pos\page.tsx:205:      orderItem?: 
+BackendOrderItem;
+  app\frontend\src\app\pos\page.tsx:206:    }>;
+  app\frontend\src\app\pos\page.tsx:207:  }>;
+  app\frontend\src\app\pos\page.tsx:208:};
+  app\frontend\src\app\pos\page.tsx:209:type 
+TableOrderUnplaced = {
+  app\frontend\src\app\pos\page.tsx:210:  orderNumber: 
+string;
+  app\frontend\src\app\pos\page.tsx:211:  kotStatus: 
+KotStatus;
+> app\frontend\src\app\pos\page.tsx:212:  placedItems: 
+OrderItem[];
+> app\frontend\src\app\pos\page.tsx:213:  unplacedItems: 
+OrderItem[];
+  app\frontend\src\app\pos\page.tsx:214:  paymentEntries: 
+PaymentEntry[];
+  app\frontend\src\app\pos\page.tsx:215:  discountPercent: 
+number;
+  app\frontend\src\app\pos\page.tsx:216:};
+  app\frontend\src\app\pos\page.tsx:217:type 
+TableOrderUnplacedMap = Record<string, TableOrderUnplaced>;
+  app\frontend\src\app\pos\page.tsx:218:
+  app\frontend\src\app\pos\page.tsx:219:type AdminLog = {
+  app\frontend\src\app\pos\page.tsx:256:  return null;
+  app\frontend\src\app\pos\page.tsx:257:}
+> app\frontend\src\app\pos\page.tsx:258:function 
+normalizeBackendTable(table: BackendTable, areaMap: 
+Map<string, string>): RestaurantTable {
+  app\frontend\src\app\pos\page.tsx:259:  const areaFromMap 
+= table.floorAreaId ? areaMap.get(table.floorAreaId) : 
+undefined;
+  app\frontend\src\app\pos\page.tsx:260:  const areaName =
+  app\frontend\src\app\pos\page.tsx:261:    table.area ||
+  app\frontend\src\app\pos\page.tsx:262:    table.areaName ||
+  app\frontend\src\app\pos\page.tsx:263:    
+table.floorArea?.name ||
+  app\frontend\src\app\pos\page.tsx:264:    
+table.floorArea?.floorName ||
+  app\frontend\src\app\pos\page.tsx:268:
+  app\frontend\src\app\pos\page.tsx:269:  const amount = 
+Number(table.amount ?? table.totalAmount ?? 
+table.currentAmount ?? 0) || undefined;
+> app\frontend\src\app\pos\page.tsx:270:  const activeOrder 
+= String(table.activeOrder || table.activeOrderId || "") || 
+undefined;
+  app\frontend\src\app\pos\page.tsx:271:
+  app\frontend\src\app\pos\page.tsx:272:  return {
+  app\frontend\src\app\pos\page.tsx:273:    id: 
+String(table.id || table.name || crypto.randomUUID()),
+  app\frontend\src\app\pos\page.tsx:274:    name: 
+String(table.name || table.tableName || table.label || 
+"Table"),
+  app\frontend\src\app\pos\page.tsx:275:    area: areaName,
+  app\frontend\src\app\pos\page.tsx:276:    seats: 
+Number(table.seats ?? table.capacity ?? table.minCovers ?? 
+0) || 0,
+  app\frontend\src\app\pos\page.tsx:277:    status: 
+normalizeStatus(table.status),
+> app\frontend\src\app\pos\page.tsx:278:    activeOrder,
+  app\frontend\src\app\pos\page.tsx:279:    guests: 
+Number(table.guests || 0) || undefined,
+  app\frontend\src\app\pos\page.tsx:280:    amount,
+  app\frontend\src\app\pos\page.tsx:281:    lastOrderAtISO: 
+String(table.lastOrderAtISO || table.lastOrderAt || 
+table.updatedAt || "") || undefined,
+  app\frontend\src\app\pos\page.tsx:282:  };
+  app\frontend\src\app\pos\page.tsx:283:}
+  app\frontend\src\app\pos\page.tsx:284:
+  app\frontend\src\app\pos\page.tsx:322:    : 
+createOrderNumber();
+  app\frontend\src\app\pos\page.tsx:323:}
+> app\frontend\src\app\pos\page.tsx:324:function 
+getTicketMetaForOrderItem(order: BackendOrder, orderItemId?: 
+string) {
+> app\frontend\src\app\pos\page.tsx:325:  if (!orderItemId) {
+  app\frontend\src\app\pos\page.tsx:326:    return {
+  app\frontend\src\app\pos\page.tsx:327:      ticketNo: 
+undefined as string | undefined,
+  app\frontend\src\app\pos\page.tsx:328:      sentAtISO: 
+undefined as string | undefined,
+  app\frontend\src\app\pos\page.tsx:329:    };
+  app\frontend\src\app\pos\page.tsx:330:  }
+  app\frontend\src\app\pos\page.tsx:331:  const ticket = 
+order.productionTickets?.find((productionTicket) =>
+  app\frontend\src\app\pos\page.tsx:332:    
+productionTicket.items?.some(
+  app\frontend\src\app\pos\page.tsx:333:      (ticketItem) =>
+> app\frontend\src\app\pos\page.tsx:334:        
+ticketItem.orderItemId === orderItemId ||
+> app\frontend\src\app\pos\page.tsx:335:        
+ticketItem.orderItem?.id === orderItemId
+  app\frontend\src\app\pos\page.tsx:336:    )
+  app\frontend\src\app\pos\page.tsx:337:  );
+  app\frontend\src\app\pos\page.tsx:338:  if (!ticket) {
+  app\frontend\src\app\pos\page.tsx:339:    return {
+  app\frontend\src\app\pos\page.tsx:340:      ticketNo: 
+undefined as string | undefined,
+  app\frontend\src\app\pos\page.tsx:341:      sentAtISO: 
+undefined as string | undefined,
+  app\frontend\src\app\pos\page.tsx:351:  };
+  app\frontend\src\app\pos\page.tsx:352:}
+> app\frontend\src\app\pos\page.tsx:353:function 
+normalizeBackendOrderItem(item: BackendOrderItem, order?: 
+BackendOrder): OrderItem {
+  app\frontend\src\app\pos\page.tsx:354:  const quantity = 
+Number(item.quantity ?? 1) || 1;
+  app\frontend\src\app\pos\page.tsx:355:  const unitPrice =
+  app\frontend\src\app\pos\page.tsx:356:    
+numberFromBackend(item.unitPrice) ||
+  app\frontend\src\app\pos\page.tsx:357:    
+numberFromBackend(item.menuItem?.price) ||
+  app\frontend\src\app\pos\page.tsx:358:    (quantity > 0 ? 
+numberFromBackend(item.totalPrice) / quantity : 0);
+  app\frontend\src\app\pos\page.tsx:359:  const status = 
+String(item.status || "").toUpperCase();
+  app\frontend\src\app\pos\page.tsx:368:  const ticketMeta =
+  app\frontend\src\app\pos\page.tsx:369:    isSent || 
+isVoided
+> app\frontend\src\app\pos\page.tsx:370:      ? 
+getTicketMetaForOrderItem(order || {}, item.id)
+  app\frontend\src\app\pos\page.tsx:371:      : {
+  app\frontend\src\app\pos\page.tsx:372:          ticketNo: 
+undefined,
+  app\frontend\src\app\pos\page.tsx:373:          sentAtISO: 
+undefined,
+  app\frontend\src\app\pos\page.tsx:374:        };
+  app\frontend\src\app\pos\page.tsx:375:  const ticketType =
+  app\frontend\src\app\pos\page.tsx:376:    
+item.menuItem?.department?.ticketType ||
+  app\frontend\src\app\pos\page.tsx:399:    voidReason: 
+isVoided ? "Cancelled / voided" : undefined,
+  app\frontend\src\app\pos\page.tsx:400:    kotNo: 
+ticketMeta.ticketNo,
+> app\frontend\src\app\pos\page.tsx:401:    placedAt: 
+ticketMeta.sentAtISO ? 
+formatTimeFromISO(ticketMeta.sentAtISO) : undefined,
+  app\frontend\src\app\pos\page.tsx:402:    placedAtISO: 
+ticketMeta.sentAtISO,
+  app\frontend\src\app\pos\page.tsx:403:  };
+  app\frontend\src\app\pos\page.tsx:404:}
+> app\frontend\src\app\pos\page.tsx:405:function 
+normalizeBackendOrderToActiveOrder(order: BackendOrder, 
+fallbackTable: RestaurantTable): ActiveOrder {
+  app\frontend\src\app\pos\page.tsx:406:  const backendItems 
+= Array.isArray(order.items) ? order.items : [];
+> app\frontend\src\app\pos\page.tsx:407:  const 
+isBackendItemVoided = (item: BackendOrderItem) => {
+  app\frontend\src\app\pos\page.tsx:408:    const status = 
+String(item.status || "").toUpperCase();
+  app\frontend\src\app\pos\page.tsx:409:    return (
+  app\frontend\src\app\pos\page.tsx:410:      
+status.includes("CANCEL") ||
+  app\frontend\src\app\pos\page.tsx:411:      
+status.includes("VOID") ||
+  app\frontend\src\app\pos\page.tsx:412:      
+status.includes("RETURN")
+  app\frontend\src\app\pos\page.tsx:413:    );
+  app\frontend\src\app\pos\page.tsx:414:  };
+> app\frontend\src\app\pos\page.tsx:415:  const 
+isBackendItemPending = (item: BackendOrderItem) =>
+  app\frontend\src\app\pos\page.tsx:416:    
+String(item.status || "").toUpperCase().includes("PENDING");
+  app\frontend\src\app\pos\page.tsx:417:  const 
+unplacedItems = backendItems
+  app\frontend\src\app\pos\page.tsx:418:    .filter((item) 
+=> isBackendItemPending(item) && !isBackendItemVoided(item))
+> app\frontend\src\app\pos\page.tsx:419:    .map((item) => 
+normalizeBackendOrderItem(item, order));
+  app\frontend\src\app\pos\page.tsx:420:  const placedItems 
+= backendItems
+  app\frontend\src\app\pos\page.tsx:421:    .filter((item) 
+=> !isBackendItemPending(item) && !isBackendItemVoided(item))
+> app\frontend\src\app\pos\page.tsx:422:    .map((item) => 
+normalizeBackendOrderItem(item, order));
+  app\frontend\src\app\pos\page.tsx:423:  const totalAmount 
+= getItemsTotal([...unplacedItems, ...placedItems]);
+  app\frontend\src\app\pos\page.tsx:424:  const orderNumber 
+= getBackendOrderNumber(order);
+  app\frontend\src\app\pos\page.tsx:425:  const latestISO = 
+String(order.updatedAt || order.createdAt || "") || 
+undefined;
+  app\frontend\src\app\pos\page.tsx:426:  return {
+  app\frontend\src\app\pos\page.tsx:427:    backendOrderId: 
+String(order.id || ""),
+  app\frontend\src\app\pos\page.tsx:428:    orderNumber,
+  app\frontend\src\app\pos\page.tsx:432:        
+getTableStatusFromOrderLifecycle(order.status) ??
+  app\frontend\src\app\pos\page.tsx:433:        
+(placedItems.length > 0 ? "Occupied" : fallbackTable.status),
+> app\frontend\src\app\pos\page.tsx:434:      activeOrder: 
+orderNumber,
+  app\frontend\src\app\pos\page.tsx:435:      amount: 
+placedItems.length > 0 ? totalAmount || fallbackTable.amount 
+: undefined,
+  app\frontend\src\app\pos\page.tsx:436:      
+lastOrderAtISO: placedItems.length > 0 ? latestISO || 
+fallbackTable.lastOrderAtISO : fallbackTable.lastOrderAtISO,
+  app\frontend\src\app\pos\page.tsx:437:    },
+  app\frontend\src\app\pos\page.tsx:438:    kotStatus: 
+placedItems.length > 0 || String(order.status || 
+"").toUpperCase().includes("SENT") ? "Sent to Kitchen" : 
+"Not Sent",
+  app\frontend\src\app\pos\page.tsx:439:    unplacedItems,
+  app\frontend\src\app\pos\page.tsx:440:    placedItems,
+  app\frontend\src\app\pos\page.tsx:444:}
+  app\frontend\src\app\pos\page.tsx:445:
+> app\frontend\src\app\pos\page.tsx:446:function 
+formatMoney(value: number) {
+  app\frontend\src\app\pos\page.tsx:447:  return 
+value.toLocaleString("en-NP", { minimumFractionDigits: 2, 
+maximumFractionDigits: 2 });
+  app\frontend\src\app\pos\page.tsx:448:}
+  app\frontend\src\app\pos\page.tsx:449:
+  app\frontend\src\app\pos\page.tsx:450:function 
+roundMoney(value: number) {
+  app\frontend\src\app\pos\page.tsx:451:  return 
+Math.round((value + Number.EPSILON) * 100) / 100;
+  app\frontend\src\app\pos\page.tsx:452:}
+  app\frontend\src\app\pos\page.tsx:453:
+> app\frontend\src\app\pos\page.tsx:454:function 
+formatTime() {
+  app\frontend\src\app\pos\page.tsx:455:  return new 
+Date().toLocaleTimeString([], { hour: "2-digit", minute: 
+"2-digit" });
+  app\frontend\src\app\pos\page.tsx:456:}
+> app\frontend\src\app\pos\page.tsx:457:function 
+formatTimeFromISO(iso?: string) {
+  app\frontend\src\app\pos\page.tsx:458:  if (!iso) return 
+"";
+  app\frontend\src\app\pos\page.tsx:459:  const date = new 
+Date(iso);
+  app\frontend\src\app\pos\page.tsx:460:  if 
+(Number.isNaN(date.getTime())) return "";
+  app\frontend\src\app\pos\page.tsx:461:  return 
+date.toLocaleTimeString([], { hour: "2-digit", minute: 
+"2-digit" });
+  app\frontend\src\app\pos\page.tsx:462:}
+  app\frontend\src\app\pos\page.tsx:463:
+  app\frontend\src\app\pos\page.tsx:472:}
+  app\frontend\src\app\pos\page.tsx:473:
+> app\frontend\src\app\pos\page.tsx:474:function 
+formatTimeAgo(iso?: string) {
+  app\frontend\src\app\pos\page.tsx:475:  if (!iso) return 
+"No recent order";
+  app\frontend\src\app\pos\page.tsx:476:  const time = new 
+Date(iso).getTime();
+  app\frontend\src\app\pos\page.tsx:477:  if 
+(Number.isNaN(time)) return "No recent order";
+  app\frontend\src\app\pos\page.tsx:478:  const minutes = 
+Math.max(Math.floor((Date.now() - time) / 60000), 0);
+  app\frontend\src\app\pos\page.tsx:479:  if (minutes < 1) 
+return "Just now";
+  app\frontend\src\app\pos\page.tsx:480:  if (minutes < 60) 
+return `${minutes}m ago`;
+  app\frontend\src\app\pos\page.tsx:498:}
+  app\frontend\src\app\pos\page.tsx:499:
+> app\frontend\src\app\pos\page.tsx:500:function 
+getItemsTotal(items: OrderItem[]) {
+  app\frontend\src\app\pos\page.tsx:501:  return roundMoney(
+  app\frontend\src\app\pos\page.tsx:502:    items.reduce(
+  app\frontend\src\app\pos\page.tsx:503:      (sum, item) => 
+sum + (item.isVoided ? 0 : item.price * item.quantity),
+  app\frontend\src\app\pos\page.tsx:504:      0
+  app\frontend\src\app\pos\page.tsx:505:    )
+  app\frontend\src\app\pos\page.tsx:506:  );
+  app\frontend\src\app\pos\page.tsx:568:
+  app\frontend\src\app\pos\page.tsx:569:export default 
+function POSPage() {
+> app\frontend\src\app\pos\page.tsx:570:  const [tables, 
+setTables] = useState<RestaurantTable[]>([]);
+  app\frontend\src\app\pos\page.tsx:571:  const [floorAreas, 
+setFloorAreas] = useState<BackendFloorArea[]>([]);
+  app\frontend\src\app\pos\page.tsx:572:  const [menuItems, 
+setMenuItems] = useState<MenuItem[]>([]);
+  app\frontend\src\app\pos\page.tsx:573:  const [apiState, 
+setApiState] = useState<ApiState>({ loading: true, error: "" 
+});
+  app\frontend\src\app\pos\page.tsx:574:  const [menuError, 
+setMenuError] = useState("");
+  app\frontend\src\app\pos\page.tsx:575:  const 
+[tableFilter, setTableFilter] = useState<TableFilter>("All");
+  app\frontend\src\app\pos\page.tsx:576:  const [areaFilter, 
+setAreaFilter] = useState("All Areas");
+  app\frontend\src\app\pos\page.tsx:578:  const [itemSearch, 
+setItemSearch] = useState("");
+  app\frontend\src\app\pos\page.tsx:579:  const 
+[isItemDropdownOpen, setIsItemDropdownOpen] = 
+useState(false);
+> app\frontend\src\app\pos\page.tsx:580:  const 
+[activeOrder, setActiveOrder] = useState<ActiveOrder | 
+null>(null);
+> app\frontend\src\app\pos\page.tsx:581:  const 
+[selectedTablePreview, setSelectedTablePreview] = 
+useState<RestaurantTable | null>(null);
+  app\frontend\src\app\pos\page.tsx:582:  const 
+[isReservationModalOpen, setIsReservationModalOpen] = 
+useState(false);
+> app\frontend\src\app\pos\page.tsx:583:  const 
+[reservationTable, setReservationTable] = 
+useState<RestaurantTable | null>(null);
+  app\frontend\src\app\pos\page.tsx:584:  const 
+[reservationCustomerName, setReservationCustomerName] = 
+useState("");
+  app\frontend\src\app\pos\page.tsx:585:  const 
+[reservationPhone, setReservationPhone] = useState("");
+  app\frontend\src\app\pos\page.tsx:586:  const 
+[reservationGuests, setReservationGuests] = useState("4");
+  app\frontend\src\app\pos\page.tsx:587:  const 
+[reservationHour, setReservationHour] = useState("07");
+  app\frontend\src\app\pos\page.tsx:588:  const 
+[reservationMinute, setReservationMinute] = useState("00");
+  app\frontend\src\app\pos\page.tsx:589:  const 
+[reservationPeriod, setReservationPeriod] = useState<"AM" | 
+"PM">("PM");
+  app\frontend\src\app\pos\page.tsx:615:  const 
+[isAddingCustomItem, setIsAddingCustomItem] = 
+useState(false);
+  app\frontend\src\app\pos\page.tsx:616:  const 
+[isCustomItemOpen, setIsCustomItemOpen] = useState(false);
+> app\frontend\src\app\pos\page.tsx:617:  const 
+[isSendingKOT, setIsSendingKOT] = useState(false);
+> app\frontend\src\app\pos\page.tsx:618:  const 
+[isSendOrderConfirmOpen, setIsSendOrderConfirmOpen] = 
+useState(false);
+  app\frontend\src\app\pos\page.tsx:619:  const 
+[isFinalizingPayment, setIsFinalizingPayment] = 
+useState(false);
+  app\frontend\src\app\pos\page.tsx:620:  const 
+[voidSelections, setVoidSelections] = 
+useState<Record<string, number>>({});
+  app\frontend\src\app\pos\page.tsx:621:  const [voidNote, 
+setVoidNote] = useState("");
+  app\frontend\src\app\pos\page.tsx:622:  const [voidError, 
+setVoidError] = useState("");
+  app\frontend\src\app\pos\page.tsx:623:  const 
+[isVoidPortalOpen, setIsVoidPortalOpen] = useState(false);
+  app\frontend\src\app\pos\page.tsx:624:  const 
+[isVoidingPlacedItem, setIsVoidingPlacedItem] = 
+useState(false);
+  app\frontend\src\app\pos\page.tsx:696:      
+setFloorAreas(areas);
+  app\frontend\src\app\pos\page.tsx:697:      
+setTables(normalizedTables);
+> app\frontend\src\app\pos\page.tsx:698:      
+setActiveOrder((current) => {
+  app\frontend\src\app\pos\page.tsx:699:        if 
+(!current) return current;
+  app\frontend\src\app\pos\page.tsx:700:        const 
+latestTable = normalizedTables.find((table) => table.id === 
+current.table.id);
+  app\frontend\src\app\pos\page.tsx:701:        return 
+latestTable ? { ...current, table: latestTable } : null;
+  app\frontend\src\app\pos\page.tsx:702:      });
+  app\frontend\src\app\pos\page.tsx:703:      setApiState({ 
+loading: false, error: "" });
+  app\frontend\src\app\pos\page.tsx:704:    } catch (error) {
+  app\frontend\src\app\pos\page.tsx:761:  }, [itemSearch, 
+menuItems]);
+  app\frontend\src\app\pos\page.tsx:762:
+> app\frontend\src\app\pos\page.tsx:763:  const 
+unplacedItems = activeOrder?.unplacedItems ?? [];
+> app\frontend\src\app\pos\page.tsx:764:  const placedItems 
+= activeOrder?.placedItems ?? [];
+  app\frontend\src\app\pos\page.tsx:765:  const 
+billablePlacedItems = placedItems.filter((item) => 
+!item.isVoided);
+> app\frontend\src\app\pos\page.tsx:766:  const 
+paymentEntries = activeOrder?.paymentEntries ?? [];
+> app\frontend\src\app\pos\page.tsx:767:  const 
+discountPercent = activeOrder?.discountPercent ?? 0;
+  app\frontend\src\app\pos\page.tsx:768:  const vatRate = 
+0.13;
+  app\frontend\src\app\pos\page.tsx:769:  const vatDivisor = 
+1 + vatRate;
+  app\frontend\src\app\pos\page.tsx:770:  const 
+taxableGrossTotal = roundMoney(
+  app\frontend\src\app\pos\page.tsx:771:    
+billablePlacedItems.reduce((sum, item) => {
+  app\frontend\src\app\pos\page.tsx:772:      const 
+lineTotal = Number(item.price || 0) * Number(item.quantity 
+|| 0);
+  app\frontend\src\app\pos\page.tsx:773:      const 
+taxableLineTotal = item.vatIncluded === false ? lineTotal : 
+lineTotal / vatDivisor;
+  app\frontend\src\app\pos\page.tsx:784:  const 
+remainingAmount = roundMoney(Math.max(grandTotal - 
+paidAmount - creditAmount, 0));
+  app\frontend\src\app\pos\page.tsx:785:  const changeReturn 
+= roundMoney(paymentEntries.reduce((sum, entry) => sum + 
+(entry.changeReturn || 0), 0));
+> app\frontend\src\app\pos\page.tsx:786:  const canSendKOT = 
+Boolean(activeOrder && unplacedItems.length > 0 && 
+!isSendingKOT);
+> app\frontend\src\app\pos\page.tsx:787:  const 
+canOpenBilling = Boolean(activeOrder && 
+billablePlacedItems.length > 0);
+  app\frontend\src\app\pos\page.tsx:788:
+  app\frontend\src\app\pos\page.tsx:789:  function 
+addAdminLog(title: string, message: string) {
+> app\frontend\src\app\pos\page.tsx:790:    
+setAdminLogs((current) => [{ id: createId("LOG"), title, 
+message, time: formatTime() }, ...current].slice(0, 8));
+  app\frontend\src\app\pos\page.tsx:791:  }
+  app\frontend\src\app\pos\page.tsx:792:  async function 
+loadCreditLedgerAccounts(search = "") {
+  app\frontend\src\app\pos\page.tsx:793:    
+setIsCreditLedgerLoading(true);
+  app\frontend\src\app\pos\page.tsx:794:    
+setCreditLedgerError("");
+  app\frontend\src\app\pos\page.tsx:795:    try {
+  app\frontend\src\app\pos\page.tsx:796:      const response 
+= await api.ledgerAccounts({
+  app\frontend\src\app\pos\page.tsx:832:  }
+  app\frontend\src\app\pos\page.tsx:833:
+> app\frontend\src\app\pos\page.tsx:834:  function 
+updateActiveOrder(updater: (current: ActiveOrder) => 
+ActiveOrder) {
+> app\frontend\src\app\pos\page.tsx:835:    
+setActiveOrder((current) => (current ? updater(current) : 
+current));
+  app\frontend\src\app\pos\page.tsx:836:  }
+  app\frontend\src\app\pos\page.tsx:837:
+> app\frontend\src\app\pos\page.tsx:838:  function 
+openReserveTable(table: RestaurantTable) {
+  app\frontend\src\app\pos\page.tsx:839:    
+setReservationTable(table);
+  app\frontend\src\app\pos\page.tsx:840:    
+setReservationCustomerName(table.reservation?.customerName 
+|| "");
+  app\frontend\src\app\pos\page.tsx:841:    
+setReservationPhone(table.reservation?.customerPhone || "");
+  app\frontend\src\app\pos\page.tsx:842:    
+setReservationGuests(String(Math.max(1, 
+Math.min(table.reservation?.guests || table.seats || 1, 
+table.seats || 1))));
+  app\frontend\src\app\pos\page.tsx:843:    const sourceDate 
+= table.reservation?.reservedAt ? new 
+Date(table.reservation.reservedAt) : new Date(Date.now() + 
+60 * 60 * 1000);
+  app\frontend\src\app\pos\page.tsx:844:    const hour24 = 
+sourceDate.getHours();
+  app\frontend\src\app\pos\page.tsx:941:    }
+  app\frontend\src\app\pos\page.tsx:942:  }
+> app\frontend\src\app\pos\page.tsx:943:  async function 
+cancelReservation(table: RestaurantTable) {
+  app\frontend\src\app\pos\page.tsx:944:    if 
+(!table.reservation?.id) return;
+  app\frontend\src\app\pos\page.tsx:945:    try {
+  app\frontend\src\app\pos\page.tsx:946:      await 
+api.cancelTableReservation(table.reservation.id);
+  app\frontend\src\app\pos\page.tsx:947:      
+setTables((current) =>
+  app\frontend\src\app\pos\page.tsx:948:        
+current.map((item) =>
+  app\frontend\src\app\pos\page.tsx:949:          item.id 
+=== table.id
+  app\frontend\src\app\pos\page.tsx:974:    }
+  app\frontend\src\app\pos\page.tsx:975:  }
+> app\frontend\src\app\pos\page.tsx:976:  async function 
+selectTable(table: RestaurantTable) {
+  app\frontend\src\app\pos\page.tsx:977:    if 
+(isOpeningTableOrderRef.current) {
+  app\frontend\src\app\pos\page.tsx:978:      addAdminLog(
+  app\frontend\src\app\pos\page.tsx:979:        "Order open 
+blocked",
+  app\frontend\src\app\pos\page.tsx:980:        "Another 
+table order is already opening. Please wait a moment."
+  app\frontend\src\app\pos\page.tsx:981:      );
+  app\frontend\src\app\pos\page.tsx:982:      return;
+  app\frontend\src\app\pos\page.tsx:998:        return (
+  app\frontend\src\app\pos\page.tsx:999:          tableId 
+=== table.id ||
+> app\frontend\src\app\pos\page.tsx:1000:          
+orderNumber === table.activeOrder ||
+> app\frontend\src\app\pos\page.tsx:1001:          
+backendOrderId === table.activeOrder
+  app\frontend\src\app\pos\page.tsx:1002:        );
+  app\frontend\src\app\pos\page.tsx:1003:      });
+  app\frontend\src\app\pos\page.tsx:1004:      if 
+(existingOrder) {
+> app\frontend\src\app\pos\page.tsx:1005:        const 
+normalizedOrder = 
+normalizeBackendOrderToActiveOrder(existingOrder, table);
+> app\frontend\src\app\pos\page.tsx:1006:        
+setActiveOrder(normalizedOrder);
+  app\frontend\src\app\pos\page.tsx:1007:        
+setTables((current) =>
+  app\frontend\src\app\pos\page.tsx:1008:          
+current.map((currentTable) =>
+  app\frontend\src\app\pos\page.tsx:1009:            
+currentTable.id === table.id
+  app\frontend\src\app\pos\page.tsx:1010:              ? {
+  app\frontend\src\app\pos\page.tsx:1011:                  
+...currentTable,
+  app\frontend\src\app\pos\page.tsx:1012:                  
+status:
+  app\frontend\src\app\pos\page.tsx:1014:                    
+  ? "Occupied"
+  app\frontend\src\app\pos\page.tsx:1015:                    
+  : currentTable.status,
+> app\frontend\src\app\pos\page.tsx:1016:                  
+activeOrder: normalizedOrder.orderNumber,
+  app\frontend\src\app\pos\page.tsx:1017:                  
+amount:
+  app\frontend\src\app\pos\page.tsx:1018:                    
+normalizedOrder.placedItems.length > 0
+  app\frontend\src\app\pos\page.tsx:1019:                    
+  ? getItemsTotal([
+  app\frontend\src\app\pos\page.tsx:1020:                    
+      ...normalizedOrder.unplacedItems,
+  app\frontend\src\app\pos\page.tsx:1021:                    
+      ...normalizedOrder.placedItems,
+  app\frontend\src\app\pos\page.tsx:1022:                    
+    ])
+  app\frontend\src\app\pos\page.tsx:1043:      }
+  app\frontend\src\app\pos\page.tsx:1044:      const 
+createdOrder = await api.createOrder<BackendOrder>({ 
+tableId: table.id });
+> app\frontend\src\app\pos\page.tsx:1045:      const 
+normalizedOrder = 
+normalizeBackendOrderToActiveOrder(createdOrder, {
+  app\frontend\src\app\pos\page.tsx:1046:        ...table,
+  app\frontend\src\app\pos\page.tsx:1047:        status: 
+table.status === "Reserved" ? "Reserved" : "Free",
+> app\frontend\src\app\pos\page.tsx:1048:        
+activeOrder: undefined,
+  app\frontend\src\app\pos\page.tsx:1049:        amount: 
+undefined,
+  app\frontend\src\app\pos\page.tsx:1050:      });
+> app\frontend\src\app\pos\page.tsx:1051:      
+setActiveOrder(normalizedOrder);
+  app\frontend\src\app\pos\page.tsx:1052:      
+setTables((current) =>
+  app\frontend\src\app\pos\page.tsx:1053:        
+current.map((currentTable) =>
+  app\frontend\src\app\pos\page.tsx:1054:          
+currentTable.id === table.id
+  app\frontend\src\app\pos\page.tsx:1055:            ? {
+  app\frontend\src\app\pos\page.tsx:1056:                
+...currentTable,
+  app\frontend\src\app\pos\page.tsx:1057:                
+status: currentTable.status === "Reserved" ? "Reserved" : 
+"Free",
+> app\frontend\src\app\pos\page.tsx:1058:                
+activeOrder: normalizedOrder.orderNumber,
+  app\frontend\src\app\pos\page.tsx:1059:                
+amount: undefined,
+  app\frontend\src\app\pos\page.tsx:1060:                
+lastOrderAtISO: currentTable.lastOrderAtISO,
+  app\frontend\src\app\pos\page.tsx:1061:              }
+  app\frontend\src\app\pos\page.tsx:1062:            : 
+currentTable
+  app\frontend\src\app\pos\page.tsx:1063:        )
+  app\frontend\src\app\pos\page.tsx:1064:      );
+  app\frontend\src\app\pos\page.tsx:1078:
+  app\frontend\src\app\pos\page.tsx:1079:  function 
+discardAndCloseOrderView() {
+> app\frontend\src\app\pos\page.tsx:1080:    
+setActiveOrder(null);
+  app\frontend\src\app\pos\page.tsx:1081:    
+setPaymentAmount("");
+  app\frontend\src\app\pos\page.tsx:1082:    
+setPaymentMode("Cash");
+  app\frontend\src\app\pos\page.tsx:1083:    
+setSelectedCreditLedger(null);
+  app\frontend\src\app\pos\page.tsx:1084:    
+setCreditLedgerSearch("");
+  app\frontend\src\app\pos\page.tsx:1085:    
+setCreditNote("");
+  app\frontend\src\app\pos\page.tsx:1086:    
+setCreditNote("");
+  app\frontend\src\app\pos\page.tsx:1093:
+  app\frontend\src\app\pos\page.tsx:1094:  async function 
+addItem(item: MenuItem) {
+> app\frontend\src\app\pos\page.tsx:1095:    if 
+(!activeOrder?.backendOrderId) {
+  app\frontend\src\app\pos\page.tsx:1096:      
+addAdminLog("Item add blocked", "No backend order is 
+active.");
+  app\frontend\src\app\pos\page.tsx:1097:      return;
+  app\frontend\src\app\pos\page.tsx:1098:    }
+  app\frontend\src\app\pos\page.tsx:1099:    if 
+(item.category === "Custom" || item.id.startsWith("CUSTOM")) 
+{
+  app\frontend\src\app\pos\page.tsx:1100:      addAdminLog(
+  app\frontend\src\app\pos\page.tsx:1101:        "Custom 
+item blocked",
+  app\frontend\src\app\pos\page.tsx:1104:      return;
+  app\frontend\src\app\pos\page.tsx:1105:    }
+> app\frontend\src\app\pos\page.tsx:1106:    const orderId = 
+activeOrder.backendOrderId;
+> app\frontend\src\app\pos\page.tsx:1107:    const 
+fallbackTable = activeOrder.table;
+  app\frontend\src\app\pos\page.tsx:1108:    try {
+> app\frontend\src\app\pos\page.tsx:1109:      const 
+existingUnplacedItem = 
+activeOrder.unplacedItems.find((orderItem) => {
+  app\frontend\src\app\pos\page.tsx:1110:        const 
+sameMenuItem =
+> app\frontend\src\app\pos\page.tsx:1111:          
+orderItem.menuItemId && orderItem.menuItemId === item.id;
+  app\frontend\src\app\pos\page.tsx:1112:        const 
+fallbackSameNameAndPrice =
+> app\frontend\src\app\pos\page.tsx:1113:          
+!orderItem.menuItemId &&
+> app\frontend\src\app\pos\page.tsx:1114:          
+orderItem.name.trim().toLowerCase() === 
+item.name.trim().toLowerCase() &&
+> app\frontend\src\app\pos\page.tsx:1115:          
+Number(orderItem.price) === Number(item.price);
+  app\frontend\src\app\pos\page.tsx:1116:        return 
+sameMenuItem || fallbackSameNameAndPrice;
+  app\frontend\src\app\pos\page.tsx:1117:      });
+  app\frontend\src\app\pos\page.tsx:1118:      if 
+(existingUnplacedItem) {
+> app\frontend\src\app\pos\page.tsx:1119:        await 
+api.updateOrderItem<BackendOrder>(orderId, 
+existingUnplacedItem.id, { quantity: 
+existingUnplacedItem.quantity + 1 });
+  app\frontend\src\app\pos\page.tsx:1120:      } else {
+> app\frontend\src\app\pos\page.tsx:1121:        await 
+api.addOrderItem<BackendOrder | BackendOrderItem>(orderId, { 
+menuItemId: item.id, quantity: 1 });
+  app\frontend\src\app\pos\page.tsx:1122:      }
+  app\frontend\src\app\pos\page.tsx:1123:      const 
+refreshedOrder = await api.getOrder<BackendOrder>(orderId);
+> app\frontend\src\app\pos\page.tsx:1124:      const 
+normalizedOrder = normalizeBackendOrderToActiveOrder(
+  app\frontend\src\app\pos\page.tsx:1125:        
+refreshedOrder,
+  app\frontend\src\app\pos\page.tsx:1126:        
+fallbackTable
+  app\frontend\src\app\pos\page.tsx:1127:      );
+> app\frontend\src\app\pos\page.tsx:1128:      
+setActiveOrder(normalizedOrder);
+  app\frontend\src\app\pos\page.tsx:1129:      
+setItemSearch("");
+  app\frontend\src\app\pos\page.tsx:1130:      
+setIsItemDropdownOpen(false);
+  app\frontend\src\app\pos\page.tsx:1131:      const 
+nextAmount = getItemsTotal([
+  app\frontend\src\app\pos\page.tsx:1132:        
+...normalizedOrder.unplacedItems,
+  app\frontend\src\app\pos\page.tsx:1133:        
+...normalizedOrder.placedItems,
+  app\frontend\src\app\pos\page.tsx:1134:      ]);
+  app\frontend\src\app\pos\page.tsx:1138:            ? {
+  app\frontend\src\app\pos\page.tsx:1139:                
+...table,
+> app\frontend\src\app\pos\page.tsx:1140:                
+activeOrder: normalizedOrder.orderNumber,
+  app\frontend\src\app\pos\page.tsx:1141:                
+amount: nextAmount || table.amount,
+  app\frontend\src\app\pos\page.tsx:1142:                
+status:
+  app\frontend\src\app\pos\page.tsx:1143:                  
+normalizedOrder.placedItems.length > 0
+  app\frontend\src\app\pos\page.tsx:1144:                    
+? "Occupied"
+  app\frontend\src\app\pos\page.tsx:1145:                    
+: table.status === "Reserved"
+  app\frontend\src\app\pos\page.tsx:1146:                    
+  ? "Reserved"
+  app\frontend\src\app\pos\page.tsx:1166:  }
+  app\frontend\src\app\pos\page.tsx:1167:  async function 
+addCustomItem() {
+> app\frontend\src\app\pos\page.tsx:1168:    if 
+(!activeOrder?.backendOrderId || isAddingCustomItem) {
+  app\frontend\src\app\pos\page.tsx:1169:      
+addAdminLog("Custom item blocked", "No backend order is 
+active.");
+  app\frontend\src\app\pos\page.tsx:1170:      return;
+  app\frontend\src\app\pos\page.tsx:1171:    }
+  app\frontend\src\app\pos\page.tsx:1172:    const name = 
+customItemName.trim();
+  app\frontend\src\app\pos\page.tsx:1173:    const price = 
+Number(customItemPrice);
+  app\frontend\src\app\pos\page.tsx:1174:    const quantity 
+= Math.floor(Number(customItemQuantity || 1));
+  app\frontend\src\app\pos\page.tsx:1196:    
+setIsAddingCustomItem(true);
+  app\frontend\src\app\pos\page.tsx:1197:    try {
+> app\frontend\src\app\pos\page.tsx:1198:      const 
+refreshedOrder = await api.addCustomOrderItem<BackendOrder>(a
+ctiveOrder.backendOrderId, {
+  app\frontend\src\app\pos\page.tsx:1199:        name,
+  app\frontend\src\app\pos\page.tsx:1200:        price,
+  app\frontend\src\app\pos\page.tsx:1201:        quantity,
+  app\frontend\src\app\pos\page.tsx:1202:        ticketType: 
+customTicketType,
+  app\frontend\src\app\pos\page.tsx:1203:        
+departmentName,
+  app\frontend\src\app\pos\page.tsx:1204:        
+categoryName,
+  app\frontend\src\app\pos\page.tsx:1206:        note,
+  app\frontend\src\app\pos\page.tsx:1207:      });
+> app\frontend\src\app\pos\page.tsx:1208:      const 
+normalizedOrder = normalizeBackendOrderToActiveOrder(
+  app\frontend\src\app\pos\page.tsx:1209:        
+refreshedOrder,
+> app\frontend\src\app\pos\page.tsx:1210:        
+activeOrder.table
+  app\frontend\src\app\pos\page.tsx:1211:      );
+> app\frontend\src\app\pos\page.tsx:1212:      
+setActiveOrder(normalizedOrder);
+  app\frontend\src\app\pos\page.tsx:1213:      
+setTables((current) =>
+  app\frontend\src\app\pos\page.tsx:1214:        
+current.map((table) =>
+  app\frontend\src\app\pos\page.tsx:1215:          table.id 
+=== normalizedOrder.table.id
+  app\frontend\src\app\pos\page.tsx:1216:            ? {
+  app\frontend\src\app\pos\page.tsx:1217:                
+...table,
+> app\frontend\src\app\pos\page.tsx:1218:                
+activeOrder: normalizedOrder.orderNumber,
+  app\frontend\src\app\pos\page.tsx:1219:                
+amount: getItemsTotal([
+  app\frontend\src\app\pos\page.tsx:1220:                  
+...normalizedOrder.unplacedItems.filter((item) => 
+!item.isVoided),
+  app\frontend\src\app\pos\page.tsx:1221:                  
+...normalizedOrder.placedItems.filter((item) => 
+!item.isVoided),
+  app\frontend\src\app\pos\page.tsx:1222:                ]),
+  app\frontend\src\app\pos\page.tsx:1223:                
+status:
+  app\frontend\src\app\pos\page.tsx:1224:                  
+normalizedOrder.placedItems.length > 0
+  app\frontend\src\app\pos\page.tsx:1255:
+  app\frontend\src\app\pos\page.tsx:1256:  async function 
+changeUnplacedQuantity(id: string, direction: "up" | "down") 
+{
+> app\frontend\src\app\pos\page.tsx:1257:    if 
+(!activeOrder?.backendOrderId) return;
+> app\frontend\src\app\pos\page.tsx:1258:    const 
+currentItem = activeOrder.unplacedItems.find((item) => 
+item.id === id);
+  app\frontend\src\app\pos\page.tsx:1259:    if 
+(!currentItem) return;
+  app\frontend\src\app\pos\page.tsx:1260:    const 
+nextQuantity =
+  app\frontend\src\app\pos\page.tsx:1261:      direction === 
+"up" ? currentItem.quantity + 1 : currentItem.quantity - 1;
+  app\frontend\src\app\pos\page.tsx:1262:    try {
+  app\frontend\src\app\pos\page.tsx:1263:      const 
+refreshedOrder =
+  app\frontend\src\app\pos\page.tsx:1264:        
+nextQuantity <= 0
+> app\frontend\src\app\pos\page.tsx:1265:          ? await ap
+i.removePendingOrderItem<BackendOrder>(activeOrder.backendOrd
+erId, id)
+> app\frontend\src\app\pos\page.tsx:1266:          : await ap
+i.updateOrderItem<BackendOrder>(activeOrder.backendOrderId, 
+id, { quantity: nextQuantity });
+> app\frontend\src\app\pos\page.tsx:1267:      const 
+normalizedOrder = normalizeBackendOrderToActiveOrder(
+  app\frontend\src\app\pos\page.tsx:1268:        
+refreshedOrder,
+> app\frontend\src\app\pos\page.tsx:1269:        
+activeOrder.table
+  app\frontend\src\app\pos\page.tsx:1270:      );
+> app\frontend\src\app\pos\page.tsx:1271:      
+setActiveOrder(normalizedOrder);
+  app\frontend\src\app\pos\page.tsx:1272:      addAdminLog(
+  app\frontend\src\app\pos\page.tsx:1273:        
+nextQuantity <= 0 ? "Item removed" : "Quantity updated",
+  app\frontend\src\app\pos\page.tsx:1274:        
+nextQuantity <= 0
+  app\frontend\src\app\pos\page.tsx:1275:          ? 
+`${currentItem.name} removed from unplaced items.`
+  app\frontend\src\app\pos\page.tsx:1276:          : 
+`${currentItem.name} quantity updated to ${nextQuantity}.`
+  app\frontend\src\app\pos\page.tsx:1277:      );
+  app\frontend\src\app\pos\page.tsx:1285:
+  app\frontend\src\app\pos\page.tsx:1286:  async function 
+removeUnplacedItem(id: string) {
+> app\frontend\src\app\pos\page.tsx:1287:    if 
+(!activeOrder?.backendOrderId) return;
+> app\frontend\src\app\pos\page.tsx:1288:    const 
+currentItem = activeOrder.unplacedItems.find((item) => 
+item.id === id);
+  app\frontend\src\app\pos\page.tsx:1289:    if 
+(!currentItem) return;
+  app\frontend\src\app\pos\page.tsx:1290:    try {
+> app\frontend\src\app\pos\page.tsx:1291:      const 
+refreshedOrder = await api.removePendingOrderItem<BackendOrde
+r>(activeOrder.backendOrderId, id);
+> app\frontend\src\app\pos\page.tsx:1292:      const 
+normalizedOrder = normalizeBackendOrderToActiveOrder(
+  app\frontend\src\app\pos\page.tsx:1293:        
+refreshedOrder,
+> app\frontend\src\app\pos\page.tsx:1294:        
+activeOrder.table
+  app\frontend\src\app\pos\page.tsx:1295:      );
+> app\frontend\src\app\pos\page.tsx:1296:      
+setActiveOrder(normalizedOrder);
+  app\frontend\src\app\pos\page.tsx:1297:      addAdminLog(
+  app\frontend\src\app\pos\page.tsx:1298:        "Item 
+removed",
+  app\frontend\src\app\pos\page.tsx:1299:        
+`${currentItem.name} removed from unplaced items.`
+  app\frontend\src\app\pos\page.tsx:1300:      );
+  app\frontend\src\app\pos\page.tsx:1301:    } catch (error) 
+{
+  app\frontend\src\app\pos\page.tsx:1302:      addAdminLog(
+  app\frontend\src\app\pos\page.tsx:1308:
+  app\frontend\src\app\pos\page.tsx:1309:  async function 
+commitUnplacedQuantity(id: string, rawValue: string) {
+> app\frontend\src\app\pos\page.tsx:1310:    if 
+(!activeOrder?.backendOrderId) return;
+> app\frontend\src\app\pos\page.tsx:1311:    const 
+currentItem = activeOrder.unplacedItems.find((item) => 
+item.id === id);
+  app\frontend\src\app\pos\page.tsx:1312:    if 
+(!currentItem) return;
+  app\frontend\src\app\pos\page.tsx:1313:    const 
+cleanedValue = rawValue.trim();
+  app\frontend\src\app\pos\page.tsx:1314:    
+setQuantityInputDrafts((current) => {
+  app\frontend\src\app\pos\page.tsx:1315:      const next = 
+{ ...current };
+  app\frontend\src\app\pos\page.tsx:1316:      delete 
+next[id];
+  app\frontend\src\app\pos\page.tsx:1317:      return next;
+  app\frontend\src\app\pos\page.tsx:1324:      const 
+refreshedOrder =
+  app\frontend\src\app\pos\page.tsx:1325:        
+nextQuantity <= 0
+> app\frontend\src\app\pos\page.tsx:1326:          ? await ap
+i.removePendingOrderItem<BackendOrder>(activeOrder.backendOrd
+erId, id)
+> app\frontend\src\app\pos\page.tsx:1327:          : await ap
+i.updateOrderItem<BackendOrder>(activeOrder.backendOrderId, 
+id, { quantity: nextQuantity });
+> app\frontend\src\app\pos\page.tsx:1328:      const 
+normalizedOrder = normalizeBackendOrderToActiveOrder(
+  app\frontend\src\app\pos\page.tsx:1329:        
+refreshedOrder,
+> app\frontend\src\app\pos\page.tsx:1330:        
+activeOrder.table
+  app\frontend\src\app\pos\page.tsx:1331:      );
+> app\frontend\src\app\pos\page.tsx:1332:      
+setActiveOrder(normalizedOrder);
+  app\frontend\src\app\pos\page.tsx:1333:      addAdminLog(
+  app\frontend\src\app\pos\page.tsx:1334:        
+nextQuantity <= 0 ? "Item removed" : "Quantity updated",
+  app\frontend\src\app\pos\page.tsx:1335:        
+nextQuantity <= 0
+  app\frontend\src\app\pos\page.tsx:1336:          ? 
+`${currentItem.name} removed from unplaced items.`
+  app\frontend\src\app\pos\page.tsx:1337:          : 
+`${currentItem.name} quantity updated to ${nextQuantity}.`
+  app\frontend\src\app\pos\page.tsx:1338:      );
+  app\frontend\src\app\pos\page.tsx:1344:    }
+  app\frontend\src\app\pos\page.tsx:1345:  }
+> app\frontend\src\app\pos\page.tsx:1346:  function 
+openVoidPlacedItem(item: OrderItem) {
+  app\frontend\src\app\pos\page.tsx:1347:    if 
+(item.isVoided) return;
+  app\frontend\src\app\pos\page.tsx:1348:    
+setVoidSelections({ [item.id]: 
+Math.min(Math.max(item.quantity, 1), 1) });
+  app\frontend\src\app\pos\page.tsx:1349:    setVoidNote("");
+  app\frontend\src\app\pos\page.tsx:1350:    
+setVoidError("");
+  app\frontend\src\app\pos\page.tsx:1351:    
+setIsVoidPortalOpen(true);
+  app\frontend\src\app\pos\page.tsx:1352:  }
+  app\frontend\src\app\pos\page.tsx:1353:  function 
+openVoidItemsPortal() {
+> app\frontend\src\app\pos\page.tsx:1354:    if 
+(!activeOrder || activeOrder.placedItems.filter((item) => 
+!item.isVoided).length === 0) return;
+  app\frontend\src\app\pos\page.tsx:1355:    
+setVoidSelections({});
+  app\frontend\src\app\pos\page.tsx:1356:    setVoidNote("");
+  app\frontend\src\app\pos\page.tsx:1357:    
+setVoidError("");
+  app\frontend\src\app\pos\page.tsx:1358:    
+setIsVoidPortalOpen(true);
+  app\frontend\src\app\pos\page.tsx:1359:  }
+  app\frontend\src\app\pos\page.tsx:1360:  function 
+closeVoidPlacedItemModal() {
+  app\frontend\src\app\pos\page.tsx:1366:  }
+  app\frontend\src\app\pos\page.tsx:1367:  async function 
+confirmVoidPlacedItem() {
+> app\frontend\src\app\pos\page.tsx:1368:    if 
+(!activeOrder?.backendOrderId || isVoidingPlacedItem) return;
+> app\frontend\src\app\pos\page.tsx:1369:    const 
+cancellableItems = activeOrder.placedItems.filter((item) => 
+!item.isVoided);
+  app\frontend\src\app\pos\page.tsx:1370:    const 
+selectedItems = Object.entries(voidSelections)
+> app\frontend\src\app\pos\page.tsx:1371:      
+.map(([orderItemId, quantity]) => {
+> app\frontend\src\app\pos\page.tsx:1372:        const 
+sourceItem = cancellableItems.find((item) => item.id === 
+orderItemId);
+  app\frontend\src\app\pos\page.tsx:1373:        if 
+(!sourceItem) return null;
+  app\frontend\src\app\pos\page.tsx:1374:        const 
+safeQuantity = Math.min(
+  app\frontend\src\app\pos\page.tsx:1375:          
+Math.max(Math.floor(Number(quantity || 0)), 0),
+  app\frontend\src\app\pos\page.tsx:1376:          
+sourceItem.quantity
+  app\frontend\src\app\pos\page.tsx:1377:        );
+  app\frontend\src\app\pos\page.tsx:1378:        if 
+(safeQuantity <= 0) return null;
+  app\frontend\src\app\pos\page.tsx:1379:        return {
+> app\frontend\src\app\pos\page.tsx:1380:          
+orderItemId,
+  app\frontend\src\app\pos\page.tsx:1381:          quantity: 
+safeQuantity,
+  app\frontend\src\app\pos\page.tsx:1382:        };
+  app\frontend\src\app\pos\page.tsx:1383:      })
+> app\frontend\src\app\pos\page.tsx:1384:      
+.filter((item): item is { orderItemId: string; quantity: 
+number } => Boolean(item));
+  app\frontend\src\app\pos\page.tsx:1385:    if 
+(selectedItems.length === 0) {
+  app\frontend\src\app\pos\page.tsx:1386:      
+setVoidError("Select at least one placed item to void.");
+  app\frontend\src\app\pos\page.tsx:1387:      
+addAdminLog("Void blocked", "Select at least one placed item 
+to void.");
+  app\frontend\src\app\pos\page.tsx:1388:      return;
+  app\frontend\src\app\pos\page.tsx:1389:    }
+  app\frontend\src\app\pos\page.tsx:1390:    const 
+totalVoidQty = selectedItems.reduce((sum, item) => sum + 
+item.quantity, 0);
+  app\frontend\src\app\pos\page.tsx:1393:    
+setVoidError("");
+  app\frontend\src\app\pos\page.tsx:1394:    try {
+> app\frontend\src\app\pos\page.tsx:1395:      await 
+api.voidPlacedOrderItemsBulk<BackendOrder>(
+> app\frontend\src\app\pos\page.tsx:1396:        
+activeOrder.backendOrderId,
+  app\frontend\src\app\pos\page.tsx:1397:        {
+  app\frontend\src\app\pos\page.tsx:1398:          items: 
+selectedItems,
+  app\frontend\src\app\pos\page.tsx:1399:          reason: 
+"Manual void",
+  app\frontend\src\app\pos\page.tsx:1400:          note: 
+cleanNote,
+  app\frontend\src\app\pos\page.tsx:1401:        }
+  app\frontend\src\app\pos\page.tsx:1402:      );
+> app\frontend\src\app\pos\page.tsx:1403:      const 
+freshOrder = await 
+api.getOrder<BackendOrder>(activeOrder.backendOrderId);
+> app\frontend\src\app\pos\page.tsx:1404:      const 
+normalizedOrder = normalizeBackendOrderToActiveOrder(
+  app\frontend\src\app\pos\page.tsx:1405:        freshOrder,
+> app\frontend\src\app\pos\page.tsx:1406:        
+activeOrder.table
+  app\frontend\src\app\pos\page.tsx:1407:      );
+> app\frontend\src\app\pos\page.tsx:1408:      
+setActiveOrder(normalizedOrder);
+  app\frontend\src\app\pos\page.tsx:1409:      
+setTables((current) =>
+  app\frontend\src\app\pos\page.tsx:1410:        
+current.map((table) =>
+  app\frontend\src\app\pos\page.tsx:1411:          table.id 
+=== normalizedOrder.table.id
+  app\frontend\src\app\pos\page.tsx:1412:            ? {
+  app\frontend\src\app\pos\page.tsx:1413:                
+...table,
+  app\frontend\src\app\pos\page.tsx:1414:                
+status: normalizedOrder.placedItems.some((item) => 
+!item.isVoided)
+  app\frontend\src\app\pos\page.tsx:1415:                  ? 
+"Occupied"
+  app\frontend\src\app\pos\page.tsx:1416:                  : 
+table.status,
+> app\frontend\src\app\pos\page.tsx:1417:                
+activeOrder: normalizedOrder.orderNumber,
+  app\frontend\src\app\pos\page.tsx:1418:                
+amount: getItemsTotal([
+  app\frontend\src\app\pos\page.tsx:1419:                  
+...normalizedOrder.unplacedItems.filter((item) => 
+!item.isVoided),
+  app\frontend\src\app\pos\page.tsx:1420:                  
+...normalizedOrder.placedItems.filter((item) => 
+!item.isVoided),
+  app\frontend\src\app\pos\page.tsx:1421:                ]),
+  app\frontend\src\app\pos\page.tsx:1422:                
+lastOrderAtISO:
+  app\frontend\src\app\pos\page.tsx:1423:                  
+normalizedOrder.table.lastOrderAtISO || table.lastOrderAtISO,
+  app\frontend\src\app\pos\page.tsx:1428:      addAdminLog(
+  app\frontend\src\app\pos\page.tsx:1429:        "Placed 
+items voided",
+> app\frontend\src\app\pos\page.tsx:1430:        
+`${selectedItems.length} item line(s), ${totalVoidQty} qty 
+voided from ${activeOrder.table.name}.`
+  app\frontend\src\app\pos\page.tsx:1431:      );
+  app\frontend\src\app\pos\page.tsx:1432:      
+setIsVoidPortalOpen(false);
+  app\frontend\src\app\pos\page.tsx:1433:      
+setVoidSelections({});
+  app\frontend\src\app\pos\page.tsx:1434:      
+setVoidNote("");
+  app\frontend\src\app\pos\page.tsx:1435:      
+setVoidError("");
+  app\frontend\src\app\pos\page.tsx:1436:    } catch (error) 
+{
+  app\frontend\src\app\pos\page.tsx:1446:  }
+  app\frontend\src\app\pos\page.tsx:1447:  async function 
+openBillingFromFreshBackend() {
+> app\frontend\src\app\pos\page.tsx:1448:    if 
+(!activeOrder?.backendOrderId) {
+  app\frontend\src\app\pos\page.tsx:1449:      
+addAdminLog("Billing blocked", "No backend order is 
+active.");
+  app\frontend\src\app\pos\page.tsx:1450:      return;
+  app\frontend\src\app\pos\page.tsx:1451:    }
+  app\frontend\src\app\pos\page.tsx:1452:    try {
+> app\frontend\src\app\pos\page.tsx:1453:      const 
+refreshedOrder = await 
+api.getOrder<BackendOrder>(activeOrder.backendOrderId);
+> app\frontend\src\app\pos\page.tsx:1454:      const 
+normalizedOrder = normalizeBackendOrderToActiveOrder(
+  app\frontend\src\app\pos\page.tsx:1455:        
+refreshedOrder,
+> app\frontend\src\app\pos\page.tsx:1456:        
+activeOrder.table,
+  app\frontend\src\app\pos\page.tsx:1457:      );
+> app\frontend\src\app\pos\page.tsx:1458:      
+setActiveOrder(normalizedOrder);
+  app\frontend\src\app\pos\page.tsx:1459:      const 
+nextAmount = getItemsTotal([
+  app\frontend\src\app\pos\page.tsx:1460:        
+...normalizedOrder.unplacedItems.filter((item) => 
+!item.isVoided),
+  app\frontend\src\app\pos\page.tsx:1461:        
+...normalizedOrder.placedItems.filter((item) => 
+!item.isVoided),
+  app\frontend\src\app\pos\page.tsx:1462:      ]);
+  app\frontend\src\app\pos\page.tsx:1463:      
+setTables((current) =>
+  app\frontend\src\app\pos\page.tsx:1464:        
+current.map((table) =>
+  app\frontend\src\app\pos\page.tsx:1472:                    
+  ? "Reserved"
+  app\frontend\src\app\pos\page.tsx:1473:                    
+  : "Free",
+> app\frontend\src\app\pos\page.tsx:1474:                
+activeOrder: normalizedOrder.orderNumber,
+  app\frontend\src\app\pos\page.tsx:1475:                
+amount: nextAmount || undefined,
+  app\frontend\src\app\pos\page.tsx:1476:                
+lastOrderAtISO:
+  app\frontend\src\app\pos\page.tsx:1477:                  
+normalizedOrder.table.lastOrderAtISO || table.lastOrderAtISO,
+  app\frontend\src\app\pos\page.tsx:1478:              }
+  app\frontend\src\app\pos\page.tsx:1479:            : table,
+  app\frontend\src\app\pos\page.tsx:1480:        ),
+  app\frontend\src\app\pos\page.tsx:1492:          "Billing 
+total refreshed",
+  app\frontend\src\app\pos\page.tsx:1493:          "Billing 
+total updated from Rs. " +
+> app\frontend\src\app\pos\page.tsx:1494:            
+formatMoney(grandTotal) +
+  app\frontend\src\app\pos\page.tsx:1495:            " to 
+Rs. " +
+> app\frontend\src\app\pos\page.tsx:1496:            
+formatMoney(nextAmount) +
+  app\frontend\src\app\pos\page.tsx:1497:            " using 
+backend order items.",
+  app\frontend\src\app\pos\page.tsx:1498:        );
+  app\frontend\src\app\pos\page.tsx:1499:      }
+  app\frontend\src\app\pos\page.tsx:1500:    } catch (error) 
+{
+  app\frontend\src\app\pos\page.tsx:1501:      const message 
+=
+  app\frontend\src\app\pos\page.tsx:1502:        error 
+instanceof Error
+  app\frontend\src\app\pos\page.tsx:1507:    }
+  app\frontend\src\app\pos\page.tsx:1508:  }
+> app\frontend\src\app\pos\page.tsx:1509:  async function 
+refreshActiveOrder() {
+> app\frontend\src\app\pos\page.tsx:1510:    if 
+(!activeOrder?.backendOrderId) return;
+  app\frontend\src\app\pos\page.tsx:1511:    try {
+> app\frontend\src\app\pos\page.tsx:1512:      const 
+refreshedOrder = await 
+api.getOrder<BackendOrder>(activeOrder.backendOrderId);
+> app\frontend\src\app\pos\page.tsx:1513:      const 
+normalizedOrder = normalizeBackendOrderToActiveOrder(
+  app\frontend\src\app\pos\page.tsx:1514:        
+refreshedOrder,
+> app\frontend\src\app\pos\page.tsx:1515:        
+activeOrder.table
+  app\frontend\src\app\pos\page.tsx:1516:      );
+> app\frontend\src\app\pos\page.tsx:1517:      
+setActiveOrder(normalizedOrder);
+  app\frontend\src\app\pos\page.tsx:1518:      
+addAdminLog("Order refreshed", 
+`${normalizedOrder.table.name} order refreshed.`);
+  app\frontend\src\app\pos\page.tsx:1519:    } catch (error) 
+{
+  app\frontend\src\app\pos\page.tsx:1520:      addAdminLog(
+  app\frontend\src\app\pos\page.tsx:1521:        "Refresh 
+failed",
+  app\frontend\src\app\pos\page.tsx:1522:        error 
+instanceof Error ? error.message : "Could not refresh order."
+  app\frontend\src\app\pos\page.tsx:1523:      );
+  app\frontend\src\app\pos\page.tsx:1524:    }
+  app\frontend\src\app\pos\page.tsx:1525:  }
+> app\frontend\src\app\pos\page.tsx:1526:  async function 
+sendKOT() {
+> app\frontend\src\app\pos\page.tsx:1527:    if 
+(isSendingKOT) return;
+> app\frontend\src\app\pos\page.tsx:1528:    if 
+(!activeOrder || activeOrder.unplacedItems.length === 0) 
+return;
+  app\frontend\src\app\pos\page.tsx:1529:
+> app\frontend\src\app\pos\page.tsx:1530:    const 
+orderBeforeSend = activeOrder;
+  app\frontend\src\app\pos\page.tsx:1531:
+> app\frontend\src\app\pos\page.tsx:1532:    if 
+(!orderBeforeSend.backendOrderId) {
+  app\frontend\src\app\pos\page.tsx:1533:      
+addAdminLog("KOT failed", "Backend order ID is missing. 
+Refresh POS and try again.");
+  app\frontend\src\app\pos\page.tsx:1534:      return;
+  app\frontend\src\app\pos\page.tsx:1535:    }
+  app\frontend\src\app\pos\page.tsx:1536:
+> app\frontend\src\app\pos\page.tsx:1537:    
+setIsSendOrderConfirmOpen(false);
+> app\frontend\src\app\pos\page.tsx:1538:    
+setIsSendingKOT(true);
+  app\frontend\src\app\pos\page.tsx:1539:
+  app\frontend\src\app\pos\page.tsx:1540:    try {
+> app\frontend\src\app\pos\page.tsx:1541:      await 
+api.sendOrderToProduction(orderBeforeSend.backendOrderId);
+  app\frontend\src\app\pos\page.tsx:1542:
+> app\frontend\src\app\pos\page.tsx:1543:      const 
+refreshedOrder = await 
+api.getOrder<BackendOrder>(orderBeforeSend.backendOrderId);
+  app\frontend\src\app\pos\page.tsx:1544:
+> app\frontend\src\app\pos\page.tsx:1545:      const 
+normalizedOrder = normalizeBackendOrderToActiveOrder(
+  app\frontend\src\app\pos\page.tsx:1546:        
+refreshedOrder,
+> app\frontend\src\app\pos\page.tsx:1547:        
+orderBeforeSend.table
+  app\frontend\src\app\pos\page.tsx:1548:      );
+  app\frontend\src\app\pos\page.tsx:1549:
+> app\frontend\src\app\pos\page.tsx:1550:      
+setActiveOrder(normalizedOrder);
+  app\frontend\src\app\pos\page.tsx:1551:
+  app\frontend\src\app\pos\page.tsx:1552:      const 
+nextAmount = getItemsTotal([
+  app\frontend\src\app\pos\page.tsx:1553:        
+...normalizedOrder.unplacedItems,
+  app\frontend\src\app\pos\page.tsx:1554:        
+...normalizedOrder.placedItems,
+  app\frontend\src\app\pos\page.tsx:1555:      ]);
+  app\frontend\src\app\pos\page.tsx:1556:
+  app\frontend\src\app\pos\page.tsx:1561:                
+...table,
+  app\frontend\src\app\pos\page.tsx:1562:                
+status: "Occupied",
+> app\frontend\src\app\pos\page.tsx:1563:                
+activeOrder: normalizedOrder.orderNumber,
+  app\frontend\src\app\pos\page.tsx:1564:                
+amount: nextAmount,
+  app\frontend\src\app\pos\page.tsx:1565:                
+lastOrderAtISO: new Date().toISOString(),
+  app\frontend\src\app\pos\page.tsx:1566:              }
+  app\frontend\src\app\pos\page.tsx:1567:            : table
+  app\frontend\src\app\pos\page.tsx:1568:        )
+  app\frontend\src\app\pos\page.tsx:1569:      );
+  app\frontend\src\app\pos\page.tsx:1574:              
+...current,
+  app\frontend\src\app\pos\page.tsx:1575:              
+status: "Occupied",
+> app\frontend\src\app\pos\page.tsx:1576:              
+activeOrder: normalizedOrder.orderNumber,
+  app\frontend\src\app\pos\page.tsx:1577:              
+amount: nextAmount,
+  app\frontend\src\app\pos\page.tsx:1578:              
+lastOrderAtISO: new Date().toISOString(),
+  app\frontend\src\app\pos\page.tsx:1579:            }
+  app\frontend\src\app\pos\page.tsx:1580:          : current
+  app\frontend\src\app\pos\page.tsx:1581:      );
+  app\frontend\src\app\pos\page.tsx:1582:
+  app\frontend\src\app\pos\page.tsx:1591:        error 
+instanceof Error
+  app\frontend\src\app\pos\page.tsx:1592:          ? 
+error.message
+> app\frontend\src\app\pos\page.tsx:1593:          : "Could 
+not send order to production.";
+  app\frontend\src\app\pos\page.tsx:1594:
+  app\frontend\src\app\pos\page.tsx:1595:      
+addAdminLog("KOT failed", message);
+  app\frontend\src\app\pos\page.tsx:1596:    } finally {
+> app\frontend\src\app\pos\page.tsx:1597:      
+setIsSendingKOT(false);
+  app\frontend\src\app\pos\page.tsx:1598:    }
+  app\frontend\src\app\pos\page.tsx:1599:  }
+  app\frontend\src\app\pos\page.tsx:1600:  async function 
+updateTableStatusBestEffort(tableId: string, status: 
+TableStatus) {
+  app\frontend\src\app\pos\page.tsx:1601:    const body = 
+JSON.stringify({ status });
+  app\frontend\src\app\pos\page.tsx:1602:    const 
+candidates = [
+  app\frontend\src\app\pos\page.tsx:1603:      { path: 
+`/tables/${tableId}/status`, method: "PATCH" },
+  app\frontend\src\app\pos\page.tsx:1618:
+  app\frontend\src\app\pos\page.tsx:1619:  function 
+addPaymentEntry(referenceNumber?: string) {
+> app\frontend\src\app\pos\page.tsx:1620:    if 
+(!activeOrder) return;
+  app\frontend\src\app\pos\page.tsx:1621:    const amount = 
+Number(paymentAmount);
+  app\frontend\src\app\pos\page.tsx:1622:    if (!amount || 
+amount <= 0 || remainingAmount <= 0) return;
+  app\frontend\src\app\pos\page.tsx:1623:    if (paymentMode 
+!== "Cash" && amount > remainingAmount) return;
+  app\frontend\src\app\pos\page.tsx:1624:    if 
+((paymentMode === "QR" || paymentMode === "Card") && 
+!referenceNumber?.trim()) return;
+  app\frontend\src\app\pos\page.tsx:1625:
+  app\frontend\src\app\pos\page.tsx:1626:    const 
+usedAmount = paymentMode === "Cash" ? Math.min(amount, 
+remainingAmount) : amount;
+  app\frontend\src\app\pos\page.tsx:1634:    };
+  app\frontend\src\app\pos\page.tsx:1635:
+> app\frontend\src\app\pos\page.tsx:1636:    
+updateActiveOrder((order) => ({ ...order, paymentEntries: 
+[...order.paymentEntries, entry] }));
+  app\frontend\src\app\pos\page.tsx:1637:    
+setPaymentAmount("");
+  app\frontend\src\app\pos\page.tsx:1638:  }
+  app\frontend\src\app\pos\page.tsx:1639:
+  app\frontend\src\app\pos\page.tsx:1640:  function 
+removePaymentEntry(id: string) {
+> app\frontend\src\app\pos\page.tsx:1641:    
+updateActiveOrder((order) => ({ ...order, paymentEntries: 
+order.paymentEntries.filter((entry) => entry.id !== id) }));
+  app\frontend\src\app\pos\page.tsx:1642:  }
+  app\frontend\src\app\pos\page.tsx:1643:
+  app\frontend\src\app\pos\page.tsx:1644:  function 
+printProvisionalBill() {
+> app\frontend\src\app\pos\page.tsx:1645:    if 
+(!activeOrder?.backendOrderId) {
+  app\frontend\src\app\pos\page.tsx:1646:      
+addAdminLog("Print blocked", "No active backend order 
+found.");
+  app\frontend\src\app\pos\page.tsx:1647:      return;
+  app\frontend\src\app\pos\page.tsx:1648:    }
+  app\frontend\src\app\pos\page.tsx:1649:    if 
+(billablePlacedItems.length === 0) {
+> app\frontend\src\app\pos\page.tsx:1650:      
+addAdminLog("Print blocked", "Send items first before 
+printing a provisional bill.");
+  app\frontend\src\app\pos\page.tsx:1651:      return;
+  app\frontend\src\app\pos\page.tsx:1652:    }
+  app\frontend\src\app\pos\page.tsx:1653:    
+setIsBillingOpen(false);
+  app\frontend\src\app\pos\page.tsx:1654:    
+setProvisionalBillPrintError("");
+  app\frontend\src\app\pos\page.tsx:1655:    
+setIsProvisionalBillOpen(true);
+  app\frontend\src\app\pos\page.tsx:1656:  }
+  app\frontend\src\app\pos\page.tsx:1657:  async function 
+handlePrintProvisionalBill() {
+> app\frontend\src\app\pos\page.tsx:1658:    if 
+(!activeOrder?.backendOrderId || isPrintingProvisionalBill) 
+return;
+  app\frontend\src\app\pos\page.tsx:1659:    if 
+(billablePlacedItems.length === 0) {
+> app\frontend\src\app\pos\page.tsx:1660:      
+setProvisionalBillPrintError("Send items first before 
+printing a provisional bill.");
+> app\frontend\src\app\pos\page.tsx:1661:      
+addAdminLog("Print blocked", "Send items first before 
+printing a provisional bill.");
+  app\frontend\src\app\pos\page.tsx:1662:      return;
+  app\frontend\src\app\pos\page.tsx:1663:    }
+  app\frontend\src\app\pos\page.tsx:1664:    const 
+printWindow = window.open("", "_blank", 
+"width=360,height=720");
+  app\frontend\src\app\pos\page.tsx:1665:    if 
+(!printWindow) {
+  app\frontend\src\app\pos\page.tsx:1666:      const message 
+= "Browser blocked the print window. Allow pop-ups for this 
+POS site and try again.";
+  app\frontend\src\app\pos\page.tsx:1667:      
+setProvisionalBillPrintError(message);
+  app\frontend\src\app\pos\page.tsx:1679:    try {
+  app\frontend\src\app\pos\page.tsx:1680:      const result 
+= await api.printProvisionalBill<Record<string, unknown>>(
+> app\frontend\src\app\pos\page.tsx:1681:        
+activeOrder.backendOrderId
+  app\frontend\src\app\pos\page.tsx:1682:      );
+  app\frontend\src\app\pos\page.tsx:1683:      const 
+printNumber =
+  app\frontend\src\app\pos\page.tsx:1684:        typeof 
+result.printNumber === "number" || typeof result.printNumber 
+=== "string"
+  app\frontend\src\app\pos\page.tsx:1685:          ? 
+String(result.printNumber)
+  app\frontend\src\app\pos\page.tsx:1686:          : typeof 
+result.regularBillPrintCount === "number" || typeof 
+result.regularBillPrintCount === "string"
+  app\frontend\src\app\pos\page.tsx:1687:            ? 
+String(result.regularBillPrintCount)
+  app\frontend\src\app\pos\page.tsx:1697:              <td>
+  app\frontend\src\app\pos\page.tsx:1698:                
+<strong>${item.name}</strong>
+> app\frontend\src\app\pos\page.tsx:1699:                
+<div class="muted">Rate Rs. ${formatMoney(item.price)}</div>
+  app\frontend\src\app\pos\page.tsx:1700:              </td>
+  app\frontend\src\app\pos\page.tsx:1701:              <td 
+class="num">${item.quantity}</td>
+> app\frontend\src\app\pos\page.tsx:1702:              <td 
+class="num">Rs. ${formatMoney(item.price * 
+item.quantity)}</td>
+  app\frontend\src\app\pos\page.tsx:1703:            </tr>`
+  app\frontend\src\app\pos\page.tsx:1704:        )
+  app\frontend\src\app\pos\page.tsx:1705:        .join("");
+  app\frontend\src\app\pos\page.tsx:1706:      
+printWindow.document.open();
+  app\frontend\src\app\pos\page.tsx:1707:      
+printWindow.document.write(`<!DOCTYPE html>
+  app\frontend\src\app\pos\page.tsx:1708:<html>
+  app\frontend\src\app\pos\page.tsx:1837:  <div 
+class="line"></div>
+  app\frontend\src\app\pos\page.tsx:1838:  <div 
+class="row"><span>Print 
+No</span><strong>${printNumber}</strong></div>
+> app\frontend\src\app\pos\page.tsx:1839:  <div 
+class="row"><span>Order 
+No</span><strong>${activeOrder.orderNumber}</strong></div>
+> app\frontend\src\app\pos\page.tsx:1840:  <div class="row"><
+span>Table</span><strong>${activeOrder.table.name}</strong></
+div>
+  app\frontend\src\app\pos\page.tsx:1841:  <div class="row"><
+span>Date</span><strong>${formatDateTime()}</strong></div>
+  app\frontend\src\app\pos\page.tsx:1842:  <div 
+class="line"></div>
+  app\frontend\src\app\pos\page.tsx:1843:  <table>
+  app\frontend\src\app\pos\page.tsx:1844:    <thead>
+  app\frontend\src\app\pos\page.tsx:1845:      <tr>
+  app\frontend\src\app\pos\page.tsx:1846:        <th>#</th>
+  app\frontend\src\app\pos\page.tsx:1853:  </table>
+  app\frontend\src\app\pos\page.tsx:1854:  <div 
+class="line"></div>
+> app\frontend\src\app\pos\page.tsx:1855:  <div 
+class="row"><span>Taxable Gross</span><strong>Rs. 
+${formatMoney(subtotal)}</strong></div>
+> app\frontend\src\app\pos\page.tsx:1856:  <div 
+class="row"><span>Discount</span><strong>- Rs. 
+${formatMoney(discountAmount)}</strong></div>
+> app\frontend\src\app\pos\page.tsx:1857:  <div 
+class="row"><span>Taxable Amount</span><strong>Rs. 
+${formatMoney(taxableAmount)}</strong></div>
+> app\frontend\src\app\pos\page.tsx:1858:  <div 
+class="row"><span>VAT 13%</span><strong>Rs. 
+${formatMoney(vat)}</strong></div>
+  app\frontend\src\app\pos\page.tsx:1859:  <div 
+class="line"></div>
+> app\frontend\src\app\pos\page.tsx:1860:  <div class="row 
+total"><span>Total</span><span>Rs. 
+${formatMoney(grandTotal)}</span></div>
+  app\frontend\src\app\pos\page.tsx:1861:  <div 
+class="line"></div>
+  app\frontend\src\app\pos\page.tsx:1862:  <div 
+class="footer">
+  app\frontend\src\app\pos\page.tsx:1863:    This is a 
+normal/provisional bill only.<br/>
+  app\frontend\src\app\pos\page.tsx:1864:    Final tax 
+invoice will be issued after payment.
+  app\frontend\src\app\pos\page.tsx:1865:  </div>
+  app\frontend\src\app\pos\page.tsx:1866:  <script>
+  app\frontend\src\app\pos\page.tsx:1876:      addAdminLog(
+  app\frontend\src\app\pos\page.tsx:1877:        
+"Provisional bill printed",
+> app\frontend\src\app\pos\page.tsx:1878:        
+`${activeOrder.table.name} provisional bill printed. Print 
+No: ${printNumber}.`
+  app\frontend\src\app\pos\page.tsx:1879:      );
+  app\frontend\src\app\pos\page.tsx:1880:    } catch (error) 
+{
+  app\frontend\src\app\pos\page.tsx:1881:      const message 
+=
+  app\frontend\src\app\pos\page.tsx:1882:        error 
+instanceof Error
+  app\frontend\src\app\pos\page.tsx:1883:          ? 
+error.message
+  app\frontend\src\app\pos\page.tsx:1884:          : "Could 
+not print provisional bill.";
+  app\frontend\src\app\pos\page.tsx:1900:  async function 
+generateFinalBill() {
+  app\frontend\src\app\pos\page.tsx:1901:    if 
+(isFinalizingPayment) return;
+> app\frontend\src\app\pos\page.tsx:1902:    if 
+(!activeOrder?.backendOrderId) {
+  app\frontend\src\app\pos\page.tsx:1903:      const message 
+= "Backend order ID is missing. Refresh POS and try again.";
+  app\frontend\src\app\pos\page.tsx:1904:      
+addAdminLog("Billing blocked", message);
+  app\frontend\src\app\pos\page.tsx:1905:      
+window.alert(message);
+  app\frontend\src\app\pos\page.tsx:1906:      return;
+  app\frontend\src\app\pos\page.tsx:1907:    }
+  app\frontend\src\app\pos\page.tsx:1908:    if 
+(billablePlacedItems.length === 0) {
+> app\frontend\src\app\pos\page.tsx:1909:      const message 
+= "No placed billable items found. Send KOT/BOT before 
+generating final tax invoice.";
+  app\frontend\src\app\pos\page.tsx:1910:      
+addAdminLog("Billing blocked", message);
+  app\frontend\src\app\pos\page.tsx:1911:      
+window.alert(message);
+  app\frontend\src\app\pos\page.tsx:1912:      return;
+  app\frontend\src\app\pos\page.tsx:1913:    }
+> app\frontend\src\app\pos\page.tsx:1914:    if 
+(activeOrder.table.status === "Billed") {
+  app\frontend\src\app\pos\page.tsx:1915:      const message 
+= "Final tax invoice is already generated. Use Settle Bill.";
+  app\frontend\src\app\pos\page.tsx:1916:      
+addAdminLog("Billing blocked", message);
+  app\frontend\src\app\pos\page.tsx:1917:      
+window.alert(message);
+  app\frontend\src\app\pos\page.tsx:1918:      return;
+  app\frontend\src\app\pos\page.tsx:1919:    }
+> app\frontend\src\app\pos\page.tsx:1920:    const 
+billedTable = activeOrder.table;
+  app\frontend\src\app\pos\page.tsx:1921:    
+setIsFinalizingPayment(true);
+  app\frontend\src\app\pos\page.tsx:1922:    try {
+  app\frontend\src\app\pos\page.tsx:1923:      const result 
+= await api.finalizeBill<{
+  app\frontend\src\app\pos\page.tsx:1924:        order?: 
+BackendOrder;
+  app\frontend\src\app\pos\page.tsx:1925:        invoice?: {
+  app\frontend\src\app\pos\page.tsx:1926:          id?: 
+string;
+  app\frontend\src\app\pos\page.tsx:1930:        };
+  app\frontend\src\app\pos\page.tsx:1931:        
+alreadyFinalized?: boolean;
+> app\frontend\src\app\pos\page.tsx:1932:      
+}>(activeOrder.backendOrderId, {
+  app\frontend\src\app\pos\page.tsx:1933:        
+discountPercent,
+  app\frontend\src\app\pos\page.tsx:1934:        
+discountAmount,
+  app\frontend\src\app\pos\page.tsx:1935:      });
+  app\frontend\src\app\pos\page.tsx:1936:      let invoice = 
+result.invoice;
+  app\frontend\src\app\pos\page.tsx:1937:      if 
+(!invoice?.id) {
+> app\frontend\src\app\pos\page.tsx:1938:        invoice = 
+await api.invoiceByOrder<typeof 
+invoice>(activeOrder.backendOrderId);
+  app\frontend\src\app\pos\page.tsx:1939:      }
+  app\frontend\src\app\pos\page.tsx:1940:      if 
+(!invoice?.id) {
+  app\frontend\src\app\pos\page.tsx:1941:        throw new 
+Error("Backend did not return a final tax invoice.");
+  app\frontend\src\app\pos\page.tsx:1942:      }
+  app\frontend\src\app\pos\page.tsx:1943:      const 
+invoiceCode =
+  app\frontend\src\app\pos\page.tsx:1944:        
+invoice.invoiceCode ||
+  app\frontend\src\app\pos\page.tsx:1966:      
+openOriginalTaxInvoicePrintWindow({
+  app\frontend\src\app\pos\page.tsx:1967:        invoiceCode,
+> app\frontend\src\app\pos\page.tsx:1968:        
+orderNumber: activeOrder.orderNumber,
+  app\frontend\src\app\pos\page.tsx:1969:        tableName: 
+billedTable.name,
+  app\frontend\src\app\pos\page.tsx:1970:        
+receiptNumber: "Awaiting Settlement",
+  app\frontend\src\app\pos\page.tsx:1971:        
+printNumber: originalPrintNumber,
+  app\frontend\src\app\pos\page.tsx:1972:        printedAt: 
+originalPrintResult.printedAt,
+  app\frontend\src\app\pos\page.tsx:1973:        paidAmount: 
+0,
+  app\frontend\src\app\pos\page.tsx:1974:        
+creditAmount: 0,
+  app\frontend\src\app\pos\page.tsx:1983:        invoiceCode,
+  app\frontend\src\app\pos\page.tsx:1984:        
+receiptNumber: "Awaiting Settlement",
+> app\frontend\src\app\pos\page.tsx:1985:        
+orderNumber: activeOrder.orderNumber,
+  app\frontend\src\app\pos\page.tsx:1986:        tableName: 
+billedTable.name,
+  app\frontend\src\app\pos\page.tsx:1987:        grandTotal: 
+printableGrandTotal,
+  app\frontend\src\app\pos\page.tsx:1988:        paidAmount: 
+0,
+  app\frontend\src\app\pos\page.tsx:1989:        
+creditAmount: 0,
+  app\frontend\src\app\pos\page.tsx:1990:        
+changeReturn: 0,
+  app\frontend\src\app\pos\page.tsx:1991:        
+paymentMethod: "Awaiting Settlement",
+  app\frontend\src\app\pos\page.tsx:1994:      });
+  app\frontend\src\app\pos\page.tsx:1995:      const 
+billedOrder = result.order
+> app\frontend\src\app\pos\page.tsx:1996:        ? 
+normalizeBackendOrderToActiveOrder(result.order, {
+  app\frontend\src\app\pos\page.tsx:1997:            
+...billedTable,
+  app\frontend\src\app\pos\page.tsx:1998:            status: 
+"Billed",
+  app\frontend\src\app\pos\page.tsx:1999:            amount: 
+printableGrandTotal,
+  app\frontend\src\app\pos\page.tsx:2000:          })
+  app\frontend\src\app\pos\page.tsx:2001:        : {
+> app\frontend\src\app\pos\page.tsx:2002:            
+...activeOrder,
+  app\frontend\src\app\pos\page.tsx:2003:            table: {
+> app\frontend\src\app\pos\page.tsx:2004:              
+...activeOrder.table,
+  app\frontend\src\app\pos\page.tsx:2005:              
+status: "Billed" as TableStatus,
+  app\frontend\src\app\pos\page.tsx:2006:              
+amount: printableGrandTotal,
+  app\frontend\src\app\pos\page.tsx:2007:            },
+  app\frontend\src\app\pos\page.tsx:2008:          };
+> app\frontend\src\app\pos\page.tsx:2009:      
+setActiveOrder(billedOrder);
+  app\frontend\src\app\pos\page.tsx:2010:      
+setTables((current) =>
+  app\frontend\src\app\pos\page.tsx:2011:        
+current.map((table) =>
+  app\frontend\src\app\pos\page.tsx:2012:          table.id 
+=== billedTable.id
+  app\frontend\src\app\pos\page.tsx:2013:            ? {
+  app\frontend\src\app\pos\page.tsx:2014:                
+...table,
+  app\frontend\src\app\pos\page.tsx:2015:                
+status: "Billed",
+> app\frontend\src\app\pos\page.tsx:2016:                
+activeOrder: activeOrder.orderNumber,
+  app\frontend\src\app\pos\page.tsx:2017:                
+amount: printableGrandTotal,
+  app\frontend\src\app\pos\page.tsx:2018:                
+lastOrderAtISO: new Date().toISOString(),
+  app\frontend\src\app\pos\page.tsx:2019:              }
+  app\frontend\src\app\pos\page.tsx:2020:            : table,
+  app\frontend\src\app\pos\page.tsx:2021:        ),
+  app\frontend\src\app\pos\page.tsx:2022:      );
+  app\frontend\src\app\pos\page.tsx:2045:  async function 
+completePayment() {
+  app\frontend\src\app\pos\page.tsx:2046:    if 
+(isFinalizingPayment) return;
+> app\frontend\src\app\pos\page.tsx:2047:    if 
+(!activeOrder) {
+  app\frontend\src\app\pos\page.tsx:2048:      const message 
+= "No active order found for settlement.";
+  app\frontend\src\app\pos\page.tsx:2049:      
+addAdminLog("Settlement blocked", message);
+  app\frontend\src\app\pos\page.tsx:2050:      
+window.alert(message);
+  app\frontend\src\app\pos\page.tsx:2051:      return;
+  app\frontend\src\app\pos\page.tsx:2052:    }
+> app\frontend\src\app\pos\page.tsx:2053:    if 
+(activeOrder.table.status !== "Billed") {
+  app\frontend\src\app\pos\page.tsx:2054:      const message 
+= "Generate final tax invoice before settlement.";
+  app\frontend\src\app\pos\page.tsx:2055:      
+addAdminLog("Settlement blocked", message);
+  app\frontend\src\app\pos\page.tsx:2056:      
+window.alert(message);
+  app\frontend\src\app\pos\page.tsx:2057:      return;
+  app\frontend\src\app\pos\page.tsx:2058:    }
+  app\frontend\src\app\pos\page.tsx:2059:    if 
+(remainingAmount > 0) {
+  app\frontend\src\app\pos\page.tsx:2063:      return;
+  app\frontend\src\app\pos\page.tsx:2064:    }
+> app\frontend\src\app\pos\page.tsx:2065:    if 
+(!activeOrder.backendOrderId) {
+  app\frontend\src\app\pos\page.tsx:2066:      const message 
+= "Backend order ID is missing. Refresh POS and try again.";
+  app\frontend\src\app\pos\page.tsx:2067:      
+addAdminLog("Settlement blocked", message);
+  app\frontend\src\app\pos\page.tsx:2068:      
+window.alert(message);
+  app\frontend\src\app\pos\page.tsx:2069:      return;
+  app\frontend\src\app\pos\page.tsx:2070:    }
+> app\frontend\src\app\pos\page.tsx:2071:    if 
+(activeOrder.paymentEntries.length === 0 && 
+!selectedCreditLedger) {
+  app\frontend\src\app\pos\page.tsx:2072:      const message 
+= "Add Cash/QR/Card payment or set remaining as Credit 
+before settlement.";
+  app\frontend\src\app\pos\page.tsx:2073:      
+addAdminLog("Settlement blocked", message);
+  app\frontend\src\app\pos\page.tsx:2074:      
+window.alert(message);
+  app\frontend\src\app\pos\page.tsx:2075:      return;
+  app\frontend\src\app\pos\page.tsx:2076:    }
+> app\frontend\src\app\pos\page.tsx:2077:    const 
+hasDigitalPaymentWithoutReference = 
+activeOrder.paymentEntries.some(
+  app\frontend\src\app\pos\page.tsx:2078:      (entry) => 
+(entry.mode === "QR" || entry.mode === "Card") && 
+!entry.referenceNumber,
+  app\frontend\src\app\pos\page.tsx:2079:    );
+  app\frontend\src\app\pos\page.tsx:2080:    if 
+(hasDigitalPaymentWithoutReference) {
+  app\frontend\src\app\pos\page.tsx:2081:      const message 
+= "QR/Card payments require a transaction reference before 
+settlement.";
+  app\frontend\src\app\pos\page.tsx:2082:      
+addAdminLog("Settlement blocked", message);
+  app\frontend\src\app\pos\page.tsx:2083:      
+window.alert(message);
+  app\frontend\src\app\pos\page.tsx:2092:      }
+  app\frontend\src\app\pos\page.tsx:2093:    }
+> app\frontend\src\app\pos\page.tsx:2094:    const paidTable 
+= activeOrder.table;
+> app\frontend\src\app\pos\page.tsx:2095:    const 
+paymentParts: Array<Record<string, unknown>> = 
+activeOrder.paymentEntries.map((entry) => ({
+  app\frontend\src\app\pos\page.tsx:2096:      method: 
+entry.mode,
+  app\frontend\src\app\pos\page.tsx:2097:      amount: 
+entry.mode === "Cash" ? entry.receivedAmount ?? entry.amount 
+: entry.amount,
+  app\frontend\src\app\pos\page.tsx:2098:      
+referenceNumber: entry.referenceNumber,
+  app\frontend\src\app\pos\page.tsx:2099:    }));
+  app\frontend\src\app\pos\page.tsx:2100:    if 
+(selectedCreditLedger) {
+  app\frontend\src\app\pos\page.tsx:2101:      
+paymentParts.push({
+  app\frontend\src\app\pos\page.tsx:2122:        };
+  app\frontend\src\app\pos\page.tsx:2123:        order?: 
+BackendOrder;
+> app\frontend\src\app\pos\page.tsx:2124:      
+}>(activeOrder.backendOrderId, {
+  app\frontend\src\app\pos\page.tsx:2125:        parts: 
+paymentParts,
+  app\frontend\src\app\pos\page.tsx:2126:        note: "POS 
+settlement after final tax invoice",
+  app\frontend\src\app\pos\page.tsx:2127:      });
+  app\frontend\src\app\pos\page.tsx:2128:      addAdminLog(
+  app\frontend\src\app\pos\page.tsx:2129:        "Bill 
+settled",
+  app\frontend\src\app\pos\page.tsx:2130:        
+paidTable.name +
+  app\frontend\src\app\pos\page.tsx:2140:                
+...table,
+  app\frontend\src\app\pos\page.tsx:2141:                
+status: "Free",
+> app\frontend\src\app\pos\page.tsx:2142:                
+activeOrder: undefined,
+  app\frontend\src\app\pos\page.tsx:2143:                
+amount: undefined,
+  app\frontend\src\app\pos\page.tsx:2144:                
+guests: undefined,
+  app\frontend\src\app\pos\page.tsx:2145:                
+lastOrderAtISO: undefined,
+  app\frontend\src\app\pos\page.tsx:2146:              }
+  app\frontend\src\app\pos\page.tsx:2147:            : table,
+  app\frontend\src\app\pos\page.tsx:2148:        ),
+  app\frontend\src\app\pos\page.tsx:2190:    taxableAmount: 
+number;
+  app\frontend\src\app\pos\page.tsx:2191:    vatAmount: 
+number;
+> app\frontend\src\app\pos\page.tsx:2192:    items: 
+OrderItem[];
+  app\frontend\src\app\pos\page.tsx:2193:  }) {
+  app\frontend\src\app\pos\page.tsx:2194:    const 
+printLabel = printNumber <= 1 ? "ORIGINAL" : `BILL 
+COPY-${printNumber - 1}`;
+  app\frontend\src\app\pos\page.tsx:2195:    const 
+printWindow = window.open("", "_blank", 
+"width=420,height=760");
+  app\frontend\src\app\pos\page.tsx:2196:    if 
+(!printWindow) {
+  app\frontend\src\app\pos\page.tsx:2197:      addAdminLog(
+  app\frontend\src\app\pos\page.tsx:2198:        "Original 
+invoice print blocked",
+  app\frontend\src\app\pos\page.tsx:2210:            </td>
+  app\frontend\src\app\pos\page.tsx:2211:            <td 
+style="text-align:center;">${item.quantity}</td>
+> app\frontend\src\app\pos\page.tsx:2212:            <td 
+style="text-align:right;">${formatMoney(item.price)}</td>
+> app\frontend\src\app\pos\page.tsx:2213:            <td 
+style="text-align:right;">${formatMoney(item.price * 
+item.quantity)}</td>
+  app\frontend\src\app\pos\page.tsx:2214:          </tr>`,
+  app\frontend\src\app\pos\page.tsx:2215:      )
+  app\frontend\src\app\pos\page.tsx:2216:      .join("");
+  app\frontend\src\app\pos\page.tsx:2217:    const 
+printedDate = printedAt
+  app\frontend\src\app\pos\page.tsx:2218:      ? new 
+Date(printedAt).toLocaleString("en-US", {
+  app\frontend\src\app\pos\page.tsx:2219:          year: 
+"numeric",
+  app\frontend\src\app\pos\page.tsx:2286:  </table>
+  app\frontend\src\app\pos\page.tsx:2287:  <div 
+class="line"></div>
+> app\frontend\src\app\pos\page.tsx:2288:  <div 
+class="row"><span>Taxable Gross</span><strong>Rs. 
+${formatMoney(subtotal)}</strong></div>
+> app\frontend\src\app\pos\page.tsx:2289:  <div 
+class="row"><span>Taxable Amount</span><strong>Rs. 
+${formatMoney(taxableAmount)}</strong></div>
+> app\frontend\src\app\pos\page.tsx:2290:  <div 
+class="row"><span>VAT 13%</span><strong>Rs. 
+${formatMoney(vatAmount)}</strong></div>
+  app\frontend\src\app\pos\page.tsx:2291:  <div 
+class="line"></div>
+> app\frontend\src\app\pos\page.tsx:2292:  <div class="row 
+grand"><span>Grand Total</span><span>Rs. 
+${formatMoney(grandTotal)}</span></div>
+  app\frontend\src\app\pos\page.tsx:2293:  <div 
+class="line"></div>
+> app\frontend\src\app\pos\page.tsx:2294:  <div 
+class="row"><span>Paid Amount</span><strong>Rs. 
+${formatMoney(paidAmount)}</strong></div>
+> app\frontend\src\app\pos\page.tsx:2295:  <div 
+class="row"><span>Ledger Credit</span><strong>Rs. 
+${formatMoney(creditAmount)}</strong></div>
+> app\frontend\src\app\pos\page.tsx:2296:  <div 
+class="row"><span>Change Return</span><strong>Rs. 
+${formatMoney(changeReturn)}</strong></div>
+  app\frontend\src\app\pos\page.tsx:2297:  <div 
+class="row"><span>Print 
+Count</span><strong>${printNumber}</strong></div>
+  app\frontend\src\app\pos\page.tsx:2298:  <div 
+class="row"><span>CBMS 
+Status</span><strong>Pending</strong></div>
+  app\frontend\src\app\pos\page.tsx:2299:  <div 
+class="footer">Thank you!<br/>Powered by Softzeno POS</div>
+  app\frontend\src\app\pos\page.tsx:2300:  <script>
+  app\frontend\src\app\pos\page.tsx:2301:    window.onload = 
+function () {
+  app\frontend\src\app\pos\page.tsx:2302:      
+window.print();
+  app\frontend\src\app\pos\page.tsx:2310:
+  app\frontend\src\app\pos\page.tsx:2311:  function 
+openReceiptPrintWindow() {
+> app\frontend\src\app\pos\page.tsx:2312:    if 
+(!activeOrder) return;
+  app\frontend\src\app\pos\page.tsx:2313:    const 
+printWindow = window.open("", "_blank", 
+"width=420,height=720");
+  app\frontend\src\app\pos\page.tsx:2314:    if 
+(!printWindow) return;
+  app\frontend\src\app\pos\page.tsx:2315:
+  app\frontend\src\app\pos\page.tsx:2316:    const itemRows 
+= placedItems
+  app\frontend\src\app\pos\page.tsx:2317:      .map(
+  app\frontend\src\app\pos\page.tsx:2318:        (item) =>
+> app\frontend\src\app\pos\page.tsx:2319:          
+`<tr><td><strong>${item.name}</strong></td><td 
+style="text-align:center;">${item.quantity}</td><td 
+style="text-align:right;">${formatMoney(
+  app\frontend\src\app\pos\page.tsx:2320:            
+item.price * item.quantity
+  app\frontend\src\app\pos\page.tsx:2321:          
+)}</td></tr>`
+  app\frontend\src\app\pos\page.tsx:2322:      )
+  app\frontend\src\app\pos\page.tsx:2323:      .join("");
+  app\frontend\src\app\pos\page.tsx:2324:
+> app\frontend\src\app\pos\page.tsx:2325:    
+printWindow.document.write(`<!DOCTYPE html><html><head><title
+>Receipt</title><style>@page{size:80mm 
+auto;margin:4mm}body{width:72mm;margin:0 auto;font-family:Ari
+al,sans-serif;color:#000;font-size:12px}.center{text-align:ce
+nter}.title{font-size:16px;font-weight:800}.muted{color:#555;
+font-size:11px}.line{border-top:1px dashed #000;margin:10px 
+0}table{width:100%;border-collapse:collapse}td{padding:5px 
+0}.row{display:flex;justify-content:space-between;margin:5px 
+0}.grand{font-size:15px;font-weight:800}.footer{text-align:ce
+nter;margin-top:14px;font-size:11px}</style></head><body><div
+ class="center"><div class="title">Softzeno POS</div><div 
+class="muted">Restaurant Bill</div></div><div 
+class="line"></div><p><strong>Bill No:</strong> 
+${activeOrder.orderNumber}</p><p><strong>Table:</strong> 
+${activeOrder.table.name}</p><p><strong>Date:</strong> 
+${formatDateTime()}</p><div class="line"></div><table><tbody>
+${itemRows}</tbody></table><div class="line"></div><div 
+class="row"><span>Taxable Gross</span><strong>Rs. 
+${formatMoney(subtotal)}</strong></div><div 
+class="row"><span>Discount</span><strong>- Rs. 
+${formatMoney(discountAmount)}</strong></div><div 
+class="row"><span>VAT 13%</span><strong>Rs. 
+${formatMoney(vat)}</strong></div><div 
+class="line"></div><div class="row grand"><span>Grand 
+Total</span><span>Rs. 
+${formatMoney(grandTotal)}</span></div><div 
+class="footer">Thank you!<br/>Powered by Softzeno POS</div><s
+cript>window.onload=function(){window.print()}<\/script></bod
+y></html>`);
+  app\frontend\src\app\pos\page.tsx:2326:    
+printWindow.document.close();
+  app\frontend\src\app\pos\page.tsx:2327:  }
+  app\frontend\src\app\pos\page.tsx:2328:
+  app\frontend\src\app\pos\page.tsx:2329:  useEffect(() => {
+  app\frontend\src\app\pos\page.tsx:2330:    function 
+handleEscape(event: KeyboardEvent) {
+  app\frontend\src\app\pos\page.tsx:2331:      if (event.key 
+!== "Escape") return;
+  app\frontend\src\app\pos\page.tsx:2342:        return;
+  app\frontend\src\app\pos\page.tsx:2343:      }
+> app\frontend\src\app\pos\page.tsx:2344:      if 
+(isSendOrderConfirmOpen) {
+  app\frontend\src\app\pos\page.tsx:2345:        
+event.preventDefault();
+  app\frontend\src\app\pos\page.tsx:2346:        
+event.stopPropagation();
+> app\frontend\src\app\pos\page.tsx:2347:        
+setIsSendOrderConfirmOpen(false);
+  app\frontend\src\app\pos\page.tsx:2348:        return;
+  app\frontend\src\app\pos\page.tsx:2349:      }
+  app\frontend\src\app\pos\page.tsx:2350:      if 
+(isBillingOpen) {
+  app\frontend\src\app\pos\page.tsx:2351:        
+event.preventDefault();
+  app\frontend\src\app\pos\page.tsx:2352:        
+event.stopPropagation();
+  app\frontend\src\app\pos\page.tsx:2353:        
+setIsBillingOpen(false);
+  app\frontend\src\app\pos\page.tsx:2373:    
+isFinalizingPayment,
+  app\frontend\src\app\pos\page.tsx:2374:    
+isAddingCustomItem,
+> app\frontend\src\app\pos\page.tsx:2375:    
+isSendOrderConfirmOpen,
+  app\frontend\src\app\pos\page.tsx:2376:    isBillingOpen,
+  app\frontend\src\app\pos\page.tsx:2377:    
+isCustomItemOpen,
+  app\frontend\src\app\pos\page.tsx:2378:    
+isReservationModalOpen,
+  app\frontend\src\app\pos\page.tsx:2379:    
+closeReservationModal,
+  app\frontend\src\app\pos\page.tsx:2380:  ]);
+  app\frontend\src\app\pos\page.tsx:2381:  // Esc closes the 
+top-most POS portal only.
+  app\frontend\src\app\pos\page.tsx:2384:      <div 
+className="relative w-full xl:pr-[440px]">
+  app\frontend\src\app\pos\page.tsx:2385:        <div 
+className="min-w-0">
+> app\frontend\src\app\pos\page.tsx:2386:          
+{!activeOrder ? <PageHeader loading={apiState.loading} 
+onRefresh={loadPOSData} /> : null}
+  app\frontend\src\app\pos\page.tsx:2387:
+  app\frontend\src\app\pos\page.tsx:2388:          
+{apiState.error && (
+  app\frontend\src\app\pos\page.tsx:2389:            <div 
+className="mb-4 rounded-xl border border-red-200 bg-red-50 
+p-4 text-sm text-red-700 dark:border-red-500/20 
+dark:bg-red-500/10 dark:text-red-300">
+  app\frontend\src\app\pos\page.tsx:2390:              <div 
+className="flex items-start gap-3">
+  app\frontend\src\app\pos\page.tsx:2391:                
+<AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+  app\frontend\src\app\pos\page.tsx:2392:                
+<div>
+  app\frontend\src\app\pos\page.tsx:2398:          )}
+  app\frontend\src\app\pos\page.tsx:2399:
+> app\frontend\src\app\pos\page.tsx:2400:          <main 
+className={activeOrder ? "h-[calc(100vh-112px)] min-w-0 
+overflow-hidden" : "min-w-0 space-y-4"}>
+> app\frontend\src\app\pos\page.tsx:2401:  {!activeOrder ? (
+  app\frontend\src\app\pos\page.tsx:2402:    <>
+  app\frontend\src\app\pos\page.tsx:2403:      <StatsGrid 
+counts={tableCounts} activeFilter={tableFilter} 
+onChange={setTableFilter} />
+  app\frontend\src\app\pos\page.tsx:2404:      <TableGrid
+  app\frontend\src\app\pos\page.tsx:2405:        
+loading={apiState.loading}
+  app\frontend\src\app\pos\page.tsx:2406:        
+tables={filteredTables}
+  app\frontend\src\app\pos\page.tsx:2407:        
+totalTables={tables.length}
+  app\frontend\src\app\pos\page.tsx:2419:  ) : (
+  app\frontend\src\app\pos\page.tsx:2420:    <OrderPortal
+> app\frontend\src\app\pos\page.tsx:2421:      
+activeOrder={activeOrder}
+  app\frontend\src\app\pos\page.tsx:2422:      
+itemSearchRef={itemSearchRef}
+  app\frontend\src\app\pos\page.tsx:2423:      
+itemSearch={itemSearch}
+  app\frontend\src\app\pos\page.tsx:2424:      
+setItemSearch={setItemSearch}
+  app\frontend\src\app\pos\page.tsx:2425:      
+isItemDropdownOpen={isItemDropdownOpen}
+  app\frontend\src\app\pos\page.tsx:2426:      
+setIsItemDropdownOpen={setIsItemDropdownOpen}
+  app\frontend\src\app\pos\page.tsx:2427:      
+dropdownItems={dropdownItems}
+  app\frontend\src\app\pos\page.tsx:2433:      
+canOpenBilling={canOpenBilling}
+  app\frontend\src\app\pos\page.tsx:2434:      
+onOpenBilling={openBillingFromFreshBackend}
+> app\frontend\src\app\pos\page.tsx:2435:      
+canApplyDiscount={activeOrder.table.status !== "Billed" && 
+billablePlacedItems.length > 0}
+  app\frontend\src\app\pos\page.tsx:2436:      
+subtotal={subtotal}
+> app\frontend\src\app\pos\page.tsx:2437:      
+discountPercent={activeOrder.discountPercent}
+  app\frontend\src\app\pos\page.tsx:2438:      
+discountAmount={discountAmount}
+  app\frontend\src\app\pos\page.tsx:2439:      
+onApplyDiscount={(value) =>
+> app\frontend\src\app\pos\page.tsx:2440:        
+updateActiveOrder((order) => ({ ...order, discountPercent: 
+value }))
+  app\frontend\src\app\pos\page.tsx:2441:      }
+  app\frontend\src\app\pos\page.tsx:2442:      
+onClearDiscount={() =>
+> app\frontend\src\app\pos\page.tsx:2443:        
+updateActiveOrder((order) => ({ ...order, discountPercent: 0 
+}))
+  app\frontend\src\app\pos\page.tsx:2444:      }
+  app\frontend\src\app\pos\page.tsx:2445:      
+onOpenVoidItems={openVoidItemsPortal}
+  app\frontend\src\app\pos\page.tsx:2446:      
+onPrintProvisionalBill={printProvisionalBill}
+> app\frontend\src\app\pos\page.tsx:2447:      
+onRefreshOrder={refreshActiveOrder}
+  app\frontend\src\app\pos\page.tsx:2448:      
+onVoidPlacedItem={openVoidPlacedItem}
+  app\frontend\src\app\pos\page.tsx:2449:    />
+  app\frontend\src\app\pos\page.tsx:2450:  )}
+  app\frontend\src\app\pos\page.tsx:2451:</main>
+  app\frontend\src\app\pos\page.tsx:2452:        </div>
+  app\frontend\src\app\pos\page.tsx:2453:
+  app\frontend\src\app\pos\page.tsx:2454:        <aside 
+className="fixed bottom-6 right-6 top-[88px] z-40 hidden 
+w-[390px] flex-col overflow-hidden rounded-xl border 
+border-slate-200 bg-white text-slate-950 shadow-2xl 
+shadow-slate-300/60 dark:border-white/[0.07] 
+dark:bg-[#0d1117] dark:text-white dark:shadow-black/40 
+xl:flex">
+> app\frontend\src\app\pos\page.tsx:2455:          
+<CurrentOrderPanel
+> app\frontend\src\app\pos\page.tsx:2456:            
+activeOrder={activeOrder}
+  app\frontend\src\app\pos\page.tsx:2457:            
+previewTable={selectedTablePreview}
+> app\frontend\src\app\pos\page.tsx:2458:                    
+    canSendKOT={canSendKOT}
+> app\frontend\src\app\pos\page.tsx:2459:            
+isSendingKOT={isSendingKOT}
+  app\frontend\src\app\pos\page.tsx:2460:            
+canOpenBilling={canOpenBilling}
+  app\frontend\src\app\pos\page.tsx:2461:            
+onStartOrderFromPreview={() => {
+  app\frontend\src\app\pos\page.tsx:2462:              if 
+(selectedTablePreview) selectTable(selectedTablePreview);
+  app\frontend\src\app\pos\page.tsx:2463:            }}
+> app\frontend\src\app\pos\page.tsx:2464:            
+onSendKOT={() => setIsSendOrderConfirmOpen(true)}
+  app\frontend\src\app\pos\page.tsx:2465:            
+onOpenBilling={openBillingFromFreshBackend}
+  app\frontend\src\app\pos\page.tsx:2466:            
+onOpenVoidItems={openVoidItemsPortal}
+  app\frontend\src\app\pos\page.tsx:2467:            
+onOpenReserveTable={() => {
+  app\frontend\src\app\pos\page.tsx:2468:              if 
+(selectedTablePreview) 
+openReserveTable(selectedTablePreview);
+  app\frontend\src\app\pos\page.tsx:2469:            }}
+  app\frontend\src\app\pos\page.tsx:2470:            
+onCancelReservation={() => {
+  app\frontend\src\app\pos\page.tsx:2479:        </aside>
+  app\frontend\src\app\pos\page.tsx:2480:      </div>
+> app\frontend\src\app\pos\page.tsx:2481:{isSendOrderConfirmO
+pen && activeOrder && (
+> app\frontend\src\app\pos\page.tsx:2482:        
+<SendOrderConfirmModal
+> app\frontend\src\app\pos\page.tsx:2483:          
+activeOrder={activeOrder}
+> app\frontend\src\app\pos\page.tsx:2484:          
+isSending={isSendingKOT}
+  app\frontend\src\app\pos\page.tsx:2485:          
+onClose={() => {
+> app\frontend\src\app\pos\page.tsx:2486:            if 
+(!isSendingKOT) setIsSendOrderConfirmOpen(false);
+  app\frontend\src\app\pos\page.tsx:2487:          }}
+> app\frontend\src\app\pos\page.tsx:2488:          
+onConfirm={sendKOT}
+  app\frontend\src\app\pos\page.tsx:2489:        />
+  app\frontend\src\app\pos\page.tsx:2490:      )}
+> app\frontend\src\app\pos\page.tsx:2491:      
+{isBillingOpen && activeOrder && (
+  app\frontend\src\app\pos\page.tsx:2492:
+  app\frontend\src\app\pos\page.tsx:2493:        
+<BillingPortalComponent
+  app\frontend\src\app\pos\page.tsx:2494:          
+portalMode={billingPortalMode}
+> app\frontend\src\app\pos\page.tsx:2495:          
+activeOrder={{ ...activeOrder, placedItems: 
+billablePlacedItems }}
+  app\frontend\src\app\pos\page.tsx:2496:          
+subtotal={subtotal}
+  app\frontend\src\app\pos\page.tsx:2497:          
+taxableAmount={taxableAmount}
+  app\frontend\src\app\pos\page.tsx:2498:          vat={vat}
+  app\frontend\src\app\pos\page.tsx:2499:          
+discountAmount={discountAmount}
+  app\frontend\src\app\pos\page.tsx:2500:          
+grandTotal={grandTotal}
+  app\frontend\src\app\pos\page.tsx:2501:          
+paidAmount={paidAmount}
+  app\frontend\src\app\pos\page.tsx:2518:          
+addPaymentEntry={addPaymentEntry}
+  app\frontend\src\app\pos\page.tsx:2519:          
+removePaymentEntry={removePaymentEntry}
+> app\frontend\src\app\pos\page.tsx:2520:          
+setDiscountPercent={(value) => updateActiveOrder((order) => 
+({ ...order, discountPercent: value }))}
+  app\frontend\src\app\pos\page.tsx:2521:          
+completePayment={billingPortalMode === "finalize" ? 
+generateFinalBill : completePayment}
+  app\frontend\src\app\pos\page.tsx:2522:          
+isFinalizingPayment={isFinalizingPayment}
+  app\frontend\src\app\pos\page.tsx:2523:          
+onClose={() => setIsBillingOpen(false)}
+  app\frontend\src\app\pos\page.tsx:2524:        />
+  app\frontend\src\app\pos\page.tsx:2525:      )}
+> app\frontend\src\app\pos\page.tsx:2526:      
+{isProvisionalBillOpen && activeOrder && (
+  app\frontend\src\app\pos\page.tsx:2527:        
+<BillingPortalComponent
+  app\frontend\src\app\pos\page.tsx:2528:          
+portalMode="provisional"
+> app\frontend\src\app\pos\page.tsx:2529:          
+activeOrder={{ ...activeOrder, placedItems: 
+billablePlacedItems }}
+  app\frontend\src\app\pos\page.tsx:2530:          
+subtotal={subtotal}
+  app\frontend\src\app\pos\page.tsx:2531:          
+taxableAmount={taxableAmount}
+  app\frontend\src\app\pos\page.tsx:2532:          vat={vat}
+  app\frontend\src\app\pos\page.tsx:2533:          
+discountAmount={discountAmount}
+  app\frontend\src\app\pos\page.tsx:2534:          
+grandTotal={grandTotal}
+  app\frontend\src\app\pos\page.tsx:2535:          
+paidAmount={paidAmount}
+  app\frontend\src\app\pos\page.tsx:2542:          
+addPaymentEntry={addPaymentEntry}
+  app\frontend\src\app\pos\page.tsx:2543:          
+removePaymentEntry={removePaymentEntry}
+> app\frontend\src\app\pos\page.tsx:2544:          
+setDiscountPercent={(value) => updateActiveOrder((order) => 
+({ ...order, discountPercent: value }))}
+  app\frontend\src\app\pos\page.tsx:2545:          
+completePayment={completePayment}
+  app\frontend\src\app\pos\page.tsx:2546:          
+isFinalizingPayment={isFinalizingPayment}
+  app\frontend\src\app\pos\page.tsx:2547:          
+onPrintProvisionalBill={handlePrintProvisionalBill}
+  app\frontend\src\app\pos\page.tsx:2548:          
+isPrintingProvisionalBill={isPrintingProvisionalBill}
+  app\frontend\src\app\pos\page.tsx:2549:          
+provisionalPrintNumber={provisionalBillPrintNumber}
+  app\frontend\src\app\pos\page.tsx:2550:          
+provisionalPrintError={provisionalBillPrintError}
+  app\frontend\src\app\pos\page.tsx:2614:        />
+  app\frontend\src\app\pos\page.tsx:2615:      )}
+> app\frontend\src\app\pos\page.tsx:2616:      
+{isVoidPortalOpen && activeOrder && (
+  app\frontend\src\app\pos\page.tsx:2617:        
+<VoidPlacedItemsPortal
+> app\frontend\src\app\pos\page.tsx:2618:          
+activeOrder={activeOrder}
+  app\frontend\src\app\pos\page.tsx:2619:          
+selections={voidSelections}
+  app\frontend\src\app\pos\page.tsx:2620:          
+setSelections={setVoidSelections}
+  app\frontend\src\app\pos\page.tsx:2621:          
+note={voidNote}
+  app\frontend\src\app\pos\page.tsx:2622:          
+setNote={setVoidNote}
+  app\frontend\src\app\pos\page.tsx:2623:          
+error={voidError}
+  app\frontend\src\app\pos\page.tsx:2624:          
+isSaving={isVoidingPlacedItem}
+  app\frontend\src\app\pos\page.tsx:2645:          <div 
+className="flex items-center gap-3">
+  app\frontend\src\app\pos\page.tsx:2646:            <div 
+className="flex h-12 w-12 items-center justify-center 
+rounded-2xl bg-emerald-500 text-white shadow-lg 
+shadow-emerald-500/25">
+> app\frontend\src\app\pos\page.tsx:2647:              
+<CheckCircle2 className="h-6 w-6" />
+  app\frontend\src\app\pos\page.tsx:2648:            </div>
+  app\frontend\src\app\pos\page.tsx:2649:            <div>
+  app\frontend\src\app\pos\page.tsx:2650:              <p 
+className="text-[10px] font-black uppercase 
+tracking-[0.22em] text-emerald-600 dark:text-emerald-300">
+  app\frontend\src\app\pos\page.tsx:2651:                IRD 
+Final Billing
+  app\frontend\src\app\pos\page.tsx:2652:              </p>
+  app\frontend\src\app\pos\page.tsx:2653:              <h3 
+className="text-xl font-black">Final Tax Invoice Created</h3>
+  app\frontend\src\app\pos\page.tsx:2692:            <div 
+className="flex justify-between gap-4">
+  app\frontend\src\app\pos\page.tsx:2693:              <span 
+className="text-slate-500 dark:text-slate-400">Cash / QR / 
+Card Paid</span>
+> app\frontend\src\app\pos\page.tsx:2694:              
+<span>Rs. {formatMoney(data.paidAmount)}</span>
+  app\frontend\src\app\pos\page.tsx:2695:            </div>
+  app\frontend\src\app\pos\page.tsx:2696:            <div 
+className="flex justify-between gap-4">
+  app\frontend\src\app\pos\page.tsx:2697:              <span 
+className="text-slate-500 dark:text-slate-400">Ledger 
+Credit</span>
+  app\frontend\src\app\pos\page.tsx:2698:              <span 
+className={data.creditAmount > 0 ? "text-orange-600 
+dark:text-orange-300" : ""}>
+> app\frontend\src\app\pos\page.tsx:2699:                Rs. 
+{formatMoney(data.creditAmount)}
+  app\frontend\src\app\pos\page.tsx:2700:              
+</span>
+  app\frontend\src\app\pos\page.tsx:2701:            </div>
+  app\frontend\src\app\pos\page.tsx:2702:            <div 
+className="flex justify-between gap-4">
+  app\frontend\src\app\pos\page.tsx:2703:              <span 
+className="text-slate-500 dark:text-slate-400">Change 
+Return</span>
+> app\frontend\src\app\pos\page.tsx:2704:              
+<span>Rs. {formatMoney(data.changeReturn)}</span>
+  app\frontend\src\app\pos\page.tsx:2705:            </div>
+  app\frontend\src\app\pos\page.tsx:2706:            <div 
+className="flex justify-between gap-4 rounded-xl 
+bg-emerald-500/10 px-3 py-2 text-base font-black 
+text-emerald-700 dark:text-emerald-200">
+  app\frontend\src\app\pos\page.tsx:2707:              
+<span>Grand Total</span>
+> app\frontend\src\app\pos\page.tsx:2708:              
+<span>Rs. {formatMoney(data.grandTotal)}</span>
+  app\frontend\src\app\pos\page.tsx:2709:            </div>
+  app\frontend\src\app\pos\page.tsx:2710:          </div>
+  app\frontend\src\app\pos\page.tsx:2711:        </div>
+  app\frontend\src\app\pos\page.tsx:2712:        <p 
+className="mt-4 rounded-2xl border border-blue-200 
+bg-blue-50 px-3 py-2 text-[12px] font-bold leading-5 
+text-blue-700 dark:border-blue-400/20 dark:bg-blue-500/10 
+dark:text-blue-100">
+  app\frontend\src\app\pos\page.tsx:2713:          Original 
+tax invoice {data.originalPrintLabel} 
+#{data.originalPrintNumber} was printed and recorded 
+automatically from POS. Extra customer copies must be 
+printed only from Billing/Fiscal invoice register.
+  app\frontend\src\app\pos\page.tsx:2714:        </p>
+  app\frontend\src\app\pos\page.tsx:2719:            
+className="inline-flex h-11 items-center justify-center 
+gap-2 rounded-xl border border-slate-200 bg-white text-sm 
+font-black text-slate-700 transition hover:bg-slate-50 
+dark:border-white/[0.08] dark:bg-white/[0.045] 
+dark:text-slate-200 dark:hover:bg-white/[0.08]"
+  app\frontend\src\app\pos\page.tsx:2720:          >
+> app\frontend\src\app\pos\page.tsx:2721:            
+<ReceiptText className="h-4 w-4" />
+  app\frontend\src\app\pos\page.tsx:2722:            Ledger
+  app\frontend\src\app\pos\page.tsx:2723:          </button>
+  app\frontend\src\app\pos\page.tsx:2724:          <button
+  app\frontend\src\app\pos\page.tsx:2725:            
+type="button"
+  app\frontend\src\app\pos\page.tsx:2726:            
+onClick={onClose}
+  app\frontend\src\app\pos\page.tsx:2727:            
+className="inline-flex h-11 items-center justify-center 
+rounded-xl bg-emerald-600 text-sm font-black text-white 
+transition hover:bg-emerald-500"
+  app\frontend\src\app\pos\page.tsx:2744:    .replace(/'/g, 
+"&#039;");
+  app\frontend\src\app\pos\page.tsx:2745:}
+> app\frontend\src\app\pos\page.tsx:2746:function 
+getTicketGroupForItem(item: OrderItem) {
+  app\frontend\src\app\pos\page.tsx:2747:  const 
+selectedTicketType = String(item.ticketType || 
+"").toUpperCase();
+  app\frontend\src\app\pos\page.tsx:2748:  if 
+(selectedTicketType === "BOT") return "BOT";
+  app\frontend\src\app\pos\page.tsx:2749:  if 
+(selectedTicketType === "BILLING_ONLY") return 
+"BILLING_ONLY";
+  app\frontend\src\app\pos\page.tsx:2750:  if 
+(selectedTicketType === "KOT") return "KOT";
+  app\frontend\src\app\pos\page.tsx:2751:  const text = 
+`${item.category || ""} ${item.name || ""}`.toLowerCase();
+  app\frontend\src\app\pos\page.tsx:2752:  if (
+  app\frontend\src\app\pos\page.tsx:2767:  return "KOT";
+  app\frontend\src\app\pos\page.tsx:2768:}
+> app\frontend\src\app\pos\page.tsx:2769:function 
+SendOrderConfirmModal({
+> app\frontend\src\app\pos\page.tsx:2770:  activeOrder,
+> app\frontend\src\app\pos\page.tsx:2771:  isSending,
+  app\frontend\src\app\pos\page.tsx:2772:  onClose,
+  app\frontend\src\app\pos\page.tsx:2773:  onConfirm,
+  app\frontend\src\app\pos\page.tsx:2774:}: {
+> app\frontend\src\app\pos\page.tsx:2775:  activeOrder: 
+ActiveOrder;
+> app\frontend\src\app\pos\page.tsx:2776:  isSending: 
+boolean;
+  app\frontend\src\app\pos\page.tsx:2777:  onClose: () => 
+void;
+  app\frontend\src\app\pos\page.tsx:2778:  onConfirm: () => 
+void;
+  app\frontend\src\app\pos\page.tsx:2779:}) {
+> app\frontend\src\app\pos\page.tsx:2780:  const 
+kitchenItems = activeOrder.unplacedItems.filter(
+  app\frontend\src\app\pos\page.tsx:2781:    (item) => 
+getTicketGroupForItem(item) === "KOT"
+  app\frontend\src\app\pos\page.tsx:2782:  );
+> app\frontend\src\app\pos\page.tsx:2783:  const barItems = 
+activeOrder.unplacedItems.filter(
+  app\frontend\src\app\pos\page.tsx:2784:    (item) => 
+getTicketGroupForItem(item) === "BOT"
+  app\frontend\src\app\pos\page.tsx:2785:  );
+> app\frontend\src\app\pos\page.tsx:2786:  const 
+billingOnlyItems = activeOrder.unplacedItems.filter(
+  app\frontend\src\app\pos\page.tsx:2787:    (item) => 
+getTicketGroupForItem(item) === "BILLING_ONLY"
+  app\frontend\src\app\pos\page.tsx:2788:  );
+> app\frontend\src\app\pos\page.tsx:2789:  const totalQty = 
+activeOrder.unplacedItems.reduce(
+  app\frontend\src\app\pos\page.tsx:2790:    (sum, item) => 
+sum + item.quantity,
+  app\frontend\src\app\pos\page.tsx:2791:    0
+  app\frontend\src\app\pos\page.tsx:2792:  );
+> app\frontend\src\app\pos\page.tsx:2793:  const totalAmount 
+= getItemsTotal(activeOrder.unplacedItems);
+  app\frontend\src\app\pos\page.tsx:2794:  function 
+CompactTicketGroup({
+  app\frontend\src\app\pos\page.tsx:2795:    label,
+  app\frontend\src\app\pos\page.tsx:2796:    type,
+  app\frontend\src\app\pos\page.tsx:2797:    items,
+  app\frontend\src\app\pos\page.tsx:2798:  }: {
+  app\frontend\src\app\pos\page.tsx:2799:    label: string;
+  app\frontend\src\app\pos\page.tsx:2800:    type: "KOT" | 
+"BOT" | "BILLING_ONLY";
+> app\frontend\src\app\pos\page.tsx:2801:    items: 
+OrderItem[];
+  app\frontend\src\app\pos\page.tsx:2802:  }) {
+  app\frontend\src\app\pos\page.tsx:2803:    if 
+(items.length === 0) return null;
+  app\frontend\src\app\pos\page.tsx:2804:    const qty = 
+items.reduce((sum, item) => sum + item.quantity, 0);
+  app\frontend\src\app\pos\page.tsx:2805:    return (
+  app\frontend\src\app\pos\page.tsx:2806:      <section 
+className="rounded-xl border border-slate-200 bg-slate-50/70 
+dark:border-white/[0.07] dark:bg-white/[0.025]">
+  app\frontend\src\app\pos\page.tsx:2807:        <div 
+className="flex h-9 items-center justify-between border-b 
+border-slate-200 px-3 dark:border-white/[0.06]">
+  app\frontend\src\app\pos\page.tsx:2844:              </p>
+  app\frontend\src\app\pos\page.tsx:2845:              <p 
+className="text-right text-xs font-bold text-slate-600 
+dark:text-slate-300">
+> app\frontend\src\app\pos\page.tsx:2846:                Rs. 
+{formatMoney(item.price * item.quantity)}
+  app\frontend\src\app\pos\page.tsx:2847:              </p>
+  app\frontend\src\app\pos\page.tsx:2848:            </div>
+  app\frontend\src\app\pos\page.tsx:2849:          ))}
+  app\frontend\src\app\pos\page.tsx:2850:        </div>
+  app\frontend\src\app\pos\page.tsx:2851:      </section>
+  app\frontend\src\app\pos\page.tsx:2852:    );
+  app\frontend\src\app\pos\page.tsx:2858:          <div 
+className="min-w-0">
+  app\frontend\src\app\pos\page.tsx:2859:            <p 
+className="text-[10px] font-black uppercase 
+tracking-[0.22em] text-orange-600 dark:text-orange-300">
+> app\frontend\src\app\pos\page.tsx:2860:              
+Confirm Send Order
+  app\frontend\src\app\pos\page.tsx:2861:            </p>
+  app\frontend\src\app\pos\page.tsx:2862:            <div 
+className="mt-1 flex min-w-0 items-center gap-2">
+  app\frontend\src\app\pos\page.tsx:2863:              <h2 
+className="truncate text-lg font-black">
+> app\frontend\src\app\pos\page.tsx:2864:                
+Send KOT / BOT
+  app\frontend\src\app\pos\page.tsx:2865:              </h2>
+  app\frontend\src\app\pos\page.tsx:2866:              <span 
+className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] 
+font-bold text-slate-600 dark:bg-white/[0.06] 
+dark:text-slate-300">
+> app\frontend\src\app\pos\page.tsx:2867:                
+{activeOrder.table.name}
+  app\frontend\src\app\pos\page.tsx:2868:              
+</span>
+  app\frontend\src\app\pos\page.tsx:2869:            </div>
+  app\frontend\src\app\pos\page.tsx:2870:            <p 
+className="mt-0.5 text-xs font-semibold text-slate-500 
+dark:text-slate-500">
+> app\frontend\src\app\pos\page.tsx:2871:              
+{activeOrder.orderNumber} • {totalQty} qty • Rs. 
+{formatMoney(totalAmount)}
+  app\frontend\src\app\pos\page.tsx:2872:            </p>
+  app\frontend\src\app\pos\page.tsx:2873:          </div>
+  app\frontend\src\app\pos\page.tsx:2874:          <button
+  app\frontend\src\app\pos\page.tsx:2875:            
+type="button"
+  app\frontend\src\app\pos\page.tsx:2876:            
+onClick={onClose}
+> app\frontend\src\app\pos\page.tsx:2877:            
+disabled={isSending}
+  app\frontend\src\app\pos\page.tsx:2878:            
+className="grid h-9 w-9 shrink-0 place-items-center 
+rounded-xl border border-slate-200 bg-white text-slate-500 
+transition hover:bg-slate-50 hover:text-slate-950 
+disabled:cursor-not-allowed disabled:opacity-50 
+dark:border-white/[0.08] dark:bg-white/[0.045] 
+dark:text-slate-400 dark:hover:bg-white/[0.07] 
+dark:hover:text-white"
+  app\frontend\src\app\pos\page.tsx:2879:          >
+  app\frontend\src\app\pos\page.tsx:2880:            <X 
+className="h-4 w-4" />
+  app\frontend\src\app\pos\page.tsx:2881:          </button>
+  app\frontend\src\app\pos\page.tsx:2882:        </div>
+  app\frontend\src\app\pos\page.tsx:2883:        <div 
+className="space-y-3 p-4">
+  app\frontend\src\app\pos\page.tsx:2895:            
+type="button"
+  app\frontend\src\app\pos\page.tsx:2896:            
+onClick={onClose}
+> app\frontend\src\app\pos\page.tsx:2897:            
+disabled={isSending}
+  app\frontend\src\app\pos\page.tsx:2898:            
+className="h-10 rounded-xl border border-slate-200 bg-white 
+text-sm font-black text-slate-700 transition 
+hover:bg-slate-50 active:scale-[0.985] 
+disabled:cursor-not-allowed disabled:opacity-50 
+dark:border-white/[0.08] dark:bg-white/[0.045] 
+dark:text-slate-200 dark:hover:bg-white/[0.07]"
+  app\frontend\src\app\pos\page.tsx:2899:          >
+  app\frontend\src\app\pos\page.tsx:2900:            Cancel
+  app\frontend\src\app\pos\page.tsx:2901:          </button>
+  app\frontend\src\app\pos\page.tsx:2902:          <button
+  app\frontend\src\app\pos\page.tsx:2903:            
+type="button"
+  app\frontend\src\app\pos\page.tsx:2904:            
+onClick={onConfirm}
+> app\frontend\src\app\pos\page.tsx:2905:            
+disabled={isSending || activeOrder.unplacedItems.length === 
+0}
+  app\frontend\src\app\pos\page.tsx:2906:            
+className="inline-flex h-10 items-center justify-center 
+gap-2 rounded-xl bg-orange-600 text-sm font-black text-white 
+shadow-lg shadow-orange-600/20 transition 
+hover:bg-orange-500 active:scale-[0.985] 
+disabled:cursor-not-allowed disabled:opacity-50"
+  app\frontend\src\app\pos\page.tsx:2907:          >
+> app\frontend\src\app\pos\page.tsx:2908:            
+{isSending ? (
+  app\frontend\src\app\pos\page.tsx:2909:              
+<Loader2 className="h-4 w-4 animate-spin" />
+  app\frontend\src\app\pos\page.tsx:2910:            ) : (
+  app\frontend\src\app\pos\page.tsx:2911:              
+<Printer className="h-4 w-4" />
+  app\frontend\src\app\pos\page.tsx:2912:            )}
+> app\frontend\src\app\pos\page.tsx:2913:            
+{isSending ? "Sending..." : "Send & Print"}
+  app\frontend\src\app\pos\page.tsx:2914:          </button>
+  app\frontend\src\app\pos\page.tsx:2915:        </div>
+  app\frontend\src\app\pos\page.tsx:2916:      </div>
+  app\frontend\src\app\pos\page.tsx:2917:    </div>
+  app\frontend\src\app\pos\page.tsx:2918:  );
+  app\frontend\src\app\pos\page.tsx:2919:}
+  app\frontend\src\app\pos\page.tsx:2922:
+  app\frontend\src\app\pos\page.tsx:2923:function 
+VoidPlacedItemsPortal({
+> app\frontend\src\app\pos\page.tsx:2924:  activeOrder,
+  app\frontend\src\app\pos\page.tsx:2925:  selections,
+  app\frontend\src\app\pos\page.tsx:2926:  setSelections,
+  app\frontend\src\app\pos\page.tsx:2927:  note,
+  app\frontend\src\app\pos\page.tsx:2928:  setNote,
+  app\frontend\src\app\pos\page.tsx:2929:  error,
+  app\frontend\src\app\pos\page.tsx:2930:  isSaving,
+  app\frontend\src\app\pos\page.tsx:2932:  onConfirm,
+  app\frontend\src\app\pos\page.tsx:2933:}: {
+> app\frontend\src\app\pos\page.tsx:2934:  activeOrder: 
+ActiveOrder;
+  app\frontend\src\app\pos\page.tsx:2935:  selections: 
+Record<string, number>;
+  app\frontend\src\app\pos\page.tsx:2936:  setSelections: (
+  app\frontend\src\app\pos\page.tsx:2937:    value:
+  app\frontend\src\app\pos\page.tsx:2938:      | 
+Record<string, number>
+  app\frontend\src\app\pos\page.tsx:2939:      | ((current: 
+Record<string, number>) => Record<string, number>)
+  app\frontend\src\app\pos\page.tsx:2940:  ) => void;
+  app\frontend\src\app\pos\page.tsx:2947:}) {
+  app\frontend\src\app\pos\page.tsx:2948:  const 
+[confirmOpen, setConfirmOpen] = useState(false);
+> app\frontend\src\app\pos\page.tsx:2949:  const 
+cancellableItems = activeOrder.placedItems.filter((item) => 
+!item.isVoided);
+  app\frontend\src\app\pos\page.tsx:2950:  const 
+selectedSummary = cancellableItems.reduce(
+  app\frontend\src\app\pos\page.tsx:2951:    (summary, item) 
+=> {
+  app\frontend\src\app\pos\page.tsx:2952:      const 
+selectedQty = Math.min(
+  app\frontend\src\app\pos\page.tsx:2953:        
+Math.max(Math.floor(Number(selections[item.id] || 0)), 0),
+  app\frontend\src\app\pos\page.tsx:2954:        
+item.quantity
+  app\frontend\src\app\pos\page.tsx:2955:      );
+  app\frontend\src\app\pos\page.tsx:2964:  );
+  app\frontend\src\app\pos\page.tsx:2965:  const canConfirm 
+= selectedSummary.quantity > 0 && !isSaving;
+> app\frontend\src\app\pos\page.tsx:2966:  function 
+setItemVoidQty(item: OrderItem, quantity: number) {
+  app\frontend\src\app\pos\page.tsx:2967:    
+setSelections((current) => {
+  app\frontend\src\app\pos\page.tsx:2968:      const 
+safeQuantity = Math.min(
+  app\frontend\src\app\pos\page.tsx:2969:        
+Math.max(Math.floor(Number(quantity || 0)), 0),
+  app\frontend\src\app\pos\page.tsx:2970:        
+item.quantity
+  app\frontend\src\app\pos\page.tsx:2971:      );
+  app\frontend\src\app\pos\page.tsx:2972:      const next = 
+{ ...current };
+  app\frontend\src\app\pos\page.tsx:2979:    });
+  app\frontend\src\app\pos\page.tsx:2980:  }
+> app\frontend\src\app\pos\page.tsx:2981:  function 
+toggleItem(item: OrderItem) {
+  app\frontend\src\app\pos\page.tsx:2982:    const 
+selectedQty = selections[item.id] || 0;
+  app\frontend\src\app\pos\page.tsx:2983:    
+setItemVoidQty(item, selectedQty > 0 ? 0 : 1);
+  app\frontend\src\app\pos\page.tsx:2984:  }
+  app\frontend\src\app\pos\page.tsx:2985:  useEffect(() => {
+  app\frontend\src\app\pos\page.tsx:2986:    function 
+handleEscape(event: KeyboardEvent) {
+  app\frontend\src\app\pos\page.tsx:2987:      if (event.key 
+!== "Escape") return;
+  app\frontend\src\app\pos\page.tsx:3023:                
+</h2>
+  app\frontend\src\app\pos\page.tsx:3024:                
+<span className="rounded-full border border-slate-200 
+bg-slate-100 px-2 py-0.5 text-[10px] font-black 
+text-slate-600 dark:border-white/[0.08] 
+dark:bg-white/[0.045] dark:text-slate-300">
+> app\frontend\src\app\pos\page.tsx:3025:                  
+{activeOrder.table.name}
+  app\frontend\src\app\pos\page.tsx:3026:                
+</span>
+  app\frontend\src\app\pos\page.tsx:3027:                
+<span className="rounded-full border border-slate-200 
+bg-slate-100 px-2 py-0.5 text-[10px] font-black 
+text-slate-600 dark:border-white/[0.08] 
+dark:bg-white/[0.045] dark:text-slate-300">
+> app\frontend\src\app\pos\page.tsx:3028:                  
+{activeOrder.orderNumber}
+  app\frontend\src\app\pos\page.tsx:3029:                
+</span>
+  app\frontend\src\app\pos\page.tsx:3030:              </div>
+  app\frontend\src\app\pos\page.tsx:3031:            </div>
+  app\frontend\src\app\pos\page.tsx:3032:            <button
+  app\frontend\src\app\pos\page.tsx:3033:              
+type="button"
+  app\frontend\src\app\pos\page.tsx:3034:              
+onClick={onClose}
+  app\frontend\src\app\pos\page.tsx:3078:                    
+  ].join(" ")}
+  app\frontend\src\app\pos\page.tsx:3079:                    
+>
+> app\frontend\src\app\pos\page.tsx:3080:                    
+  <CheckCircle2 className="h-3.5 w-3.5" />
+  app\frontend\src\app\pos\page.tsx:3081:                    
+</button>
+  app\frontend\src\app\pos\page.tsx:3082:                    
+<div className="min-w-0 pr-3">
+  app\frontend\src\app\pos\page.tsx:3083:                    
+  <p className="truncate text-sm font-black text-slate-950 
+dark:text-white">
+  app\frontend\src\app\pos\page.tsx:3084:                    
+    {item.name}
+  app\frontend\src\app\pos\page.tsx:3085:                    
+  </p>
+  app\frontend\src\app\pos\page.tsx:3086:                    
+  <p className="mt-0.5 truncate text-[11px] font-semibold 
+text-slate-500 dark:text-slate-500">
+> app\frontend\src\app\pos\page.tsx:3087:                    
+    {item.kotNo || "KOT/BOT"} • Rs. {formatMoney(item.price 
+* item.quantity)}
+  app\frontend\src\app\pos\page.tsx:3088:                    
+  </p>
+  app\frontend\src\app\pos\page.tsx:3089:                    
+</div>
+  app\frontend\src\app\pos\page.tsx:3090:                    
+<p className="text-right text-xs font-semibold 
+text-slate-500 dark:text-slate-400">
+  app\frontend\src\app\pos\page.tsx:3091:                    
+  {item.placedAt || "-"}
+  app\frontend\src\app\pos\page.tsx:3092:                    
+</p>
+  app\frontend\src\app\pos\page.tsx:3093:                    
+<p className="text-center text-sm font-black text-slate-950 
+dark:text-white">
+  app\frontend\src\app\pos\page.tsx:3095:                    
+</p>
+  app\frontend\src\app\pos\page.tsx:3096:                    
+<p className="text-right text-sm font-semibold 
+text-slate-700 dark:text-slate-300">
+> app\frontend\src\app\pos\page.tsx:3097:                    
+  {formatMoney(item.price)}
+  app\frontend\src\app\pos\page.tsx:3098:                    
+</p>
+  app\frontend\src\app\pos\page.tsx:3099:                    
+<div className="flex justify-end">
+  app\frontend\src\app\pos\page.tsx:3100:                    
+  {item.quantity > 1 ? (
+  app\frontend\src\app\pos\page.tsx:3101:                    
+    <div
+  app\frontend\src\app\pos\page.tsx:3102:                    
+      className={[
+  app\frontend\src\app\pos\page.tsx:3103:                    
+        "inline-flex h-7 items-center overflow-hidden 
+rounded-lg border transition",
+  app\frontend\src\app\pos\page.tsx:3113:                    
+        className="grid h-7 w-7 place-items-center 
+text-slate-600 transition hover:bg-slate-100 
+disabled:opacity-35 dark:text-slate-300 
+dark:hover:bg-white/[0.07]"
+  app\frontend\src\app\pos\page.tsx:3114:                    
+      >
+> app\frontend\src\app\pos\page.tsx:3115:                    
+        <Minus className="h-3 w-3" />
+  app\frontend\src\app\pos\page.tsx:3116:                    
+      </button>
+  app\frontend\src\app\pos\page.tsx:3117:                    
+      <input
+  app\frontend\src\app\pos\page.tsx:3118:                    
+        value={selectedQty > 0 ? String(selectedQty) : ""}
+  app\frontend\src\app\pos\page.tsx:3119:                    
+        inputMode="numeric"
+  app\frontend\src\app\pos\page.tsx:3120:                    
+        onChange={(event) =>
+  app\frontend\src\app\pos\page.tsx:3121:                    
+          setItemVoidQty(item, 
+Number(event.target.value.replace(/\D/g, "")))
+  app\frontend\src\app\pos\page.tsx:3134:                    
+        className="grid h-7 w-7 place-items-center 
+text-slate-600 transition hover:bg-slate-100 
+disabled:opacity-35 dark:text-slate-300 
+dark:hover:bg-white/[0.07]"
+  app\frontend\src\app\pos\page.tsx:3135:                    
+      >
+> app\frontend\src\app\pos\page.tsx:3136:                    
+        <Plus className="h-3 w-3" />
+  app\frontend\src\app\pos\page.tsx:3137:                    
+      </button>
+  app\frontend\src\app\pos\page.tsx:3138:                    
+    </div>
+  app\frontend\src\app\pos\page.tsx:3139:                    
+  ) : (
+  app\frontend\src\app\pos\page.tsx:3140:                    
+    <button
+  app\frontend\src\app\pos\page.tsx:3141:                    
+      type="button"
+  app\frontend\src\app\pos\page.tsx:3142:                    
+      onClick={() => setItemVoidQty(item, selected ? 0 : 1)}
+  app\frontend\src\app\pos\page.tsx:3174:                
+<div className="rounded-xl border border-slate-200 bg-white 
+px-3 py-2 dark:border-white/[0.07] dark:bg-black/10">
+  app\frontend\src\app\pos\page.tsx:3175:                  
+<p className="text-[9px] font-black uppercase 
+tracking-[0.12em] text-slate-400 
+dark:text-slate-500">Value</p>
+> app\frontend\src\app\pos\page.tsx:3176:                  
+<p className="mt-0.5 text-sm font-black text-slate-950 
+dark:text-white">Rs. 
+{formatMoney(selectedSummary.amount)}</p>
+  app\frontend\src\app\pos\page.tsx:3177:                
+</div>
+  app\frontend\src\app\pos\page.tsx:3178:              </div>
+  app\frontend\src\app\pos\page.tsx:3179:              
+{error ? (
+  app\frontend\src\app\pos\page.tsx:3180:                
+<div className="mt-3 rounded-xl border border-rose-200 
+bg-rose-50 px-3 py-2 text-[11px] font-bold leading-5 
+text-rose-700 dark:border-rose-400/20 
+dark:bg-rose-500/[0.08] dark:text-rose-100">
+  app\frontend\src\app\pos\page.tsx:3181:                  
+{error}
+  app\frontend\src\app\pos\page.tsx:3182:                
+</div>
+  app\frontend\src\app\pos\page.tsx:3216:                
+className="inline-flex h-10 items-center justify-center 
+gap-2 rounded-xl bg-rose-600 text-sm font-black text-white 
+shadow-lg shadow-rose-600/15 transition hover:bg-rose-500 
+active:scale-[0.98] disabled:cursor-not-allowed 
+disabled:opacity-45"
+  app\frontend\src\app\pos\page.tsx:3217:              >
+> app\frontend\src\app\pos\page.tsx:3218:                
+<Trash2 className="h-4 w-4" />
+  app\frontend\src\app\pos\page.tsx:3219:                
+Confirm
+  app\frontend\src\app\pos\page.tsx:3220:              
+</button>
+  app\frontend\src\app\pos\page.tsx:3221:            </div>
+  app\frontend\src\app\pos\page.tsx:3222:          </aside>
+  app\frontend\src\app\pos\page.tsx:3223:        </div>
+  app\frontend\src\app\pos\page.tsx:3224:        
+{confirmOpen ? (
+  app\frontend\src\app\pos\page.tsx:3240:                
+<div className="mt-1 flex justify-between">
+  app\frontend\src\app\pos\page.tsx:3241:                  
+<span className="text-slate-500 
+dark:text-slate-400">Value</span>
+> app\frontend\src\app\pos\page.tsx:3242:                  
+<span>Rs. {formatMoney(selectedSummary.amount)}</span>
+  app\frontend\src\app\pos\page.tsx:3243:                
+</div>
+  app\frontend\src\app\pos\page.tsx:3244:              </div>
+  app\frontend\src\app\pos\page.tsx:3245:              <p 
+className="mt-3 text-[12px] font-semibold leading-5 
+text-slate-500 dark:text-slate-400">
+  app\frontend\src\app\pos\page.tsx:3246:                
+This will exclude the selected quantity from billing and 
+keep an audit trail.
+  app\frontend\src\app\pos\page.tsx:3247:              </p>
+  app\frontend\src\app\pos\page.tsx:3248:              <div 
+className="mt-4 grid grid-cols-2 gap-2">
+  app\frontend\src\app\pos\page.tsx:3264:                  
+className="inline-flex h-10 items-center justify-center 
+gap-2 rounded-xl bg-rose-600 text-sm font-black text-white 
+transition hover:bg-rose-500 disabled:opacity-50"
+  app\frontend\src\app\pos\page.tsx:3265:                >
+> app\frontend\src\app\pos\page.tsx:3266:                  
+{isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : 
+<Trash2 className="h-4 w-4" />}
+  app\frontend\src\app\pos\page.tsx:3267:                  
+Void
+  app\frontend\src\app\pos\page.tsx:3268:                
+</button>
+  app\frontend\src\app\pos\page.tsx:3269:              </div>
+  app\frontend\src\app\pos\page.tsx:3270:            </div>
+  app\frontend\src\app\pos\page.tsx:3271:          </div>
+  app\frontend\src\app\pos\page.tsx:3272:        ) : null}
+  app\frontend\src\app\pos\page.tsx:3291:        <h1 
+className="text-2xl font-bold tracking-tight text-slate-950 
+dark:text-white sm:text-3xl">Checkout Counter</h1>
+  app\frontend\src\app\pos\page.tsx:3292:        <p 
+className="mt-1.5 text-sm text-slate-600 
+dark:text-slate-400">
+> app\frontend\src\app\pos\page.tsx:3293:          Select a 
+real backend table, prepare order items, send KOT, and 
+complete billing.
+  app\frontend\src\app\pos\page.tsx:3294:        </p>
+  app\frontend\src\app\pos\page.tsx:3295:      </div>
+  app\frontend\src\app\pos\page.tsx:3296:      <button
+  app\frontend\src\app\pos\page.tsx:3297:        
+onClick={onRefresh}
+  app\frontend\src\app\pos\page.tsx:3298:        
+disabled={loading}
+  app\frontend\src\app\pos\page.tsx:3299:        
+className="inline-flex items-center justify-center gap-2 
+rounded-xl border border-slate-200 bg-white px-4 py-2.5 
+text-sm font-semibold text-slate-800 shadow-sm 
+shadow-slate-200/70 transition-all hover:bg-slate-50 
+disabled:opacity-50 dark:border-white/[0.07] 
+dark:bg-white/[0.055] dark:text-slate-200 
+dark:shadow-black/20 dark:hover:bg-white/[0.07]">
+  app\frontend\src\app\pos\page.tsx:3308:  const cards: 
+Array<{ label: string; tag: TableFilter; icon: ReactNode; 
+color: "blue" | "emerald" | "rose" | "amber" }> = [
+  app\frontend\src\app\pos\page.tsx:3309:    { label: "All 
+Tables", tag: "All", icon: <Armchair className="h-4 w-4" />, 
+color: "blue" },
+> app\frontend\src\app\pos\page.tsx:3310:    { label: 
+"Free", tag: "Free", icon: <CheckCircle2 className="h-4 w-4" 
+/>, color: "emerald" },
+  app\frontend\src\app\pos\page.tsx:3311:    { label: 
+"Occupied", tag: "Occupied", icon: <Utensils className="h-4 
+w-4" />, color: "rose" },
+> app\frontend\src\app\pos\page.tsx:3312:    { label: 
+"Reserved", tag: "Reserved", icon: <CalendarClock 
+className="h-4 w-4" />, color: "amber" },
+  app\frontend\src\app\pos\page.tsx:3313:  ];
+  app\frontend\src\app\pos\page.tsx:3314:  const 
+activeCardMap = {
+  app\frontend\src\app\pos\page.tsx:3315:    blue: 
+"border-blue-200 bg-blue-50/90 shadow-blue-100/80 
+dark:border-blue-400/25 dark:bg-blue-500/[0.045] 
+dark:shadow-[0_0_30px_rgba(59,130,246,0.08)]",
+  app\frontend\src\app\pos\page.tsx:3316:    emerald: 
+"border-emerald-200 bg-emerald-50/90 shadow-emerald-100/80 
+dark:border-emerald-400/25 dark:bg-emerald-500/[0.045] 
+dark:shadow-[0_0_30px_rgba(16,185,129,0.08)]",
+  app\frontend\src\app\pos\page.tsx:3317:    rose: 
+"border-rose-200 bg-rose-50/90 shadow-rose-100/80 
+dark:border-rose-400/25 dark:bg-rose-500/[0.045] 
+dark:shadow-[0_0_30px_rgba(244,63,94,0.08)]",
+  app\frontend\src\app\pos\page.tsx:3318:    amber: 
+"border-amber-200 bg-amber-50/90 shadow-amber-100/80 
+dark:border-amber-400/25 dark:bg-amber-500/[0.045] 
+dark:shadow-[0_0_30px_rgba(245,158,11,0.08)]",
+  app\frontend\src\app\pos\page.tsx:3404:  return fallback;
+  app\frontend\src\app\pos\page.tsx:3405:}
+> app\frontend\src\app\pos\page.tsx:3406:function 
+getUniqueAreaNames(tables: RestaurantTable[]) {
+  app\frontend\src\app\pos\page.tsx:3407:  return Array.from(
+  app\frontend\src\app\pos\page.tsx:3408:    new Set(
+  app\frontend\src\app\pos\page.tsx:3409:      tables
+  app\frontend\src\app\pos\page.tsx:3410:        
+.map((table) => getAreaName(table.area))
+  app\frontend\src\app\pos\page.tsx:3411:        
+.filter((area) => area && area !== "")
+  app\frontend\src\app\pos\page.tsx:3412:    )
+  app\frontend\src\app\pos\page.tsx:3457:                >
+  app\frontend\src\app\pos\page.tsx:3458:                  
+<span className="truncate">{label}</span>
+> app\frontend\src\app\pos\page.tsx:3459:                  
+{active ? <CheckCircle2 className="h-4 w-4" /> : null}
+  app\frontend\src\app\pos\page.tsx:3460:                
+</button>
+  app\frontend\src\app\pos\page.tsx:3461:              );
+  app\frontend\src\app\pos\page.tsx:3462:            })}
+  app\frontend\src\app\pos\page.tsx:3463:          </div>
+  app\frontend\src\app\pos\page.tsx:3464:        </div>
+  app\frontend\src\app\pos\page.tsx:3465:      ) : null}
+  app\frontend\src\app\pos\page.tsx:3481:}: {
+  app\frontend\src\app\pos\page.tsx:3482:  loading: boolean;
+> app\frontend\src\app\pos\page.tsx:3483:  tables: 
+RestaurantTable[];
+  app\frontend\src\app\pos\page.tsx:3484:  totalTables: 
+number;
+  app\frontend\src\app\pos\page.tsx:3485:  activeTableId?: 
+string;
+  app\frontend\src\app\pos\page.tsx:3486:  selectedTableId?: 
+string;
+  app\frontend\src\app\pos\page.tsx:3487:  areaOptions: 
+string[];
+  app\frontend\src\app\pos\page.tsx:3488:  areaFilter: 
+string;
+  app\frontend\src\app\pos\page.tsx:3489:  setAreaFilter: 
+(value: string) => void;
+  app\frontend\src\app\pos\page.tsx:3490:  searchText: 
+string;
+  app\frontend\src\app\pos\page.tsx:3491:  setSearchText: 
+(value: string) => void;
+> app\frontend\src\app\pos\page.tsx:3492:  onPreviewTable: 
+(table: RestaurantTable) => void;
+> app\frontend\src\app\pos\page.tsx:3493:  onStartOrder: 
+(table: RestaurantTable) => void;
+  app\frontend\src\app\pos\page.tsx:3494:}) {
+  app\frontend\src\app\pos\page.tsx:3495:  return (
+  app\frontend\src\app\pos\page.tsx:3496:    <div 
+className="rounded-3xl border border-slate-200/80 
+bg-white/90 p-4 shadow-xl shadow-slate-200/60 
+backdrop-blur-xl dark:border-white/[0.08] 
+dark:bg-[#05070d]/95 dark:shadow-black/20">
+  app\frontend\src\app\pos\page.tsx:3497:      <div 
+className="mb-4 grid gap-3 px-1 
+xl:grid-cols-[220px_220px_1fr] xl:items-center">
+  app\frontend\src\app\pos\page.tsx:3498:        <div 
+className="min-w-0">
+  app\frontend\src\app\pos\page.tsx:3499:          <div 
+className="flex items-center gap-2">
+  app\frontend\src\app\pos\page.tsx:3557:  );
+  app\frontend\src\app\pos\page.tsx:3558:}
+> app\frontend\src\app\pos\page.tsx:3559:function 
+TableCard({ table, active, selected, onPreview, onStartOrder 
+}: { table: RestaurantTable; active: boolean; selected: 
+boolean; onPreview: () => void; onStartOrder: () => void }) {
+  app\frontend\src\app\pos\page.tsx:3560:  const cfg = 
+tableStatusConfig(table.status);
+  app\frontend\src\app\pos\page.tsx:3561:  const isOccupied 
+= table.status === "Occupied";
+  app\frontend\src\app\pos\page.tsx:3562:  const isBilled = 
+table.status === "Billed";
+  app\frontend\src\app\pos\page.tsx:3563:  const isReserved 
+= table.status === "Reserved";
+  app\frontend\src\app\pos\page.tsx:3564:  const 
+runningTotalLabel =
+  app\frontend\src\app\pos\page.tsx:3565:    table.amount && 
+table.amount > 0
+> app\frontend\src\app\pos\page.tsx:3566:      ? `Rs. 
+${formatMoney(table.amount)}`
+  app\frontend\src\app\pos\page.tsx:3567:      : isBilled
+  app\frontend\src\app\pos\page.tsx:3568:        ? "Awaiting 
+settlement"
+  app\frontend\src\app\pos\page.tsx:3569:        : "Open 
+order";
+> app\frontend\src\app\pos\page.tsx:3570:  const 
+lastOrderLabel = table.lastOrderAtISO ? 
+formatTimeAgo(table.lastOrderAtISO) : "No recent order";
+  app\frontend\src\app\pos\page.tsx:3571:  return (
+  app\frontend\src\app\pos\page.tsx:3572:    <div
+  app\frontend\src\app\pos\page.tsx:3573:      
+onClick={onPreview}
+  app\frontend\src\app\pos\page.tsx:3574:      role="button"
+  app\frontend\src\app\pos\page.tsx:3575:      tabIndex={0}
+  app\frontend\src\app\pos\page.tsx:3576:      
+className={`group rounded-xl border p-3.5 text-left 
+shadow-sm transition-all duration-200 hover:-translate-y-0.5 
+${cfg.card} ${
+  app\frontend\src\app\pos\page.tsx:3585:        <div 
+className="flex min-w-0 items-center gap-2.5">
+  app\frontend\src\app\pos\page.tsx:3586:          <div 
+className={`flex h-8 w-8 shrink-0 items-center 
+justify-center rounded-lg ring-1 ${cfg.icon}`}>
+> app\frontend\src\app\pos\page.tsx:3587:            
+{isReserved ? <CalendarClock className="h-4 w-4" /> : 
+<Armchair className="h-4 w-4" />}
+  app\frontend\src\app\pos\page.tsx:3588:          </div>
+  app\frontend\src\app\pos\page.tsx:3589:          <div 
+className="min-w-0">
+  app\frontend\src\app\pos\page.tsx:3590:            <h3 
+className="truncate text-[13px] font-bold text-slate-950 
+dark:text-white">{table.name}</h3>
+  app\frontend\src\app\pos\page.tsx:3591:            <p 
+className="truncate text-xs text-slate-500 
+dark:text-slate-500">
+  app\frontend\src\app\pos\page.tsx:3592:              
+{getAreaName(table.area)} - {table.seats} seats
+  app\frontend\src\app\pos\page.tsx:3593:            </p>
+  app\frontend\src\app\pos\page.tsx:3603:            <div 
+className="min-w-0">
+  app\frontend\src\app\pos\page.tsx:3604:              <p 
+className="text-[10px] font-medium uppercase tracking-wider 
+text-slate-500 dark:text-slate-400">
+> app\frontend\src\app\pos\page.tsx:3605:                
+{table.activeOrder || "Running order"}
+  app\frontend\src\app\pos\page.tsx:3606:              </p>
+  app\frontend\src\app\pos\page.tsx:3607:              <p 
+className="truncate text-sm font-semibold text-slate-950 
+dark:text-slate-100">{runningTotalLabel}</p>
+  app\frontend\src\app\pos\page.tsx:3608:            </div>
+  app\frontend\src\app\pos\page.tsx:3609:            <div 
+className="shrink-0 text-right">
+  app\frontend\src\app\pos\page.tsx:3610:              <p 
+className="flex items-center justify-end gap-1 text-xs 
+font-medium text-slate-400">
+> app\frontend\src\app\pos\page.tsx:3611:                
+<Clock className="h-3 w-3" />
+  app\frontend\src\app\pos\page.tsx:3612:                
+{lastOrderLabel}
+  app\frontend\src\app\pos\page.tsx:3613:              </p>
+  app\frontend\src\app\pos\page.tsx:3614:              
+{table.guests ? (
+  app\frontend\src\app\pos\page.tsx:3615:                <p 
+className="mt-0.5 flex items-center justify-end gap-1 
+text-xs text-slate-500">
+  app\frontend\src\app\pos\page.tsx:3616:                  
+<Users className="h-3 w-3" />
+  app\frontend\src\app\pos\page.tsx:3617:                  
+{table.guests}
+  app\frontend\src\app\pos\page.tsx:3652:  );
+  app\frontend\src\app\pos\page.tsx:3653:}
+> app\frontend\src\app\pos\page.tsx:3654:function 
+CurrentOrderPanel({
+> app\frontend\src\app\pos\page.tsx:3655:  activeOrder,
+  app\frontend\src\app\pos\page.tsx:3656:  previewTable,
+> app\frontend\src\app\pos\page.tsx:3657:  canSendKOT,
+> app\frontend\src\app\pos\page.tsx:3658:  isSendingKOT,
+  app\frontend\src\app\pos\page.tsx:3659:  canOpenBilling,
+  app\frontend\src\app\pos\page.tsx:3660:  
+onStartOrderFromPreview,
+> app\frontend\src\app\pos\page.tsx:3661:  onSendKOT,
+  app\frontend\src\app\pos\page.tsx:3662:  onOpenBilling,
+  app\frontend\src\app\pos\page.tsx:3663:  onOpenVoidItems,
+  app\frontend\src\app\pos\page.tsx:3664:  
+onOpenReserveTable,
+  app\frontend\src\app\pos\page.tsx:3665:  
+onCancelReservation,
+  app\frontend\src\app\pos\page.tsx:3666:  
+changeUnplacedQuantity,
+  app\frontend\src\app\pos\page.tsx:3667:  
+commitUnplacedQuantity,
+  app\frontend\src\app\pos\page.tsx:3670:  
+removeUnplacedItem,
+  app\frontend\src\app\pos\page.tsx:3671:}: {
+> app\frontend\src\app\pos\page.tsx:3672:  activeOrder: 
+ActiveOrder | null;
+> app\frontend\src\app\pos\page.tsx:3673:  previewTable: 
+RestaurantTable | null;
+> app\frontend\src\app\pos\page.tsx:3674:  canSendKOT: 
+boolean;
+> app\frontend\src\app\pos\page.tsx:3675:  isSendingKOT: 
+boolean;
+  app\frontend\src\app\pos\page.tsx:3676:  canOpenBilling: 
+boolean;
+  app\frontend\src\app\pos\page.tsx:3677:  
+onStartOrderFromPreview: () => void;
+> app\frontend\src\app\pos\page.tsx:3678:  onSendKOT: () => 
+void;
+  app\frontend\src\app\pos\page.tsx:3679:  onOpenBilling: () 
+=> void;
+  app\frontend\src\app\pos\page.tsx:3680:  onOpenVoidItems: 
+() => void;
+  app\frontend\src\app\pos\page.tsx:3681:  
+onOpenReserveTable: () => void;
+  app\frontend\src\app\pos\page.tsx:3682:  
+onCancelReservation: () => void;
+  app\frontend\src\app\pos\page.tsx:3683:  
+changeUnplacedQuantity: (id: string, direction: "up" | 
+"down") => void;
+  app\frontend\src\app\pos\page.tsx:3684:  
+commitUnplacedQuantity: (id: string, rawValue: string) => 
+void;
+  app\frontend\src\app\pos\page.tsx:3687:  
+removeUnplacedItem: (id: string) => void;
+  app\frontend\src\app\pos\page.tsx:3688:}) {
+> app\frontend\src\app\pos\page.tsx:3689:  const table = 
+activeOrder?.table || previewTable;
+> app\frontend\src\app\pos\page.tsx:3690:  const 
+unplacedItems = activeOrder?.unplacedItems ?? [];
+> app\frontend\src\app\pos\page.tsx:3691:  const placedItems 
+= activeOrder?.placedItems ?? [];
+  app\frontend\src\app\pos\page.tsx:3692:  const 
+unplacedTotal = getItemsTotal(unplacedItems);
+  app\frontend\src\app\pos\page.tsx:3693:  const 
+hasUnplacedItems = unplacedItems.length > 0;
+  app\frontend\src\app\pos\page.tsx:3694:  const 
+hasPlacedItems = placedItems.some((item) => !item.isVoided);
+  app\frontend\src\app\pos\page.tsx:3695:  const isFreeTable 
+= table?.status === "Free";
+  app\frontend\src\app\pos\page.tsx:3696:  const 
+isReservedTable = table?.status === "Reserved";
+  app\frontend\src\app\pos\page.tsx:3697:  return (
+  app\frontend\src\app\pos\page.tsx:3708:              </h2>
+  app\frontend\src\app\pos\page.tsx:3709:              <p 
+className="truncate pb-0.5 text-xs font-bold text-slate-500 
+dark:text-slate-400">
+> app\frontend\src\app\pos\page.tsx:3710:                
+{activeOrder
+> app\frontend\src\app\pos\page.tsx:3711:                  ? 
+activeOrder.orderNumber
+  app\frontend\src\app\pos\page.tsx:3712:                  : 
+table
+  app\frontend\src\app\pos\page.tsx:3713:                    
+? `${table.seats} seats`
+  app\frontend\src\app\pos\page.tsx:3714:                    
+: ""}
+  app\frontend\src\app\pos\page.tsx:3715:              </p>
+  app\frontend\src\app\pos\page.tsx:3716:            </div>
+  app\frontend\src\app\pos\page.tsx:3717:            <p 
+className="mt-1 truncate text-xs font-medium text-slate-500 
+dark:text-slate-500">
+  app\frontend\src\app\pos\page.tsx:3720:          </div>
+  app\frontend\src\app\pos\page.tsx:3721:          <div 
+className="grid h-9 w-9 shrink-0 place-items-center 
+rounded-xl bg-blue-500/10 text-blue-600 ring-1 
+ring-blue-500/20 dark:text-blue-300">
+> app\frontend\src\app\pos\page.tsx:3722:            
+<ShoppingCart className="h-4 w-4" />
+  app\frontend\src\app\pos\page.tsx:3723:          </div>
+  app\frontend\src\app\pos\page.tsx:3724:        </div>
+  app\frontend\src\app\pos\page.tsx:3725:      </div>
+  app\frontend\src\app\pos\page.tsx:3726:      <div 
+className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+  app\frontend\src\app\pos\page.tsx:3727:        {!table ? (
+  app\frontend\src\app\pos\page.tsx:3728:          
+<EmptyState
+  app\frontend\src\app\pos\page.tsx:3731:            
+text="Select a table from the table grid."
+  app\frontend\src\app\pos\page.tsx:3732:          />
+> app\frontend\src\app\pos\page.tsx:3733:        ) : 
+!activeOrder ? (
+  app\frontend\src\app\pos\page.tsx:3734:          <div 
+className="space-y-3">
+  app\frontend\src\app\pos\page.tsx:3735:            
+{isReservedTable && table.reservation ? (
+  app\frontend\src\app\pos\page.tsx:3736:              <div 
+className="rounded-xl border border-amber-500/20 
+bg-amber-500/[0.06] px-3.5 py-3">
+  app\frontend\src\app\pos\page.tsx:3737:                <p 
+className="text-[10px] font-black uppercase 
+tracking-[0.18em] text-amber-600 dark:text-amber-300">
+  app\frontend\src\app\pos\page.tsx:3738:                  
+Reservation
+  app\frontend\src\app\pos\page.tsx:3739:                </p>
+  app\frontend\src\app\pos\page.tsx:3764:      </p>
+  app\frontend\src\app\pos\page.tsx:3765:      <p 
+className="mt-0.5 text-[11px] font-medium text-slate-500 
+dark:text-slate-500">
+> app\frontend\src\app\pos\page.tsx:3766:        Waiting to 
+send
+  app\frontend\src\app\pos\page.tsx:3767:      </p>
+  app\frontend\src\app\pos\page.tsx:3768:    </div>
+  app\frontend\src\app\pos\page.tsx:3769:
+  app\frontend\src\app\pos\page.tsx:3770:    <div 
+className="text-right">
+  app\frontend\src\app\pos\page.tsx:3771:      <div 
+className="flex items-center justify-end gap-1.5">
+  app\frontend\src\app\pos\page.tsx:3772:        <span 
+className="inline-flex rounded-full bg-orange-500/10 px-1.5 
+py-0.5 text-[10px] font-bold text-orange-600 ring-1 
+ring-orange-500/20 dark:text-orange-300">
+  app\frontend\src\app\pos\page.tsx:3774:        </span>
+  app\frontend\src\app\pos\page.tsx:3775:        <p 
+className="text-[12px] font-semibold text-slate-900 
+dark:text-white">
+> app\frontend\src\app\pos\page.tsx:3776:          Rs. 
+{formatMoney(unplacedTotal)}
+  app\frontend\src\app\pos\page.tsx:3777:        </p>
+  app\frontend\src\app\pos\page.tsx:3778:      </div>
+  app\frontend\src\app\pos\page.tsx:3779:    </div>
+  app\frontend\src\app\pos\page.tsx:3780:  </div>
+  app\frontend\src\app\pos\page.tsx:3781:
+  app\frontend\src\app\pos\page.tsx:3782:  {hasUnplacedItems 
+? (
+  app\frontend\src\app\pos\page.tsx:3797:              </p>
+  app\frontend\src\app\pos\page.tsx:3798:              <p 
+className="mt-0.5 text-[11px] font-medium text-slate-500 
+dark:text-slate-400">
+> app\frontend\src\app\pos\page.tsx:3799:                Rs. 
+{formatMoney(item.price)} Ã— {item.quantity}
+  app\frontend\src\app\pos\page.tsx:3800:              </p>
+  app\frontend\src\app\pos\page.tsx:3801:            </div>
+  app\frontend\src\app\pos\page.tsx:3802:
+  app\frontend\src\app\pos\page.tsx:3803:            <p 
+className="shrink-0 text-[13px] font-semibold text-slate-900 
+dark:text-white">
+> app\frontend\src\app\pos\page.tsx:3804:              Rs. 
+{formatMoney(item.price * item.quantity)}
+  app\frontend\src\app\pos\page.tsx:3805:            </p>
+  app\frontend\src\app\pos\page.tsx:3806:          </div>
+  app\frontend\src\app\pos\page.tsx:3807:
+  app\frontend\src\app\pos\page.tsx:3808:          <div 
+className="mt-1 flex items-center justify-between gap-2">
+  app\frontend\src\app\pos\page.tsx:3809:            <div 
+className="inline-flex h-6 items-center overflow-hidden 
+rounded-lg border border-slate-200 bg-slate-50 
+dark:border-white/[0.07] dark:bg-white/[0.04]">
+  app\frontend\src\app\pos\page.tsx:3810:              
+<button
+  app\frontend\src\app\pos\page.tsx:3814:                
+aria-label={`Decrease ${item.name}`}
+  app\frontend\src\app\pos\page.tsx:3815:              >
+> app\frontend\src\app\pos\page.tsx:3816:                
+<Minus className="h-3 w-3" />
+  app\frontend\src\app\pos\page.tsx:3817:              
+</button>
+  app\frontend\src\app\pos\page.tsx:3818:
+  app\frontend\src\app\pos\page.tsx:3819:              <input
+  app\frontend\src\app\pos\page.tsx:3820:                
+value={quantityInputDrafts[item.id] ?? String(item.quantity)}
+  app\frontend\src\app\pos\page.tsx:3821:                
+inputMode="numeric"
+  app\frontend\src\app\pos\page.tsx:3822:                
+onChange={(event) => {
+  app\frontend\src\app\pos\page.tsx:3856:                
+aria-label={`Increase ${item.name}`}
+  app\frontend\src\app\pos\page.tsx:3857:              >
+> app\frontend\src\app\pos\page.tsx:3858:                
+<Plus className="h-3 w-3" />
+  app\frontend\src\app\pos\page.tsx:3859:              
+</button>
+  app\frontend\src\app\pos\page.tsx:3860:            </div>
+  app\frontend\src\app\pos\page.tsx:3861:
+  app\frontend\src\app\pos\page.tsx:3862:            <button
+  app\frontend\src\app\pos\page.tsx:3863:              
+type="button"
+  app\frontend\src\app\pos\page.tsx:3864:              
+onClick={() => removeUnplacedItem(item.id)}
+  app\frontend\src\app\pos\page.tsx:3874:  ) : (
+  app\frontend\src\app\pos\page.tsx:3875:    <div 
+className="rounded-xl border border-dashed border-slate-200 
+bg-slate-50 px-4 py-4 text-center dark:border-white/[0.08] 
+dark:bg-white/[0.025]">
+> app\frontend\src\app\pos\page.tsx:3876:      <ShoppingCart 
+className="mx-auto h-5 w-5 text-slate-300 
+dark:text-white/20" />
+  app\frontend\src\app\pos\page.tsx:3877:      <p 
+className="mt-1.5 text-sm font-semibold text-slate-700 
+dark:text-slate-200">
+  app\frontend\src\app\pos\page.tsx:3878:        No unplaced 
+items
+  app\frontend\src\app\pos\page.tsx:3879:      </p>
+  app\frontend\src\app\pos\page.tsx:3880:      <p 
+className="mt-0.5 text-[11px] font-medium text-slate-500 
+dark:text-slate-500">
+  app\frontend\src\app\pos\page.tsx:3881:        Add items 
+from the order portal.
+  app\frontend\src\app\pos\page.tsx:3882:      </p>
+  app\frontend\src\app\pos\page.tsx:3887:      </div>
+  app\frontend\src\app\pos\page.tsx:3888:      <div 
+className="shrink-0 border-t border-slate-200 bg-white px-4 
+py-3 dark:border-white/[0.07] dark:bg-[#0d1117]">
+> app\frontend\src\app\pos\page.tsx:3889:        {table && 
+!activeOrder ? (
+  app\frontend\src\app\pos\page.tsx:3890:          <>
+  app\frontend\src\app\pos\page.tsx:3891:            <button
+  app\frontend\src\app\pos\page.tsx:3892:              
+type="button"
+  app\frontend\src\app\pos\page.tsx:3893:              
+onClick={onStartOrderFromPreview}
+  app\frontend\src\app\pos\page.tsx:3894:              
+className="flex h-11 w-full items-center justify-center 
+gap-2 rounded-xl bg-blue-600 text-sm font-black text-white 
+shadow-lg shadow-blue-600/15 transition hover:bg-blue-500 
+active:scale-[0.985]"
+  app\frontend\src\app\pos\page.tsx:3895:            >
+> app\frontend\src\app\pos\page.tsx:3896:              
+<ShoppingCart className="h-4 w-4" />
+  app\frontend\src\app\pos\page.tsx:3897:              
+{isReservedTable ? "Open Table" : "Start Order"}
+  app\frontend\src\app\pos\page.tsx:3898:            
+</button>
+  app\frontend\src\app\pos\page.tsx:3899:            
+{isFreeTable ? (
+  app\frontend\src\app\pos\page.tsx:3900:              
+<button
+  app\frontend\src\app\pos\page.tsx:3901:                
+type="button"
+  app\frontend\src\app\pos\page.tsx:3902:                
+onClick={onOpenReserveTable}
+  app\frontend\src\app\pos\page.tsx:3903:                
+className="flex h-11 w-full items-center justify-center 
+gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 
+text-sm font-black text-amber-700 transition 
+hover:bg-amber-500/15 active:scale-[0.985] 
+dark:text-amber-200"
+  app\frontend\src\app\pos\page.tsx:3904:              >
+> app\frontend\src\app\pos\page.tsx:3905:                
+<CalendarClock className="h-4 w-4" />
+  app\frontend\src\app\pos\page.tsx:3906:                
+Reserve Table
+  app\frontend\src\app\pos\page.tsx:3907:              
+</button>
+  app\frontend\src\app\pos\page.tsx:3908:            ) : 
+null}
+  app\frontend\src\app\pos\page.tsx:3909:            
+{isReservedTable ? (
+  app\frontend\src\app\pos\page.tsx:3910:              <div 
+className="grid grid-cols-2 gap-2">
+  app\frontend\src\app\pos\page.tsx:3911:                
+<button
+  app\frontend\src\app\pos\page.tsx:3927:          </>
+  app\frontend\src\app\pos\page.tsx:3928:        ) : null}
+> app\frontend\src\app\pos\page.tsx:3929:        
+{activeOrder ? (
+  app\frontend\src\app\pos\page.tsx:3930:          <div>
+  app\frontend\src\app\pos\page.tsx:3931:            <div 
+className="grid grid-cols-2 gap-2">
+  app\frontend\src\app\pos\page.tsx:3932:              
+<button
+  app\frontend\src\app\pos\page.tsx:3933:                
+type="button"
+> app\frontend\src\app\pos\page.tsx:3934:                
+onClick={onSendKOT}
+> app\frontend\src\app\pos\page.tsx:3935:                
+disabled={!canSendKOT || isSendingKOT}
+  app\frontend\src\app\pos\page.tsx:3936:                
+className="flex h-11 items-center justify-center gap-2 
+rounded-xl bg-orange-600 text-sm font-black text-white 
+shadow-lg shadow-orange-600/15 transition 
+hover:bg-orange-500 active:scale-[0.985] 
+disabled:cursor-not-allowed disabled:opacity-45"
+  app\frontend\src\app\pos\page.tsx:3937:              >
+> app\frontend\src\app\pos\page.tsx:3938:                
+{isSendingKOT ? (
+  app\frontend\src\app\pos\page.tsx:3939:                  
+<Loader2 className="h-4 w-4 animate-spin" />
+  app\frontend\src\app\pos\page.tsx:3940:                ) : 
+(
+  app\frontend\src\app\pos\page.tsx:3941:                  
+<Printer className="h-4 w-4" />
+  app\frontend\src\app\pos\page.tsx:3942:                )}
+> app\frontend\src\app\pos\page.tsx:3943:                
+{isSendingKOT ? "Sending..." : "Send Order"}
+  app\frontend\src\app\pos\page.tsx:3944:              
+</button>
+  app\frontend\src\app\pos\page.tsx:3945:              
+<button
+  app\frontend\src\app\pos\page.tsx:3946:                
+type="button"
+  app\frontend\src\app\pos\page.tsx:3947:                
+onClick={onOpenBilling}
+  app\frontend\src\app\pos\page.tsx:3948:                
+disabled={!canOpenBilling}
+  app\frontend\src\app\pos\page.tsx:3949:                
+className="flex h-11 items-center justify-center gap-2 
+rounded-xl bg-violet-600 text-sm font-black text-white 
+shadow-lg shadow-violet-600/15 transition 
+hover:bg-violet-500 active:scale-[0.985] 
+disabled:cursor-not-allowed disabled:opacity-45"
+  app\frontend\src\app\pos\page.tsx:3950:              >
+> app\frontend\src\app\pos\page.tsx:3951:                
+<CreditCard className="h-4 w-4" />
+> app\frontend\src\app\pos\page.tsx:3952:                
+{activeOrder.table.status === "Billed" ? "Settle Bill" : 
+"Billing"}
+  app\frontend\src\app\pos\page.tsx:3953:              
+</button>
+  app\frontend\src\app\pos\page.tsx:3954:            </div>
+  app\frontend\src\app\pos\page.tsx:3955:          </div>
+  app\frontend\src\app\pos\page.tsx:3956:        ) : null}
+  app\frontend\src\app\pos\page.tsx:3957:      </div>
+  app\frontend\src\app\pos\page.tsx:3958:    </div>
+  app\frontend\src\app\pos\page.tsx:3959:  );
+  app\frontend\src\app\pos\page.tsx:3960:}
+> app\frontend\src\app\pos\page.tsx:3961:function 
+PlacedOrderList({ placedItems }: { placedItems: OrderItem[] 
+}) {
+  app\frontend\src\app\pos\page.tsx:3962:  const totalQty = 
+placedItems.reduce((sum, item) => sum + item.quantity, 0);
+  app\frontend\src\app\pos\page.tsx:3963:  const totalAmount 
+= getItemsTotal(placedItems);
+  app\frontend\src\app\pos\page.tsx:3964:
+  app\frontend\src\app\pos\page.tsx:3965:  return (
+  app\frontend\src\app\pos\page.tsx:3966:    <div 
+className="rounded-xl border border-white/[0.08] 
+bg-white/[0.055] p-4 shadow-sm dark:border-white/[0.07] 
+dark:bg-white/[0.055]">
+  app\frontend\src\app\pos\page.tsx:3967:      <div 
+className="mb-4 flex items-center justify-between gap-3">
+  app\frontend\src\app\pos\page.tsx:3972:        <div 
+className="flex items-center gap-2">
+  app\frontend\src\app\pos\page.tsx:3973:          <span 
+className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs 
+font-medium text-slate-600 dark:bg-white/[0.05] 
+dark:text-slate-300">{totalQty} qty</span>
+> app\frontend\src\app\pos\page.tsx:3974:          <span 
+className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs 
+font-semibold text-blue-600 dark:bg-blue-500/10 
+dark:text-blue-400">Rs. {formatMoney(totalAmount)}</span>
+  app\frontend\src\app\pos\page.tsx:3975:        </div>
+  app\frontend\src\app\pos\page.tsx:3976:      </div>
+  app\frontend\src\app\pos\page.tsx:3977:
+  app\frontend\src\app\pos\page.tsx:3978:      
+{placedItems.length === 0 ? (
+  app\frontend\src\app\pos\page.tsx:3979:        <div 
+className="flex flex-col items-center justify-center 
+rounded-xl border border-dashed border-white/[0.08] 
+bg-white/[0.03] py-10 text-center dark:border-white/[0.07] 
+dark:bg-white/[0.02]">
+> app\frontend\src\app\pos\page.tsx:3980:          
+<ReceiptText className="mb-2 h-7 w-7 text-slate-300 
+dark:text-white/20" />
+  app\frontend\src\app\pos\page.tsx:3981:          <p 
+className="text-sm font-medium text-slate-400">No placed 
+orders yet</p>
+> app\frontend\src\app\pos\page.tsx:3982:          <p 
+className="mt-0.5 text-xs text-slate-500">Send Order to lock 
+items for billing.</p>
+  app\frontend\src\app\pos\page.tsx:3983:        </div>
+  app\frontend\src\app\pos\page.tsx:3984:      ) : (
+  app\frontend\src\app\pos\page.tsx:3985:        <div 
+className="overflow-hidden rounded-xl border 
+border-slate-200 dark:border-white/[0.06] 
+dark:border-white/[0.05]">
+  app\frontend\src\app\pos\page.tsx:3986:          <div 
+className="hidden grid-cols-[1fr_60px_90px_110px_100px] 
+gap-3 bg-white/[0.03] px-4 py-2.5 text-[10px] font-semibold 
+uppercase tracking-wider text-slate-400 dark:bg-white/[0.02] 
+dark:text-slate-500 sm:grid">
+  app\frontend\src\app\pos\page.tsx:3987:            
+<span>Item</span>
+  app\frontend\src\app\pos\page.tsx:3988:            
+<span>Qty</span>
+  app\frontend\src\app\pos\page.tsx:3997:                  
+<p className="truncate font-medium text-slate-950 
+dark:text-white">{item.name}</p>
+  app\frontend\src\app\pos\page.tsx:3998:                  
+<p className="text-xs text-slate-400 sm:hidden">
+> app\frontend\src\app\pos\page.tsx:3999:                    
+{item.quantity} x Rs. {formatMoney(item.price)}
+  app\frontend\src\app\pos\page.tsx:4000:                  
+</p>
+  app\frontend\src\app\pos\page.tsx:4001:                
+</div>
+  app\frontend\src\app\pos\page.tsx:4002:                <p 
+className="hidden text-slate-700 dark:text-slate-200 
+sm:block">x{item.quantity}</p>
+> app\frontend\src\app\pos\page.tsx:4003:                <p 
+className="hidden text-slate-400 sm:block">Rs. 
+{formatMoney(item.price)}</p>
+> app\frontend\src\app\pos\page.tsx:4004:                <p 
+className="hidden font-semibold text-slate-950 
+dark:text-white sm:block">Rs. {formatMoney(item.price * 
+item.quantity)}</p>
+  app\frontend\src\app\pos\page.tsx:4005:                <p 
+className="text-xs font-medium text-blue-500 
+dark:text-blue-400">{item.kotNo}</p>
+  app\frontend\src\app\pos\page.tsx:4006:              </div>
+  app\frontend\src\app\pos\page.tsx:4007:            ))}
+  app\frontend\src\app\pos\page.tsx:4008:          </div>
+  app\frontend\src\app\pos\page.tsx:4009:        </div>
+  app\frontend\src\app\pos\page.tsx:4010:      )}
+  app\frontend\src\app\pos\page.tsx:4013:}
+  app\frontend\src\app\pos\page.tsx:4014:
+> app\frontend\src\app\pos\page.tsx:4015:function 
+BillingPortal({ activeOrder, subtotal, taxableAmount, vat, 
+discountAmount, grandTotal, paidAmount, remainingAmount, 
+changeReturn, paymentMode, setPaymentMode, paymentAmount, 
+setPaymentAmount, addPaymentEntry, removePaymentEntry, 
+setDiscountPercent, completePayment, onClose }: { 
+activeOrder: ActiveOrder; subtotal: number; taxableAmount: 
+number; vat: number; discountAmount: number; grandTotal: 
+number; paidAmount: number; remainingAmount: number; 
+changeReturn: number; paymentMode: PaymentMode; 
+setPaymentMode: (value: PaymentMode) => void; paymentAmount: 
+string; setPaymentAmount: (value: string) => void; 
+addPaymentEntry: () => void; removePaymentEntry: (id: 
+string) => void; setDiscountPercent: (value: number) => 
+void; completePayment: () => void; onClose: () => void }) {
+  app\frontend\src\app\pos\page.tsx:4016:  const 
+paymentAmountNumber = Number(paymentAmount) || 0;
+  app\frontend\src\app\pos\page.tsx:4017:  const 
+qrOrCardOverRemaining = paymentMode !== "Cash" && 
+paymentAmountNumber > remainingAmount;
+  app\frontend\src\app\pos\page.tsx:4018:
+  app\frontend\src\app\pos\page.tsx:4019:  return (
+  app\frontend\src\app\pos\page.tsx:4020:    <div 
+className="fixed inset-0 z-[95] bg-white/[0.055] 
+text-slate-900 dark:bg-[#0d1117] dark:text-white">
+  app\frontend\src\app\pos\page.tsx:4021:      <div 
+className="flex h-[100dvh] flex-col">
+  app\frontend\src\app\pos\page.tsx:4026:              <h2 
+className="mt-1 text-2xl font-bold">Billing</h2>
+  app\frontend\src\app\pos\page.tsx:4027:              <p 
+className="mt-0.5 text-sm text-slate-400">
+> app\frontend\src\app\pos\page.tsx:4028:                
+{activeOrder.table.name} - #{activeOrder.orderNumber} - 
+{formatDateTime()}
+  app\frontend\src\app\pos\page.tsx:4029:              </p>
+  app\frontend\src\app\pos\page.tsx:4030:            </div>
+  app\frontend\src\app\pos\page.tsx:4031:            <button 
+onClick={onClose} className="flex h-10 w-10 shrink-0 
+items-center justify-center rounded-xl border 
+border-white/[0.08] bg-white/[0.03] transition-colors 
+hover:bg-slate-100 dark:border-white/[0.07] 
+dark:bg-white/[0.055] dark:hover:bg-white/[0.07]">
+  app\frontend\src\app\pos\page.tsx:4032:              <X 
+className="h-4 w-4" />
+  app\frontend\src\app\pos\page.tsx:4033:            
+</button>
+  app\frontend\src\app\pos\page.tsx:4034:          </div>
+  app\frontend\src\app\pos\page.tsx:4041:                <h3 
+className="mb-3 font-semibold text-slate-950 
+dark:text-white">Items</h3>
+  app\frontend\src\app\pos\page.tsx:4042:                
+<div className="overflow-hidden rounded-xl border 
+border-slate-200 dark:border-white/[0.06] 
+dark:border-white/[0.05]">
+> app\frontend\src\app\pos\page.tsx:4043:                  
+{activeOrder.placedItems.map((item, index) => (
+  app\frontend\src\app\pos\page.tsx:4044:                    
+<div key={`${item.id}-${index}`} className="flex 
+items-center justify-between gap-3 border-b border-slate-200 
+dark:border-white/[0.06] px-4 py-3 last:border-b-0 
+dark:border-white/[0.05]">
+  app\frontend\src\app\pos\page.tsx:4045:                    
+  <div>
+  app\frontend\src\app\pos\page.tsx:4046:                    
+    <p className="text-sm font-semibold text-slate-950 
+dark:text-white">{item.name}</p>
+> app\frontend\src\app\pos\page.tsx:4047:                    
+    <p className="text-xs text-slate-400">x{item.quantity} - 
+Rs. {formatMoney(item.price)}</p>
+  app\frontend\src\app\pos\page.tsx:4048:                    
+  </div>
+> app\frontend\src\app\pos\page.tsx:4049:                    
+  <p className="shrink-0 text-sm font-bold">Rs. 
+{formatMoney(item.price * item.quantity)}</p>
+  app\frontend\src\app\pos\page.tsx:4050:                    
+</div>
+  app\frontend\src\app\pos\page.tsx:4051:                  
+))}
+  app\frontend\src\app\pos\page.tsx:4052:                
+</div>
+  app\frontend\src\app\pos\page.tsx:4053:              </div>
+  app\frontend\src\app\pos\page.tsx:4054:
+  app\frontend\src\app\pos\page.tsx:4055:              <div 
+className="rounded-xl border border-white/[0.08] 
+bg-white/[0.055] p-4 dark:border-white/[0.07] 
+dark:bg-white/[0.055]">
+  app\frontend\src\app\pos\page.tsx:4058:                  
+type="text"
+  app\frontend\src\app\pos\page.tsx:4059:                  
+inputMode="decimal"
+> app\frontend\src\app\pos\page.tsx:4060:                  
+value={String(activeOrder.discountPercent)}
+  app\frontend\src\app\pos\page.tsx:4061:                  
+onChange={(event) => {
+  app\frontend\src\app\pos\page.tsx:4062:                    
+const value = Number(cleanDecimalInput(event.target.value));
+  app\frontend\src\app\pos\page.tsx:4063:                    
+setDiscountPercent(Number.isNaN(value) ? 0 : 
+Math.min(Math.max(value, 0), 100));
+  app\frontend\src\app\pos\page.tsx:4064:                  }}
+  app\frontend\src\app\pos\page.tsx:4065:                  
+className="h-10 w-32 rounded-xl border border-white/[0.08] 
+bg-white/[0.055] px-3 text-sm font-semibold text-slate-900 
+outline-none transition-colors focus:border-blue-400 
+dark:border-white/[0.07] dark:bg-white/[0.055] 
+dark:text-white"
+  app\frontend\src\app\pos\page.tsx:4066:                />
+  app\frontend\src\app\pos\page.tsx:4067:              </div>
+  app\frontend\src\app\pos\page.tsx:4068:
+> app\frontend\src\app\pos\page.tsx:4069:              
+<BillSummary subtotal={subtotal} 
+taxableAmount={taxableAmount} vat={vat} 
+discountPercent={activeOrder.discountPercent} 
+discountAmount={discountAmount} grandTotal={grandTotal} />
+  app\frontend\src\app\pos\page.tsx:4070:            </div>
+  app\frontend\src\app\pos\page.tsx:4071:
+  app\frontend\src\app\pos\page.tsx:4072:            <div 
+className="space-y-4">
+  app\frontend\src\app\pos\page.tsx:4073:              <div 
+className="rounded-xl border border-white/[0.08] 
+bg-white/[0.055] p-4 dark:border-white/[0.07] 
+dark:bg-white/[0.055]">
+  app\frontend\src\app\pos\page.tsx:4074:                <h3 
+className="mb-3 font-semibold text-slate-950 
+dark:text-white">Payment</h3>
+  app\frontend\src\app\pos\page.tsx:4075:                
+<div className="mb-4 grid grid-cols-2 gap-2">
+  app\frontend\src\app\pos\page.tsx:4078:                
+</div>
+  app\frontend\src\app\pos\page.tsx:4079:
+> app\frontend\src\app\pos\page.tsx:4080:                
+{activeOrder.paymentEntries.length > 0 && (
+  app\frontend\src\app\pos\page.tsx:4081:                  
+<div className="mb-4 space-y-2">
+> app\frontend\src\app\pos\page.tsx:4082:                    
+{activeOrder.paymentEntries.map((entry) => (
+  app\frontend\src\app\pos\page.tsx:4083:                    
+  <div key={entry.id} className="flex items-center 
+justify-between gap-3 rounded-xl border border-slate-200 
+dark:border-white/[0.06] bg-white/[0.03] px-3 py-2.5 
+dark:border-white/[0.05] dark:bg-white/[0.03]">
+  app\frontend\src\app\pos\page.tsx:4084:                    
+    <div>
+  app\frontend\src\app\pos\page.tsx:4085:                    
+      <p className="text-sm font-medium text-slate-950 
+dark:text-white">{entry.mode}</p>
+  app\frontend\src\app\pos\page.tsx:4086:                    
+      <p className="text-xs text-slate-400">
+> app\frontend\src\app\pos\page.tsx:4087:                    
+        Used Rs. 
+{formatMoney(entry.amount)}{entry.receivedAmount ? ` - 
+Received Rs. ${formatMoney(entry.receivedAmount)}` : ""}
+  app\frontend\src\app\pos\page.tsx:4088:                    
+      </p>
+  app\frontend\src\app\pos\page.tsx:4089:                    
+    </div>
+  app\frontend\src\app\pos\page.tsx:4090:                    
+    <button onClick={() => removePaymentEntry(entry.id)} 
+className="rounded-lg p-1.5 text-slate-400 transition-colors 
+hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10">
+> app\frontend\src\app\pos\page.tsx:4091:                    
+      <Trash2 className="h-3.5 w-3.5" />
+  app\frontend\src\app\pos\page.tsx:4092:                    
+    </button>
+  app\frontend\src\app\pos\page.tsx:4093:                    
+  </div>
+  app\frontend\src\app\pos\page.tsx:4094:                    
+))}
+  app\frontend\src\app\pos\page.tsx:4095:                  
+</div>
+  app\frontend\src\app\pos\page.tsx:4096:                )}
+  app\frontend\src\app\pos\page.tsx:4097:
+  app\frontend\src\app\pos\page.tsx:4142:          <div 
+className="flex flex-col gap-3 sm:flex-row sm:items-center 
+sm:justify-between">
+  app\frontend\src\app\pos\page.tsx:4143:            <div 
+className="flex flex-wrap gap-2">
+> app\frontend\src\app\pos\page.tsx:4144:              <span 
+className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs 
+font-medium text-slate-600 dark:bg-white/[0.05] 
+dark:text-slate-300">Covered: Rs. 
+{formatMoney(paidAmount)}</span>
+> app\frontend\src\app\pos\page.tsx:4145:              <span 
+className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs 
+font-medium text-slate-600 dark:bg-white/[0.05] 
+dark:text-slate-300">Remaining: Rs. 
+{formatMoney(remainingAmount)}</span>
+  app\frontend\src\app\pos\page.tsx:4146:            </div>
+  app\frontend\src\app\pos\page.tsx:4147:            <button 
+disabled={remainingAmount > 0} onClick={completePayment} 
+className="rounded-xl bg-gradient-to-r from-violet-500 
+to-blue-500 px-6 py-3 text-sm font-semibold text-slate-950 
+dark:text-white transition-all hover:brightness-110 
+active:scale-[0.98] disabled:opacity-40">
+  app\frontend\src\app\pos\page.tsx:4148:              
+Complete Payment
+  app\frontend\src\app\pos\page.tsx:4149:            
+</button>
+  app\frontend\src\app\pos\page.tsx:4150:          </div>
+  app\frontend\src\app\pos\page.tsx:4151:        </footer>
+  app\frontend\src\app\pos\page.tsx:4161:      <div 
+className="space-y-2 text-sm">
+  app\frontend\src\app\pos\page.tsx:4162:        {[
+> app\frontend\src\app\pos\page.tsx:4163:          ["Taxable 
+Gross", `Rs. ${formatMoney(subtotal)}`],
+> app\frontend\src\app\pos\page.tsx:4164:          
+[`Discount ${discountPercent}%`, `- Rs. 
+${formatMoney(discountAmount)}`],
+> app\frontend\src\app\pos\page.tsx:4165:          ["Taxable 
+Amount", `Rs. ${formatMoney(taxableAmount)}`],
+> app\frontend\src\app\pos\page.tsx:4166:          ["VAT 
+13%", `Rs. ${formatMoney(vat)}`],
+  app\frontend\src\app\pos\page.tsx:4167:        
+].map(([label, value]) => (
+  app\frontend\src\app\pos\page.tsx:4168:          <div 
+key={label} className="flex items-center justify-between">
+  app\frontend\src\app\pos\page.tsx:4169:            <span 
+className="text-slate-400">{label}</span>
+  app\frontend\src\app\pos\page.tsx:4170:            <span 
+className="font-medium text-slate-950 
+dark:text-white">{value}</span>
+  app\frontend\src\app\pos\page.tsx:4171:          </div>
+  app\frontend\src\app\pos\page.tsx:4172:        ))}
+  app\frontend\src\app\pos\page.tsx:4173:        <div 
+className="mt-3 flex items-center justify-between border-t 
+border-slate-200 dark:border-white/[0.06] pt-3 
+dark:border-slate-200 dark:border-white/[0.06]">
+  app\frontend\src\app\pos\page.tsx:4174:          <span 
+className="font-semibold text-slate-950 
+dark:text-white">Grand Total</span>
+> app\frontend\src\app\pos\page.tsx:4175:          <span 
+className="text-xl font-bold text-slate-950 
+dark:text-white">Rs. {formatMoney(grandTotal)}</span>
+  app\frontend\src\app\pos\page.tsx:4176:        </div>
+  app\frontend\src\app\pos\page.tsx:4177:      </div>
+  app\frontend\src\app\pos\page.tsx:4178:    </div>
+  app\frontend\src\app\pos\page.tsx:4179:  );
+  app\frontend\src\app\pos\page.tsx:4180:}
+  app\frontend\src\app\pos\page.tsx:4181:
+  app\frontend\src\app\pos\page.tsx:4190:    <div 
+className={`rounded-xl border p-${compact ? "2.5" : "3"} 
+${classes[color]}`}>
+  app\frontend\src\app\pos\page.tsx:4191:      <p 
+className="text-[10px] font-medium uppercase 
+tracking-wider">{label}</p>
+> app\frontend\src\app\pos\page.tsx:4192:      <p 
+className={`${compact ? "text-sm" : "text-base"} mt-0.5 
+font-bold text-slate-950 dark:text-white`}>Rs. 
+{formatMoney(value)}</p>
+  app\frontend\src\app\pos\page.tsx:4193:    </div>
+  app\frontend\src\app\pos\page.tsx:4194:  );
+  app\frontend\src\app\pos\page.tsx:4195:}
+  app\frontend\src\app\pos\page.tsx:4196:
+  app\frontend\src\app\pos\page.tsx:4197:function 
+EmptyState({ icon, title, text }: { icon: ReactNode; title: 
+string; text: string }) {
+  app\frontend\src\app\pos\page.tsx:4198:  return (
+  app\frontend\src\app\pos\page.tsx:4235:  onClose,
+  app\frontend\src\app\pos\page.tsx:4236:}: {
+> app\frontend\src\app\pos\page.tsx:4237:  table: 
+RestaurantTable;
+  app\frontend\src\app\pos\page.tsx:4238:  customerName: 
+string;
+  app\frontend\src\app\pos\page.tsx:4239:  setCustomerName: 
+(value: string) => void;
+  app\frontend\src\app\pos\page.tsx:4240:  phone: string;
+  app\frontend\src\app\pos\page.tsx:4241:  setPhone: (value: 
+string) => void;
+  app\frontend\src\app\pos\page.tsx:4242:  guests: string;
+  app\frontend\src\app\pos\page.tsx:4243:  setGuests: 
+(value: string) => void;
+  app\frontend\src\app\pos\page.tsx:4553:        </label>
+  app\frontend\src\app\pos\page.tsx:4554:        <p 
+className="text-[11px] font-semibold text-slate-500 
+dark:text-slate-500">
+> app\frontend\src\app\pos\page.tsx:4555:          KOT/BOT 
+prints after Send Order. Billing items do not create prep 
+ticket.
+  app\frontend\src\app\pos\page.tsx:4556:        </p>
+  app\frontend\src\app\pos\page.tsx:4557:      </div>
+  app\frontend\src\app\pos\page.tsx:4558:      <div 
+className="grid grid-cols-2 gap-2 border-t border-slate-200 
+px-4 py-3 dark:border-white/[0.06]">
+  app\frontend\src\app\pos\page.tsx:4559:        <button
+  app\frontend\src\app\pos\page.tsx:4560:          
+type="button"
+  app\frontend\src\app\pos\page.tsx:4561:          
+onClick={onClose}
+  app\frontend\src\app\pos\page.tsx:4574:            
+<Loader2 className="h-4 w-4 animate-spin" />
+  app\frontend\src\app\pos\page.tsx:4575:          ) : (
+> app\frontend\src\app\pos\page.tsx:4576:            <Plus 
+className="h-4 w-4" />
+  app\frontend\src\app\pos\page.tsx:4577:          )}
+  app\frontend\src\app\pos\page.tsx:4578:          {isSaving 
+? "Adding..." : "Add Item"}
+  app\frontend\src\app\pos\page.tsx:4579:        </button>
+  app\frontend\src\app\pos\page.tsx:4580:      </div>
+  app\frontend\src\app\pos\page.tsx:4581:    </Modal>
+  app\frontend\src\app\pos\page.tsx:4582:  );
+
+

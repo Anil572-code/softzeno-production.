@@ -1,4 +1,4 @@
-﻿import {
+import {
   Body,
   Controller,
   Get,
@@ -36,6 +36,34 @@ export class PaymentsController {
   @Roles('OWNER', 'MANAGER', 'CASHIER', 'ACCOUNTANT')
   getPayments(@Req() req: AuthRequest) {
     return this.paymentsService.getPayments(req.user.businessId);
+  }
+  @Post('orders/:orderId/finalize-bill')
+  @Roles('OWNER', 'MANAGER', 'CASHIER')
+  finalizeBill(
+    @Req() req: AuthRequest,
+    @Param('orderId') orderId: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.paymentsService.finalizeBill(
+      req.user.businessId,
+      req.user.userId,
+      orderId,
+      body,
+    );
+  }
+  @Post('orders/:orderId/settle')
+  @Roles('OWNER', 'MANAGER', 'CASHIER')
+  settleBill(
+    @Req() req: AuthRequest,
+    @Param('orderId') orderId: string,
+    @Body() body: PayOrderDto,
+  ) {
+    return this.paymentsService.settleBill(
+      req.user.businessId,
+      req.user.userId,
+      orderId,
+      body,
+    );
   }
   @Post('orders/:orderId/pay')
   @Roles('OWNER', 'MANAGER', 'CASHIER')
@@ -78,7 +106,9 @@ export class PaymentsController {
       movementId,
       body,
     );
-  }  @Get('cash-sessions/:sessionId/movements')
+  }
+
+  @Get('cash-sessions/:sessionId/movements')
   @Roles('OWNER', 'MANAGER', 'CASHIER', 'ACCOUNTANT')
   getCashSessionMovements(
     @Req() req: AuthRequest,
@@ -156,7 +186,3 @@ export class PaymentsController {
     );
   }
 }
-
-
-
-

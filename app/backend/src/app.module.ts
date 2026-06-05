@@ -15,9 +15,11 @@ import { InventoryModule } from './modules/inventory/inventory.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
 import { ReportsModule } from './modules/reports/reports.module';
+import { IrdModule } from './modules/ird/ird.module';
 
 @Module({
   imports: [
+    IrdModule,
     ReportsModule,
     LedgerModule,
     PrismaModule,
@@ -37,4 +39,5 @@ import { ReportsModule } from './modules/reports/reports.module';
   ],
 })
 export class AppModule {}
+
 

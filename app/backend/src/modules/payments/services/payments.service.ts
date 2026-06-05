@@ -7,6 +7,11 @@ import {
   CashMovementDirection,
   CashSession,
   CashSessionStatus,
+  LedgerAccountStatus,
+  LedgerAccountType,
+  LedgerEntryDirection,
+  LedgerEntryKind,
+  LedgerSourceType,
   OrderStatus,
   PaymentAuditAction,
   PaymentMethod,
@@ -32,10 +37,12 @@ export class PaymentsService {
     private readonly ordersService: OrdersService,
     private readonly billingService: BillingService,
   ) {}
+
   private toNumber(value: unknown, fallback = 0) {
     const parsed = Number(value ?? fallback);
     return Number.isFinite(parsed) ? parsed : fallback;
   }
+
   private parseMoney(value: unknown, label: string, options?: { allowZero?: boolean }) {
     const parsed = Number(value);
     if (!Number.isFinite(parsed)) {
@@ -52,15 +59,19 @@ export class PaymentsService {
     }
     return rounded;
   }
+
   private roundMoney(value: number) {
     return Math.round((value + Number.EPSILON) * 100) / 100;
   }
+
   private toDecimal(value: number) {
     return new Prisma.Decimal(this.roundMoney(value));
   }
+
   private cleanText(value: unknown, fallback = '') {
     return String(value ?? '').trim() || fallback;
   }
+
   private async getUserName(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -68,12 +79,14 @@ export class PaymentsService {
     });
     return user?.name || user?.email || 'Softzeno User';
   }
+
   private serializePaymentPart(part: any) {
     return {
       ...part,
       amount: part.amount?.toString?.() ?? String(part.amount ?? '0'),
     };
   }
+
   private serializePayment(payment: any) {
     return {
       ...payment,
@@ -95,6 +108,7 @@ export class PaymentsService {
         : [],
     };
   }
+
   private serializeCashSession(
     session:
       | (CashSession & {
@@ -118,6 +132,7 @@ export class PaymentsService {
       computedCashOut: session.computedCashOut,
     };
   }
+
   private async createAuditLog(
     tx: Prisma.TransactionClient,
     payload: {
@@ -146,6 +161,7 @@ export class PaymentsService {
       },
     });
   }
+
   private buildCashSessionNumber(count: number) {
     const date = new Date();
     const stamp = [
@@ -155,6 +171,7 @@ export class PaymentsService {
     ].join('');
     return 'CS-' + stamp + '-' + String(count + 1).padStart(4, '0');
   }
+
   private buildSettlementBatchNumber(count: number) {
     const date = new Date();
     const stamp = [
@@ -164,6 +181,7 @@ export class PaymentsService {
     ].join('');
     return 'SET-' + stamp + '-' + String(count + 1).padStart(4, '0');
   }
+
   private buildPaymentReceiptNumber(count: number) {
     const date = new Date();
     const stamp = [
@@ -178,20 +196,27 @@ export class PaymentsService {
     ].join('');
     return 'PAY-' + stamp + '-' + time + '-' + String(count + 1).padStart(5, '0');
   }
+
   private normalizePaymentMethod(value: unknown): PaymentMethod {
-    const method = this.cleanText(value);
-    if (method === 'Cash') return PaymentMethod.Cash;
-    if (method === 'QR') return PaymentMethod.QR;
-    if (method === 'Card') return PaymentMethod.Card;
-    if (method === 'Credit') return PaymentMethod.Credit;
-    throw new BadRequestException('Unsupported payment method');
+    const method = String(value || '').trim();
+    if (!method) {
+      throw new BadRequestException('Payment method is required');
+    }
+    const normalized = method.toLowerCase();
+    if (normalized === 'cash') return PaymentMethod.Cash;
+    if (normalized === 'qr') return PaymentMethod.QR;
+    if (normalized === 'card') return PaymentMethod.Card;
+    if (normalized === 'credit') return PaymentMethod.Credit;
+    throw new BadRequestException(`Unsupported payment method: ${method}`);
   }
+
   private getPartSettlementStatus(method: PaymentMethod) {
     if (method === PaymentMethod.QR || method === PaymentMethod.Card) {
       return PaymentSettlementStatus.Pending;
     }
     return PaymentSettlementStatus.NotRequired;
   }
+
   private getReceiptSettlementStatus(parts: Array<{ method: PaymentMethod }>) {
     const hasDigital = parts.some(
       (part) => part.method === PaymentMethod.QR || part.method === PaymentMethod.Card,
@@ -200,6 +225,7 @@ export class PaymentsService {
       ? PaymentSettlementStatus.Pending
       : PaymentSettlementStatus.NotRequired;
   }
+
   private getReceiptMethod(parts: Array<{ method: PaymentMethod }>) {
     const uniqueMethods = [...new Set(parts.map((part) => part.method))];
     if (uniqueMethods.length === 1) {
@@ -207,6 +233,7 @@ export class PaymentsService {
     }
     return PaymentMethod.Mixed;
   }
+
   private getOrderItemTotal(item: unknown) {
     const record = item as Record<string, unknown>;
     const totalPrice = this.toNumber(record.totalPrice, NaN);
@@ -217,8 +244,26 @@ export class PaymentsService {
     const unitPrice = this.toNumber(record.unitPrice ?? record.price, 0);
     return quantity * unitPrice;
   }
+
+  private isBillableOrderItem(item: unknown): boolean {
+    if (!item || typeof item !== 'object') return false;
+    const record = item as Record<string, unknown>;
+    const status = String(record.status || '').toUpperCase();
+    return !(
+      status.includes('PENDING') ||
+      status.includes('DRAFT') ||
+      status.includes('UNPLACED') ||
+      status.includes('CANCEL') ||
+      status.includes('VOID') ||
+      status.includes('RETURN') ||
+      status.includes('REFUND')
+    );
+  }
   private calculateOrderPayable(order: { items: unknown[] }) {
-    const total = order.items.reduce<number>(
+    const billableItems = order.items.filter((item) =>
+      this.isBillableOrderItem(item),
+    );
+    const total = billableItems.reduce<number>(
       (sum, item) => sum + this.getOrderItemTotal(item),
       0,
     );
@@ -235,16 +280,18 @@ export class PaymentsService {
         `Payment part ${index + 1} amount`,
         { allowZero: false },
       );
-      if (method === PaymentMethod.Credit) {
-        throw new BadRequestException(
-          'Credit payment requires Ledger integration and is not enabled yet',
-        );
-      }
       const referenceNumber = this.cleanText(part.referenceNumber);
       const provider = this.cleanText(part.provider);
       const bankName = this.cleanText(part.bankName);
+      const ledgerAccountId = this.cleanText(
+        (part as any).ledgerAccountId ?? (part as any).accountId,
+      );
+      const note = this.cleanText((part as any).note);
       if ((method === PaymentMethod.QR || method === PaymentMethod.Card) && !referenceNumber) {
         throw new BadRequestException('QR/Card payment reference number is required');
+      }
+      if (method === PaymentMethod.Credit && !ledgerAccountId) {
+        throw new BadRequestException('Credit payment requires a ledger account');
       }
       return {
         method,
@@ -252,9 +299,12 @@ export class PaymentsService {
         referenceNumber,
         provider,
         bankName,
+        ledgerAccountId,
+        note,
       };
     });
   }
+
   private applyCashChangeRule(
     parts: Array<{
       method: PaymentMethod;
@@ -262,46 +312,190 @@ export class PaymentsService {
       referenceNumber: string;
       provider: string;
       bankName: string;
+      ledgerAccountId?: string;
+      note?: string;
     }>,
     payableAmount: number,
-  ) {
-    const totalReceived = this.roundMoney(
+  ): {
+    appliedParts: Array<{
+      method: PaymentMethod;
+      amount: number;
+      referenceNumber: string;
+      provider: string;
+      bankName: string;
+      ledgerAccountId?: string;
+      note?: string;
+    }>;
+    totalReceived: number;
+    changeReturn: number;
+  } {
+    const totalCovered = this.roundMoney(
       parts.reduce((sum, part) => sum + part.amount, 0),
     );
-    if (totalReceived < payableAmount) {
+    if (totalCovered < payableAmount) {
       throw new BadRequestException('Payment amount is less than payable total');
     }
-    const changeReturn = this.roundMoney(totalReceived - payableAmount);
-    if (changeReturn <= 0) {
-      return {
-        appliedParts: parts,
-        totalReceived,
-        changeReturn: 0,
-      };
-    }
-    const cashPartIndex = parts.findIndex((part) => part.method === PaymentMethod.Cash);
-    if (cashPartIndex === -1) {
-      throw new BadRequestException('Overpayment is only allowed for cash payments');
-    }
-    const nextParts = parts.map((part) => ({ ...part }));
-    nextParts[cashPartIndex].amount = this.roundMoney(
-      nextParts[cashPartIndex].amount - changeReturn,
-    );
-    if (nextParts[cashPartIndex].amount <= 0) {
-      throw new BadRequestException('Cash change is greater than the cash payment amount');
+    const changeReturn = this.roundMoney(totalCovered - payableAmount);
+    const appliedParts = parts.map((part) => ({ ...part }));
+    if (changeReturn > 0) {
+      const cashPartIndex = appliedParts.findIndex(
+        (part) => part.method === PaymentMethod.Cash,
+      );
+      if (cashPartIndex < 0) {
+        throw new BadRequestException('Change return is only allowed for cash payment');
+      }
+      appliedParts[cashPartIndex].amount = this.roundMoney(
+        appliedParts[cashPartIndex].amount - changeReturn,
+      );
+      if (appliedParts[cashPartIndex].amount <= 0) {
+        throw new BadRequestException('Cash amount must be greater than change return');
+      }
     }
     const appliedTotal = this.roundMoney(
-      nextParts.reduce((sum, part) => sum + part.amount, 0),
+      appliedParts.reduce((sum, part) => sum + part.amount, 0),
     );
     if (appliedTotal !== payableAmount) {
-      throw new BadRequestException('Payment parts do not match payable total after change');
+      throw new BadRequestException('Applied payment total must match payable total');
     }
+    const totalReceived = this.roundMoney(
+      parts
+        .filter((part) => part.method !== PaymentMethod.Credit)
+        .reduce((sum, part) => sum + part.amount, 0),
+    );
     return {
-      appliedParts: nextParts,
+      appliedParts,
       totalReceived,
       changeReturn,
     };
   }
+
+  private async validateCreditPaymentParts(
+    tx: Prisma.TransactionClient,
+    businessId: string,
+    parts: Array<{
+      method: PaymentMethod;
+      amount: number;
+      ledgerAccountId?: string;
+    }>,
+  ) {
+    const creditParts = parts.filter((part) => part.method === PaymentMethod.Credit);
+    if (creditParts.length === 0) {
+      return new Map<string, any>();
+    }
+    const accountIds = [...new Set(creditParts.map((part) => part.ledgerAccountId).filter(Boolean))] as string[];
+    const accounts = await tx.ledgerAccount.findMany({
+      where: {
+        businessId,
+        id: {
+          in: accountIds,
+        },
+      },
+    });
+    const accountMap = new Map(accounts.map((account) => [account.id, account]));
+    for (const part of creditParts) {
+      const accountId = part.ledgerAccountId || '';
+      const account = accountMap.get(accountId);
+      if (!account) {
+        throw new NotFoundException('Credit ledger account not found');
+      }
+      if (
+        account.type !== LedgerAccountType.Customer &&
+        account.type !== LedgerAccountType.Staff
+      ) {
+        throw new BadRequestException('POS credit is only allowed for customer or staff ledger accounts');
+      }
+      if (account.status !== LedgerAccountStatus.Active) {
+        throw new BadRequestException('Credit ledger account must be active');
+      }
+      const currentBalance = this.toNumber(account.currentBalance);
+      const creditLimit = this.toNumber(account.creditLimit);
+      const nextBalance = this.roundMoney(currentBalance + part.amount);
+      if (creditLimit > 0 && nextBalance > creditLimit) {
+        throw new BadRequestException(
+          `Credit limit exceeded for ${account.name}`,
+        );
+      }
+    }
+    return accountMap;
+  }
+
+  private async createPosCreditSaleLedgerEntry(
+    tx: Prisma.TransactionClient,
+    payload: {
+      businessId: string;
+      userId: string;
+      userName: string;
+      accountId: string;
+      amount: number;
+      paymentReceiptId: string;
+      taxInvoiceId: string;
+      invoiceCode: string;
+      orderId: string;
+      note?: string;
+    },
+  ) {
+    const account = await tx.ledgerAccount.findFirst({
+      where: {
+        id: payload.accountId,
+        businessId: payload.businessId,
+      },
+    });
+    if (!account) {
+      throw new NotFoundException('Credit ledger account not found');
+    }
+    if (
+      account.type !== LedgerAccountType.Customer &&
+      account.type !== LedgerAccountType.Staff
+    ) {
+      throw new BadRequestException('POS credit is only allowed for customer or staff ledger accounts');
+    }
+    if (account.status !== LedgerAccountStatus.Active) {
+      throw new BadRequestException('Credit ledger account must be active');
+    }
+    const currentBalance = this.toNumber(account.currentBalance);
+    const creditLimit = this.toNumber(account.creditLimit);
+    const nextBalance = this.roundMoney(currentBalance + payload.amount);
+    if (creditLimit > 0 && nextBalance > creditLimit) {
+      throw new BadRequestException(`Credit limit exceeded for ${account.name}`);
+    }
+    const updatedAccount = await tx.ledgerAccount.update({
+      where: {
+        id: account.id,
+      },
+      data: {
+        currentBalance: this.toDecimal(nextBalance),
+        lastContactedAt: new Date(),
+      },
+    });
+    const entry = await tx.ledgerEntry.create({
+      data: {
+        businessId: payload.businessId,
+        accountId: account.id,
+        direction: LedgerEntryDirection.Debit,
+        kind: LedgerEntryKind.CreditSale,
+        sourceType: LedgerSourceType.TaxInvoice,
+        sourceId: payload.taxInvoiceId,
+        sourceReference: payload.invoiceCode,
+        debitAmount: this.toDecimal(payload.amount),
+        creditAmount: this.toDecimal(0),
+        balanceAfter: this.toDecimal(nextBalance),
+        paymentMethod: PaymentMethod.Credit,
+        handledByName: payload.userName,
+        paymentReceiptId: payload.paymentReceiptId,
+        taxInvoiceId: payload.taxInvoiceId,
+        orderId: payload.orderId,
+        description: `POS credit sale ${payload.invoiceCode}`,
+        note: payload.note || undefined,
+        createdById: payload.userId,
+        createdByName: payload.userName,
+      },
+    });
+    return {
+      account: updatedAccount,
+      entry,
+    };
+  }
+
   private async calculateCashSessionExpected(
     tx: Prisma.TransactionClient,
     businessId: string,
@@ -392,6 +586,239 @@ export class PaymentsService {
       payments: payments.map((payment) => this.serializePayment(payment)),
     };
   }
+
+  async finalizeBill(
+    businessId: string,
+    userId: string,
+    orderId: string,
+    body: Record<string, unknown> = {},
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const existingInvoice = await tx.taxInvoice.findFirst({
+        where: {
+          businessId,
+          orderId,
+        },
+      });
+      if (existingInvoice) {
+        const billedOrder = await tx.order.findFirstOrThrow({
+          where: {
+            id: orderId,
+            businessId,
+          },
+          include: {
+            table: true,
+            items: {
+              include: {
+                menuItem: {
+                  include: {
+                    category: true,
+                    department: true,
+                  },
+                },
+              },
+            },
+            productionTickets: {
+              include: {
+                department: true,
+                items: {
+                  include: {
+                    orderItem: {
+                      include: {
+                        menuItem: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        });
+        return {
+          order: billedOrder,
+          invoice: existingInvoice,
+          alreadyFinalized: true,
+        };
+      }
+      const billedOrder = await this.ordersService.billOrderInTransaction(
+        tx,
+        businessId,
+        orderId,
+      );
+      const invoiceResult =
+        await this.billingService.createFinalTaxInvoiceInTransaction(
+          tx,
+          businessId,
+          userId,
+          orderId,
+          {
+            discountPercent: Number(body.discountPercent ?? 0),
+            discountAmount: Number(body.discountAmount ?? 0),
+          },
+        );
+      return {
+        order: billedOrder,
+        invoice: invoiceResult.invoice,
+        alreadyFinalized: false,
+      };
+    });
+  }
+  async settleBill(
+    businessId: string,
+    userId: string,
+    orderId: string,
+    body: PayOrderDto,
+  ) {
+    const userName = await this.getUserName(userId);
+    const normalizedParts = this.normalizeOrderPaymentParts(body.parts);
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findFirst({
+        where: {
+          id: orderId,
+          businessId,
+        },
+        include: {
+          items: true,
+          taxInvoice: true,
+        },
+      });
+      if (!order) {
+        throw new NotFoundException('Order not found');
+      }
+      if (order.status !== OrderStatus.BILLED) {
+        throw new BadRequestException('Only billed orders can be settled');
+      }
+      if (!order.taxInvoice) {
+        throw new BadRequestException('Final tax invoice not found for this order');
+      }
+      const existingPayment = await tx.paymentReceipt.findFirst({
+        where: {
+          businessId,
+          orderId,
+          status: {
+            notIn: [
+              PaymentStatus.Voided,
+              PaymentStatus.Refunded,
+              PaymentStatus.Failed,
+            ],
+          },
+        },
+      });
+      if (existingPayment) {
+        throw new BadRequestException('This order already has an active payment');
+      }
+      const payableAmount = this.roundMoney(Number(order.taxInvoice.grandTotal));
+      if (payableAmount <= 0) {
+        throw new BadRequestException('Payable amount must be greater than 0');
+      }
+      const cashPartExists = normalizedParts.some(
+        (part) => part.method === PaymentMethod.Cash,
+      );
+      const cashSession = cashPartExists
+        ? await tx.cashSession.findFirst({
+            where: {
+              businessId,
+              status: CashSessionStatus.Open,
+            },
+            orderBy: { openedAt: 'desc' },
+          })
+        : null;
+      if (cashPartExists && !cashSession) {
+        throw new BadRequestException('Open a cash drawer before accepting cash payment');
+      }
+      const { appliedParts, totalReceived, changeReturn } =
+        this.applyCashChangeRule(normalizedParts, payableAmount);
+      const receiptCount = await tx.paymentReceipt.count({
+        where: { businessId },
+      });
+      const receiptMethod = this.getReceiptMethod(appliedParts);
+      const receiptSettlementStatus = this.getReceiptSettlementStatus(appliedParts);
+      const payment = await tx.paymentReceipt.create({
+        data: {
+          businessId,
+          orderId,
+          taxInvoiceId: order.taxInvoice.id,
+          receiptNumber: this.buildPaymentReceiptNumber(receiptCount),
+          source: PaymentSource.PosInvoice,
+          sourceReference: String((order as any).orderNumber ?? order.id),
+          accountId: undefined,
+          accountName: undefined,
+          method: receiptMethod,
+          amount: this.toDecimal(payableAmount),
+          receivedAmount: this.toDecimal(totalReceived),
+          changeReturn: this.toDecimal(changeReturn),
+          referenceNumber:
+            appliedParts.find((part) => part.referenceNumber)?.referenceNumber || undefined,
+          provider: appliedParts.find((part) => part.provider)?.provider || undefined,
+          bankName: appliedParts.find((part) => part.bankName)?.bankName || undefined,
+          status: PaymentStatus.Completed,
+          settlementStatus: receiptSettlementStatus,
+          receivedById: userId,
+          receivedByName: userName,
+          receivedAt: new Date(),
+          cashSessionId: cashSession?.id,
+          note: this.cleanText(body.note) || undefined,
+          parts: {
+            create: appliedParts.map((part) => ({
+              method: part.method,
+              amount: this.toDecimal(part.amount),
+              referenceNumber: part.referenceNumber || undefined,
+              provider: part.provider || undefined,
+              bankName: part.bankName || undefined,
+              settlementStatus: this.getPartSettlementStatus(part.method),
+            })),
+          },
+        },
+        include: { parts: true },
+      });
+      if (cashSession) {
+        const liveCash = await this.calculateCashSessionExpected(
+          tx,
+          businessId,
+          cashSession.id,
+        );
+        await tx.cashSession.update({
+          where: {
+            id: cashSession.id,
+          },
+          data: {
+            expectedCash: this.toDecimal(liveCash.expectedCash),
+            cashIn: this.toDecimal(liveCash.cashIn),
+            cashOut: this.toDecimal(liveCash.cashOut),
+          },
+        });
+      }
+      const settledOrder = await this.ordersService.settleBilledOrderInTransaction(
+        tx,
+        businessId,
+        orderId,
+      );
+      await this.createAuditLog(tx, {
+        businessId,
+        userId,
+        userName,
+        action: PaymentAuditAction.PaymentCreated,
+        entityType: 'PaymentReceipt',
+        entityId: payment.id,
+        afterData: {
+          orderId,
+          invoiceId: order.taxInvoice.id,
+          invoiceCode: order.taxInvoice.invoiceCode,
+          receiptNumber: payment.receiptNumber,
+          amount: payableAmount,
+          totalReceived,
+          changeReturn,
+          method: receiptMethod,
+          settlementStatus: receiptSettlementStatus,
+        },
+      });
+      return {
+        payment: this.serializePayment(payment),
+        order: settledOrder,
+        invoice: order.taxInvoice,
+      };
+    });
+  }
   async payOrder(
     businessId: string,
     userId: string,
@@ -442,6 +869,17 @@ export class PaymentsService {
       if (payableAmount <= 0) {
         throw new BadRequestException('Payable amount must be greater than 0');
       }
+      const creditAccountMap = await this.validateCreditPaymentParts(
+        tx,
+        businessId,
+        normalizedParts,
+      );
+      const firstCreditPart = normalizedParts.find(
+        (part) => part.method === PaymentMethod.Credit,
+      );
+      const firstCreditAccount = firstCreditPart?.ledgerAccountId
+        ? creditAccountMap.get(firstCreditPart.ledgerAccountId)
+        : null;
       const cashPartExists = normalizedParts.some(
         (part) => part.method === PaymentMethod.Cash,
       );
@@ -457,6 +895,8 @@ export class PaymentsService {
       if (cashPartExists && !cashSession) {
         throw new BadRequestException('Open a cash drawer before accepting cash payment');
       }
+
+
       const { appliedParts, totalReceived, changeReturn } =
         this.applyCashChangeRule(normalizedParts, payableAmount);
       const receiptCount = await tx.paymentReceipt.count({
@@ -471,8 +911,8 @@ export class PaymentsService {
           receiptNumber: this.buildPaymentReceiptNumber(receiptCount),
           source: PaymentSource.PosInvoice,
           sourceReference: String((order as any).orderNumber ?? order.id),
-          accountId: this.cleanText(body.accountId) || undefined,
-          accountName: this.cleanText(body.accountName) || undefined,
+          accountId: firstCreditAccount?.id || undefined,
+          accountName: firstCreditAccount?.name || undefined,
           method: receiptMethod,
           amount: this.toDecimal(payableAmount),
           receivedAmount: this.toDecimal(totalReceived),
@@ -518,6 +958,7 @@ export class PaymentsService {
           },
         });
       }
+
       const completedOrder = await this.ordersService.completeOrderInTransaction(
         tx,
         businessId,
@@ -541,7 +982,20 @@ export class PaymentsService {
           parts: true,
         },
       });
-      await this.createAuditLog(tx, {
+            for (const part of appliedParts.filter((row) => row.method === PaymentMethod.Credit)) {
+        await this.createPosCreditSaleLedgerEntry(tx, {
+          businessId,
+          userId,
+          userName,
+          accountId: part.ledgerAccountId || '',
+          amount: part.amount,
+          paymentReceiptId: updatedPayment.id,
+          taxInvoiceId: invoiceResult.invoice.id,
+          invoiceCode: invoiceResult.invoice.invoiceCode,
+          orderId,
+          note: part.note || this.cleanText(body.note) || undefined,
+        });
+      }await this.createAuditLog(tx, {
         businessId,
         userId,
         userName,
@@ -567,6 +1021,7 @@ export class PaymentsService {
       };
     });
   }
+
   async getCurrentCashSession(businessId: string) {
     const session = await this.prisma.cashSession.findFirst({
       where: {
@@ -618,6 +1073,7 @@ export class PaymentsService {
       ),
     };
   }
+
   async getCashSessions(businessId: string) {
     const sessions = await this.prisma.cashSession.findMany({
       where: { businessId },
@@ -628,6 +1084,7 @@ export class PaymentsService {
       sessions: sessions.map((session) => this.serializeCashSession(session)),
     };
   }
+
   private serializeCashMovement(movement: any) {
     return {
       ...movement,
@@ -638,6 +1095,7 @@ export class PaymentsService {
         movement.updatedAt?.toISOString?.() ?? movement.updatedAt ?? null,
     };
   }
+
   private normalizeCashMovementDirection(value: unknown): CashMovementDirection {
     const normalized = this.cleanText(value)
       .replace(/[\s_-]/g, '')
@@ -648,6 +1106,7 @@ export class PaymentsService {
       'Cash movement direction must be Cash In or Cash Out',
     );
   }
+
   async getCashSessionMovements(businessId: string, sessionId: string) {
     const session = await this.prisma.cashSession.findFirst({
       where: {
@@ -673,6 +1132,7 @@ export class PaymentsService {
       ),
     };
   }
+
   async createCashMovement(
     businessId: string,
     userId: string,
@@ -753,7 +1213,9 @@ export class PaymentsService {
         }),
       };
     });
-  }  async voidCashMovement(
+  }
+
+  async voidCashMovement(
     businessId: string,
     userId: string,
     movementId: string,
@@ -862,7 +1324,9 @@ export class PaymentsService {
         }),
       };
     });
-  }  async openCashSession(
+  }
+
+  async openCashSession(
     businessId: string,
     userId: string,
     body: OpenCashSessionDto,
@@ -923,6 +1387,7 @@ export class PaymentsService {
       return this.serializeCashSession(session);
     });
   }
+
   async closeCashSession(
     businessId: string,
     userId: string,
@@ -985,6 +1450,7 @@ export class PaymentsService {
       return this.serializeCashSession(updated);
     });
   }
+
   async markPaymentsSettled(
     businessId: string,
     userId: string,
@@ -1116,6 +1582,7 @@ export class PaymentsService {
       };
     });
   }
+
   private async logPaymentAudit(
     tx: Prisma.TransactionClient,
     payload: {
@@ -1143,7 +1610,9 @@ export class PaymentsService {
         afterData: payload.afterData ?? undefined,
       },
     });
-  }  private getPaymentCashComponent(payment: {
+  }
+
+  private getPaymentCashComponent(payment: {
     method: PaymentMethod;
     amount: Prisma.Decimal | number | string;
     parts?: Array<{
@@ -1164,6 +1633,7 @@ export class PaymentsService {
     }
     return new Prisma.Decimal(0);
   }
+
   private validatePaymentActionReason(reason: unknown, label: string) {
     const cleanReason = this.cleanText(reason);
     if (!cleanReason || cleanReason.length < 4) {
@@ -1171,6 +1641,7 @@ export class PaymentsService {
     }
     return cleanReason;
   }
+
   async voidPayment(
     businessId: string,
     userId: string,
@@ -1241,6 +1712,7 @@ export class PaymentsService {
       };
     });
   }
+
   async refundPayment(
     businessId: string,
     userId: string,
@@ -1320,6 +1792,7 @@ export class PaymentsService {
       };
     });
   }
+
   async getPaymentAuditLogs(businessId: string) {
     const logs = await this.prisma.paymentAuditLog.findMany({
       where: {
@@ -1347,13 +1820,3 @@ export class PaymentsService {
     };
   }
 }
-
-
-
-
-
-
-
-
-
-

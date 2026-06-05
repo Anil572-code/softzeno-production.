@@ -1,7 +1,44 @@
-"use client";
-import { Trash2, X } from "lucide-react";
+﻿"use client";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
+import {
+  Banknote,
+  CreditCard,
+  Loader2,
+  Printer,
+  QrCode,
+  ReceiptText,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 type PaymentMode = "Cash" | "QR" | "Card";
+type PortalMode = "payment" | "provisional" | "finalize" | "settle";
+type PosCreditLedgerAccount = {
+  id: string;
+  type?: string;
+  status?: string;
+  code?: string;
+  name: string;
+  phone?: string | null;
+  creditLimit?: string | number | null;
+  currentBalance?: string | number | null;
+  availableCredit?: string | number | null;
+  isOverCreditLimit?: boolean;
+  riskLevel?: string;
+};
+type PosCreditSelection = {
+  accountId: string;
+  amount: number;
+  accountName: string;
+} | null;
 type BillingPortalProps = {
+  portalMode?: PortalMode;
   activeOrder: any;
   subtotal: number;
   taxableAmount: number;
@@ -11,14 +48,28 @@ type BillingPortalProps = {
   paidAmount: number;
   remainingAmount: number;
   changeReturn: number;
+  creditAmount?: number;
+  creditLedgerAccounts?: PosCreditLedgerAccount[];
+  creditLedgerSearch?: string;
+  setCreditLedgerSearch?: (value: string) => void;
+  selectedCreditLedger?: PosCreditSelection;
+  setSelectedCreditLedger?: (value: PosCreditSelection) => void;
+  isCreditLedgerLoading?: boolean;
+  creditLedgerError?: string;
+  creditNote?: string;
+  setCreditNote?: (value: string) => void;
   paymentMode: PaymentMode;
   setPaymentMode: (value: PaymentMode) => void;
   paymentAmount: string;
   setPaymentAmount: (value: string) => void;
-  addPaymentEntry: () => void;
+  addPaymentEntry: (referenceNumber?: string) => void;
   removePaymentEntry: (id: string) => void;
-  setDiscountPercent: (value: number) => void;
-  completePayment: () => void;
+  completePayment: () => void | Promise<void>;
+  isFinalizingPayment?: boolean;
+  onPrintProvisionalBill?: () => void;
+  isPrintingProvisionalBill?: boolean;
+  provisionalPrintNumber?: string;
+  provisionalPrintError?: string;
   onClose: () => void;
 };
 function formatMoney(value: number) {
@@ -43,7 +94,14 @@ function formatDateTime() {
     minute: "2-digit",
   });
 }
+function getPaymentIcon(mode: PaymentMode) {
+  if (mode === "Cash") return Banknote;
+  if (mode === "QR") return QrCode;
+  return CreditCard;
+}
+
 export function BillingPortal({
+  portalMode = "payment",
   activeOrder,
   subtotal,
   taxableAmount,
@@ -53,191 +111,325 @@ export function BillingPortal({
   paidAmount,
   remainingAmount,
   changeReturn,
+  creditAmount = 0,
+  creditLedgerAccounts = [],
+  creditLedgerSearch = "",
+  setCreditLedgerSearch,
+  selectedCreditLedger = null,
+  setSelectedCreditLedger,
+  isCreditLedgerLoading = false,
+  creditLedgerError = "",
+  creditNote = "",
+  setCreditNote,
   paymentMode,
   setPaymentMode,
   paymentAmount,
   setPaymentAmount,
   addPaymentEntry,
   removePaymentEntry,
-  setDiscountPercent,
   completePayment,
+  isFinalizingPayment = false,
+  onPrintProvisionalBill,
+  isPrintingProvisionalBill = false,
+  provisionalPrintNumber = "",
+  provisionalPrintError = "",
   onClose,
 }: BillingPortalProps) {
+  const [paymentReference, setPaymentReference] = useState("");
+  const [confirmPaymentOpen, setConfirmPaymentOpen] = useState(false);
+  const isProvisional = portalMode === "provisional";
+  const isFinalize = portalMode === "finalize";
+  const isSettle = portalMode === "settle" || portalMode === "payment";
+  const isBusy = isFinalizingPayment || isPrintingProvisionalBill;
+  const placedItems = Array.isArray(activeOrder?.placedItems)
+    ? activeOrder.placedItems
+    : [];
+  const paymentEntries = Array.isArray(activeOrder?.paymentEntries)
+    ? activeOrder.paymentEntries
+    : [];
+  const discountPercent = Number(activeOrder?.discountPercent || 0);
   const paymentAmountNumber = Number(paymentAmount) || 0;
-  const qrOrCardOverRemaining = paymentMode !== "Cash" && paymentAmountNumber > remainingAmount;
+  const isDigitalPayment = paymentMode === "QR" || paymentMode === "Card";
+  const qrOrCardOverRemaining =
+    isDigitalPayment && paymentAmountNumber > remainingAmount;
+  const digitalReferenceMissing =
+    isDigitalPayment &&
+    paymentAmountNumber > 0 &&
+    paymentReference.trim().length < 3;
+  const canAddPayment =
+    paymentAmountNumber > 0 &&
+    !qrOrCardOverRemaining &&
+    !digitalReferenceMissing &&
+    remainingAmount > 0;
+  const canCompletePayment = isFinalize
+    ? placedItems.length > 0 && !isFinalizingPayment
+    : remainingAmount <= 0 && !isFinalizingPayment;
+  const ledgerCreditEnabled = Boolean(selectedCreditLedger);
+  useEffect(() => {
+    if (paymentMode === "Cash") {
+      setPaymentReference("");
+    }
+  }, [paymentMode]);
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      const tagName = target?.tagName?.toLowerCase();
+      if (event.key === "Escape") {
+        if (
+          tagName === "input" ||
+          tagName === "textarea" ||
+          target?.isContentEditable
+        ) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        if (confirmPaymentOpen) {
+          setConfirmPaymentOpen(false);
+          return;
+        }
+        if (!isBusy) onClose();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (isProvisional && !isPrintingProvisionalBill) {
+          onPrintProvisionalBill?.();
+        }
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
+  }, [
+    confirmPaymentOpen,
+    isBusy,
+    isProvisional,
+    isPrintingProvisionalBill,
+    onClose,
+    onPrintProvisionalBill,
+  ]);
+  function fillRemainingAmount() {
+    setPaymentAmount(String(Math.max(remainingAmount, 0)));
+  }
+  function handleAddPayment() {
+    if (!canAddPayment) return;
+    addPaymentEntry(paymentReference.trim() || undefined);
+    setPaymentReference("");
+  }
   return (
-    <div className="fixed inset-0 z-[95] bg-white text-slate-900 dark:bg-[#0d1117] dark:text-white">
-      <div className="flex h-[100dvh] flex-col">
-        <header className="shrink-0 border-b border-slate-100 bg-white px-5 py-4 dark:border-white/[0.06] dark:bg-[#0d1117]">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-blue-500 dark:text-blue-400">Payment Portal</p>
-              <h2 className="mt-1 text-2xl font-bold">Billing</h2>
-              <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-                {activeOrder.table.name} - #{activeOrder.orderNumber} - {formatDateTime()}
+    <div className="fixed inset-0 z-[50000] bg-slate-100 text-slate-950 dark:bg-[#070b12] dark:text-white">
+      <div className="flex h-[100dvh] flex-col overflow-hidden">
+        <header className="shrink-0 border-b border-slate-200 bg-white px-4 py-2.5 shadow-sm dark:border-white/[0.07] dark:bg-[#0b111b]">
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-blue-600 dark:text-blue-300">
+                {isProvisional ? "Normal Bill" : isFinalize ? "Final Tax Invoice" : "Bill Settlement"}
               </p>
+              <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
+                <h2 className="truncate text-lg font-black tracking-[-0.02em] text-slate-950 dark:text-white">
+                  {isProvisional ? "Print Normal Bill" : isFinalize ? "Generate Final Tax Invoice" : "Settle Bill"}
+                </h2>
+                <span className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-black text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">
+                  {activeOrder?.table?.name || "Table"}
+                </span>
+                <span className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-black text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">
+                  #{activeOrder?.orderNumber || "ORDER"}
+                </span>
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                  {formatDateTime()}
+                </span>
+              </div>
             </div>
             <button
+              type="button"
               onClick={onClose}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 transition-colors hover:bg-slate-100 dark:border-white/[0.07] dark:bg-white/[0.04] dark:hover:bg-white/[0.07]"
+              disabled={isBusy}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-slate-400 dark:hover:bg-white/[0.08] dark:hover:text-white"
+              aria-label="Close billing portal"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4.5 w-4.5" />
             </button>
           </div>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto p-5">
-          <div className="grid gap-5 xl:grid-cols-[1fr_420px]">
-            <div className="space-y-4">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/[0.07] dark:bg-white/[0.04]">
-                <h3 className="mb-3 font-semibold text-slate-900 dark:text-white">Items</h3>
-                <div className="overflow-hidden rounded-xl border border-slate-100 dark:border-white/[0.05]">
-                  {activeOrder.placedItems.map((item: any, index: number) => (
-                    <div
-                      key={`${item.id}-${index}`}
-                      className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0 dark:border-white/[0.05]"
-                    >
-                      <div>
-                        <p className="text-sm font-semibold text-slate-900 dark:text-white">{item.name}</p>
-                        <p className="text-xs text-slate-400">
-                          x{item.quantity} - Rs. {formatMoney(item.price)}
-                        </p>
-                      </div>
-                      <p className="shrink-0 text-sm font-bold">Rs. {formatMoney(item.price * item.quantity)}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/[0.07] dark:bg-white/[0.04]">
-                <h3 className="mb-3 font-semibold text-slate-900 dark:text-white">Discount</h3>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={String(activeOrder.discountPercent)}
-                  onChange={(event) => {
-                    const value = Number(cleanDecimalInput(event.target.value));
-                    setDiscountPercent(Number.isNaN(value) ? 0 : Math.min(Math.max(value, 0), 100));
-                  }}
-                  className="h-10 w-32 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 outline-none transition-colors focus:border-blue-400 dark:border-white/[0.07] dark:bg-white/[0.04] dark:text-white"
-                />
-              </div>
+        <main className="min-h-0 flex-1 overflow-hidden p-3">
+          <div className="mx-auto grid h-full min-h-0 max-w-[1280px] gap-3 lg:grid-cols-[minmax(0,1fr)_360px]">
+            <section className="min-h-0 overflow-hidden">
+              <ItemsBox placedItems={placedItems} />
+            </section>
+            <aside className="flex min-h-0 flex-col gap-3 overflow-y-auto">
               <BillSummary
                 subtotal={subtotal}
                 taxableAmount={taxableAmount}
                 vat={vat}
-                discountPercent={activeOrder.discountPercent}
+                discountPercent={discountPercent}
                 discountAmount={discountAmount}
                 grandTotal={grandTotal}
               />
-            </div>
-            <div className="space-y-4">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/[0.07] dark:bg-white/[0.04]">
-                <h3 className="mb-3 font-semibold text-slate-900 dark:text-white">Payment</h3>
-                <div className="mb-4 grid grid-cols-2 gap-2">
-                  <AmountCard label="Grand Total" value={grandTotal} color="blue" />
-                  <AmountCard label="Remaining" value={remainingAmount} color={remainingAmount > 0 ? "amber" : "emerald"} />
-                </div>
-                {activeOrder.paymentEntries.length > 0 && (
-                  <div className="mb-4 space-y-2">
-                    {activeOrder.paymentEntries.map((entry: any) => (
-                      <div
-                        key={entry.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5 dark:border-white/[0.05] dark:bg-white/[0.03]"
-                      >
-                        <div>
-                          <p className="text-sm font-medium text-slate-900 dark:text-white">{entry.mode}</p>
-                          <p className="text-xs text-slate-400">
-                            Used Rs. {formatMoney(entry.amount)}
-                            {entry.receivedAmount ? ` - Received Rs. ${formatMoney(entry.receivedAmount)}` : ""}
-                          </p>
-                        </div>
-                        <button
-                          onClick={() => removePaymentEntry(entry.id)}
-                          className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {remainingAmount > 0 && (
-                  <div className="space-y-3 rounded-xl border border-slate-100 bg-slate-50 p-4 dark:border-white/[0.05] dark:bg-white/[0.03]">
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={paymentAmount}
-                      onChange={(event) => setPaymentAmount(cleanDecimalInput(event.target.value))}
-                      placeholder="Enter amount"
-                      className={`h-10 w-full rounded-xl border px-3 text-sm font-semibold outline-none transition-colors ${
-                        qrOrCardOverRemaining
-                          ? "border-red-400 text-red-600"
-                          : "border-slate-200 bg-white text-slate-900 focus:border-blue-400 dark:border-white/[0.07] dark:bg-white/[0.04] dark:text-white"
-                      }`}
-                    />
-                    <div className="flex gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-white/[0.07] dark:bg-white/[0.04]">
-                      {(["Cash", "QR", "Card"] as PaymentMode[]).map((mode) => (
-                        <button
-                          key={mode}
-                          type="button"
-                          onClick={() => setPaymentMode(mode)}
-                          className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all ${
-                            paymentMode === mode ? "bg-blue-500 text-white shadow-sm" : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
-                          }`}
-                        >
-                          {mode}
-                        </button>
-                      ))}
-                    </div>
-                    {qrOrCardOverRemaining && (
-                      <p className="text-xs text-red-500">QR/Card cannot exceed remaining amount. Use Cash for overpayment.</p>
+              {!isProvisional && !isFinalize ? (
+                <>
+                  <PaymentBox
+                    paymentMode={paymentMode}
+                    setPaymentMode={setPaymentMode}
+                    paymentAmount={paymentAmount}
+                    setPaymentAmount={setPaymentAmount}
+                    paymentReference={paymentReference}
+                    setPaymentReference={setPaymentReference}
+                    isDigitalPayment={isDigitalPayment}
+                    qrOrCardOverRemaining={qrOrCardOverRemaining}
+                    digitalReferenceMissing={digitalReferenceMissing}
+                    canAddPayment={canAddPayment}
+                    addPaymentEntry={handleAddPayment}
+                    removePaymentEntry={removePaymentEntry}
+                    paymentEntries={paymentEntries}
+                    onFillRemaining={fillRemainingAmount}
+                    remainingAmount={remainingAmount}
+                  />
+                  <CreditBox
+                    remainingAmount={remainingAmount}
+                    ledgerCreditEnabled={ledgerCreditEnabled}
+                    accounts={creditLedgerAccounts}
+                    search={creditLedgerSearch}
+                    setSearch={setCreditLedgerSearch}
+                    selectedCreditLedger={selectedCreditLedger}
+                    setSelectedCreditLedger={setSelectedCreditLedger}
+                    isLoading={isCreditLedgerLoading}
+                    error={creditLedgerError}
+                    creditNote={creditNote}
+                    setCreditNote={setCreditNote}
+                  />
+
+                </>
+              ) : null}
+              <div className="shrink-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-white/[0.08] dark:bg-white/[0.04]">
+                {isProvisional ? (
+                  <button
+                    type="button"
+                    onClick={onPrintProvisionalBill}
+                    disabled={isPrintingProvisionalBill}
+                    className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-orange-600 text-[13px] font-black text-white shadow-sm transition hover:bg-orange-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isPrintingProvisionalBill ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Printer className="h-4 w-4" />
                     )}
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setPaymentAmount(String(remainingAmount))}
-                        className="h-10 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 transition-all hover:bg-slate-50 dark:border-white/[0.07] dark:bg-white/[0.04] dark:text-slate-200"
-                      >
-                        Fill Remaining
-                      </button>
-                      <button
-                        type="button"
-                        onClick={addPaymentEntry}
-                        disabled={!paymentAmountNumber || qrOrCardOverRemaining}
-                        className="h-10 rounded-xl bg-blue-500 text-sm font-semibold text-white transition-all hover:bg-blue-600 disabled:opacity-40"
-                      >
-                        Add Payment
-                      </button>
-                    </div>
-                  </div>
+                    {isPrintingProvisionalBill ? "Printing..." : "Print Normal Bill"}
+                  </button>
+                ) : isFinalize ? (
+                  <button
+                    type="button"
+                    disabled={!canCompletePayment}
+                    onClick={() => {
+                      void Promise.resolve(completePayment()).catch(() => undefined);
+                    }}
+                    className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-[13px] font-black text-white shadow-sm transition hover:bg-blue-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {isFinalizingPayment ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <ReceiptText className="h-4 w-4" />
+                    )}
+                    {isFinalizingPayment ? "Generating..." : "Generate Final Tax Invoice"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!canCompletePayment}
+                    onClick={() => setConfirmPaymentOpen(true)}
+                    className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-[13px] font-black text-white shadow-sm transition hover:bg-blue-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {isFinalizingPayment ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <ReceiptText className="h-4 w-4" />
+                    )}
+                    {isFinalizingPayment ? "Settling..." : "Settle Bill"}
+                  </button>
                 )}
-                <div className="mt-3 grid grid-cols-3 gap-2">
-                  <AmountCard label="Paid" value={paidAmount} color="emerald" compact />
-                  <AmountCard label="Remaining" value={remainingAmount} color="amber" compact />
-                  <AmountCard label="Change" value={changeReturn} color="blue" compact />
-                </div>
               </div>
-            </div>
+            </aside>
           </div>
+        </main>
+        {confirmPaymentOpen ? (
+          <ConfirmPaymentModal
+            grandTotal={grandTotal}
+            paidAmount={paidAmount}
+            onCancel={() => setConfirmPaymentOpen(false)}
+            onConfirm={() => {
+              void Promise.resolve(completePayment()).catch(() => undefined);
+            }}
+            isSaving={isFinalizingPayment}
+          />
+        ) : null}
+      </div>
+    </div>
+  );
+}
+function ItemsBox({ placedItems }: { placedItems: any[] }) {
+  const totalQty = placedItems.reduce(
+    (sum: number, item: any) => sum + Number(item.quantity || 0),
+    0
+  );
+  const totalAmount = placedItems.reduce(
+    (sum: number, item: any) =>
+      sum + Number(item.quantity || 0) * Number(item.price || 0),
+    0
+  );
+  return (
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-white/[0.04]">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 px-4 dark:border-white/[0.06]">
+        <div>
+          <h3 className="text-sm font-black">Items</h3>
+          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            {placedItems.length} item{placedItems.length === 1 ? "" : "s"} · {totalQty} qty
+          </p>
         </div>
-        <footer className="shrink-0 border-t border-slate-100 bg-white px-5 py-4 dark:border-white/[0.06] dark:bg-[#0d1117]">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap gap-2">
-              <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600 dark:bg-white/[0.05] dark:text-slate-300">
-                Covered: Rs. {formatMoney(paidAmount)}
-              </span>
-              <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600 dark:bg-white/[0.05] dark:text-slate-300">
-                Remaining: Rs. {formatMoney(remainingAmount)}
-              </span>
-            </div>
-            <button
-              disabled={remainingAmount > 0}
-              onClick={completePayment}
-              className="rounded-xl bg-gradient-to-r from-violet-500 to-blue-500 px-6 py-3 text-sm font-semibold text-white transition-all hover:brightness-110 active:scale-[0.98] disabled:opacity-40"
-            >
-              Complete Payment
-            </button>
+        <div className="text-right">
+          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+            Total
+          </p>
+          <p className="text-sm font-black text-slate-950 dark:text-white">
+            Rs. {formatMoney(totalAmount)}
+          </p>
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+        {placedItems.length === 0 ? (
+          <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-200 text-sm font-bold text-slate-500 dark:border-white/[0.08] dark:text-slate-400">
+            No billable items
           </div>
-        </footer>
+        ) : (
+          <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+            {placedItems.map((item: any, index: number) => {
+              const quantity = Number(item.quantity || 0);
+              const price = Number(item.price || 0);
+              const lineTotal = quantity * price;
+              const vatLabel = item.vatIncluded === false ? "VAT extra" : "VAT incl.";
+              return (
+                <div
+                  key={`${item.id}-${index}`}
+                  className="grid grid-cols-[46px_minmax(0,1fr)_120px] items-center gap-3 px-2 py-3"
+                >
+                  <span className="grid h-8 w-8 place-items-center rounded-lg bg-slate-100 text-xs font-black text-slate-700 dark:bg-white/[0.06] dark:text-slate-200">
+                    {quantity}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-black text-slate-950 dark:text-white">
+                      {item.name}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      Rs. {formatMoney(price)} each · {vatLabel}
+                    </p>
+                  </div>
+                  <p className="text-right text-sm font-black text-slate-950 dark:text-white">
+                    Rs. {formatMoney(lineTotal)}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -258,49 +450,784 @@ function BillSummary({
   grandTotal: number;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/[0.07] dark:bg-white/[0.04]">
-      <h3 className="mb-3 font-semibold text-slate-900 dark:text-white">Bill Summary</h3>
-      <div className="space-y-2 text-sm">
-        {[
-          ["Subtotal", `Rs. ${formatMoney(subtotal)}`],
-          [`Discount ${discountPercent}%`, `- Rs. ${formatMoney(discountAmount)}`],
-          ["Taxable Amount", `Rs. ${formatMoney(taxableAmount)}`],
-          ["VAT 13%", `Rs. ${formatMoney(vat)}`],
-        ].map(([label, value]) => (
-          <div key={label} className="flex items-center justify-between">
-            <span className="text-slate-500 dark:text-slate-400">{label}</span>
-            <span className="font-medium text-slate-900 dark:text-white">{value}</span>
-          </div>
-        ))}
-        <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-white/[0.06]">
-          <span className="font-semibold text-slate-900 dark:text-white">Grand Total</span>
-          <span className="text-xl font-bold text-slate-900 dark:text-white">Rs. {formatMoney(grandTotal)}</span>
+    <div className="shrink-0 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-white/[0.08] dark:bg-white/[0.04]">
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="text-sm font-black">Bill Summary</h3>
+        <span className="rounded-lg bg-emerald-500/10 px-2 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-200">
+          VAT 13%
+        </span>
+      </div>
+      <div className="space-y-2 text-[13px]">
+        <SummaryRow label="Taxable Gross" value={`Rs. ${formatMoney(subtotal)}`} />
+        {discountAmount > 0 ? (
+          <SummaryRow
+            label={`Discount ${discountPercent}%`}
+            value={`- Rs. ${formatMoney(discountAmount)}`}
+          />
+        ) : null}
+        <SummaryRow
+          label="Taxable Amount"
+          value={`Rs. ${formatMoney(taxableAmount)}`}
+        />
+        <SummaryRow label="VAT 13%" value={`Rs. ${formatMoney(vat)}`} />
+        <div className="mt-3 flex items-center justify-between border-t border-slate-200 pt-3 dark:border-white/[0.08]">
+          <span className="text-sm font-black text-slate-950 dark:text-white">
+            Grand Total
+          </span>
+          <span className="text-xl font-black tracking-[-0.03em] text-slate-950 dark:text-white">
+            Rs. {formatMoney(grandTotal)}
+          </span>
         </div>
       </div>
     </div>
   );
 }
-function AmountCard({
-  label,
-  value,
-  color,
-  compact = false,
-}: {
-  label: string;
-  value: number;
-  color: "blue" | "emerald" | "amber";
-  compact?: boolean;
-}) {
-  const classes = {
-    blue: "border-blue-100 bg-blue-50 text-blue-600 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-400",
-    emerald: "border-emerald-100 bg-emerald-50 text-emerald-600 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400",
-    amber: "border-amber-100 bg-amber-50 text-amber-600 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400",
-  };
+function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className={`rounded-xl border ${compact ? "p-2.5" : "p-3"} ${classes[color]}`}>
-      <p className="text-[10px] font-medium uppercase tracking-wider">{label}</p>
-      <p className={`${compact ? "text-sm" : "text-base"} mt-0.5 font-bold text-slate-900 dark:text-white`}>
-        Rs. {formatMoney(value)}
+    <div className="flex items-center justify-between gap-3">
+      <span className="font-semibold text-slate-500 dark:text-slate-400">
+        {label}
+      </span>
+      <span className="font-black">{value}</span>
+    </div>
+  );
+}
+
+function PaymentBox({
+  remainingAmount,
+  paymentMode,
+  setPaymentMode,
+  paymentAmount,
+  setPaymentAmount,
+  paymentReference,
+  setPaymentReference,
+  isDigitalPayment,
+  qrOrCardOverRemaining,
+  digitalReferenceMissing,
+  canAddPayment,
+  addPaymentEntry,
+  removePaymentEntry,
+  paymentEntries,
+  onFillRemaining,
+}: {
+  remainingAmount: number;
+  paymentMode: PaymentMode;
+  setPaymentMode: (value: PaymentMode) => void;
+  paymentAmount: string;
+  setPaymentAmount: (value: string) => void;
+  paymentReference: string;
+  setPaymentReference: (value: string) => void;
+  isDigitalPayment: boolean;
+  qrOrCardOverRemaining: boolean;
+  digitalReferenceMissing: boolean;
+  canAddPayment: boolean;
+  addPaymentEntry: () => void;
+  removePaymentEntry: (id: string) => void;
+  paymentEntries: any[];
+  onFillRemaining: () => void;
+}) {
+  const paymentGroups = (["Cash", "QR", "Card"] as PaymentMode[]).map((mode) => {
+    const entries = paymentEntries.filter((entry: any) => entry.mode === mode);
+    const total = entries.reduce(
+      (sum: number, entry: any) => sum + Number(entry.amount || 0),
+      0
+    );
+
+    return {
+      mode,
+      entries,
+      total,
+      count: entries.length,
+    };
+  });
+
+  function clearModePayments(mode: PaymentMode) {
+    paymentEntries
+      .filter((entry: any) => entry.mode === mode)
+      .forEach((entry: any) => removePaymentEntry(entry.id));
+  }
+
+  return (
+    <div className="shrink-0 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm dark:border-white/[0.07] dark:bg-white/[0.035]">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-base font-black">Payment</h3>
+        <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-black text-amber-700 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-200">
+          Due Rs. {formatMoney(remainingAmount)}
+        </span>
+      </div>
+
+      <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-2 dark:border-white/[0.07] dark:bg-white/[0.035]">
+        <input
+          type="text"
+          inputMode="decimal"
+          value={paymentAmount}
+          onChange={(event) =>
+            setPaymentAmount(cleanDecimalInput(event.target.value))
+          }
+          placeholder="Enter amount"
+          className={[
+            "h-9 w-full rounded-xl border bg-white px-3 text-sm font-black outline-none transition dark:bg-white/[0.045]",
+            qrOrCardOverRemaining
+              ? "border-rose-400 text-rose-600"
+              : "border-slate-200 text-slate-950 focus:border-blue-400 dark:border-white/[0.08] dark:text-white",
+          ].join(" ")}
+        />
+
+        <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-white/[0.07] dark:bg-white/[0.04]">
+          {(["Cash", "QR", "Card"] as PaymentMode[]).map((mode) => {
+            const Icon = getPaymentIcon(mode);
+            const selected = paymentMode === mode;
+
+            return (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setPaymentMode(mode)}
+                className={[
+                  "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-black transition",
+                  selected
+                    ? "bg-blue-600 text-white shadow-sm"
+                    : "text-slate-500 hover:bg-slate-50 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-white",
+                ].join(" ")}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {mode}
+              </button>
+            );
+          })}
+        </div>
+
+        {isDigitalPayment ? (
+          <input
+            type="text"
+            value={paymentReference}
+            onChange={(event) => setPaymentReference(event.target.value)}
+            placeholder={
+              paymentMode === "QR"
+                ? "QR reference / transaction ID"
+                : "Card reference / approval code"
+            }
+            className={[
+              "mt-2 h-9 w-full rounded-xl border bg-white px-3 text-sm font-black outline-none transition dark:bg-white/[0.045]",
+              digitalReferenceMissing
+                ? "border-amber-400 text-amber-700 dark:text-amber-200"
+                : "border-slate-200 text-slate-950 focus:border-blue-400 dark:border-white/[0.08] dark:text-white",
+            ].join(" ")}
+          />
+        ) : null}
+
+        {qrOrCardOverRemaining || digitalReferenceMissing ? (
+          <p
+            className={[
+              "mt-1.5 text-[11px] font-bold",
+              qrOrCardOverRemaining
+                ? "text-rose-600 dark:text-rose-300"
+                : "text-amber-700 dark:text-amber-300",
+            ].join(" ")}
+          >
+            {qrOrCardOverRemaining
+              ? "QR/Card cannot exceed remaining amount. Use Cash for overpayment."
+              : "Reference is required for QR/Card payments."}
+          </p>
+        ) : null}
+
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={onFillRemaining}
+            disabled={remainingAmount <= 0}
+            className="h-9 rounded-xl border border-slate-200 bg-white text-sm font-black text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-white/[0.08] dark:bg-white/[0.045] dark:text-slate-200 dark:hover:bg-white/[0.07]"
+          >
+            Fill Remaining
+          </button>
+
+          <button
+            type="button"
+            onClick={addPaymentEntry}
+            disabled={!canAddPayment}
+            className="h-9 rounded-xl bg-blue-600 text-sm font-black text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            Add Payment
+          </button>
+        </div>
+      </div>
+
+      {paymentEntries.length > 0 ? (
+        <div className="mt-2 grid grid-cols-3 gap-1.5">
+          {paymentGroups.map((group) => {
+            const Icon = getPaymentIcon(group.mode);
+            const hasPayment = group.count > 0;
+
+            return (
+              <div
+                key={group.mode}
+                className={[
+                  "min-w-0 rounded-xl border px-2 py-1.5",
+                  hasPayment
+                    ? "border-emerald-200 bg-emerald-50 dark:border-emerald-400/20 dark:bg-emerald-500/10"
+                    : "border-slate-200 bg-slate-50 dark:border-white/[0.07] dark:bg-white/[0.03]",
+                ].join(" ")}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <Icon
+                      className={[
+                        "h-3.5 w-3.5 shrink-0",
+                        hasPayment
+                          ? "text-emerald-600 dark:text-emerald-300"
+                          : "text-slate-400",
+                      ].join(" ")}
+                    />
+                    <p
+                      className={[
+                        "truncate text-[11px] font-black",
+                        hasPayment
+                          ? "text-emerald-800 dark:text-emerald-100"
+                          : "text-slate-500 dark:text-slate-400",
+                      ].join(" ")}
+                    >
+                      {group.mode}
+                    </p>
+                  </div>
+
+                  {hasPayment ? (
+                    <button
+                      type="button"
+                      onClick={() => clearModePayments(group.mode)}
+                      className="grid h-5 w-5 shrink-0 place-items-center rounded-md text-emerald-700/70 transition hover:bg-rose-500/10 hover:text-rose-600 dark:text-emerald-200/70 dark:hover:text-rose-300"
+                      title={`Clear ${group.mode} payments`}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  ) : null}
+                </div>
+
+                <p
+                  className={[
+                    "mt-0.5 truncate text-xs font-black",
+                    hasPayment
+                      ? "text-emerald-900 dark:text-emerald-50"
+                      : "text-slate-400 dark:text-slate-500",
+                  ].join(" ")}
+                >
+                  Rs. {formatMoney(group.total)}
+                </p>
+
+                <p className="mt-0.5 text-[10px] font-bold text-slate-400 dark:text-slate-500">
+                  {group.count} entr{group.count === 1 ? "y" : "ies"}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+function CreditBox({
+  remainingAmount,
+  ledgerCreditEnabled,
+  accounts,
+  search,
+  setSearch,
+  selectedCreditLedger,
+  setSelectedCreditLedger,
+  isLoading,
+  error,
+  creditNote,
+  setCreditNote,
+}: {
+  remainingAmount: number;
+  ledgerCreditEnabled: boolean;
+  accounts: PosCreditLedgerAccount[];
+  search: string;
+  setSearch?: (value: string) => void;
+  selectedCreditLedger: PosCreditSelection;
+  setSelectedCreditLedger?: (value: PosCreditSelection) => void;
+  isLoading: boolean;
+  error: string;
+  creditNote: string;
+  setCreditNote?: (value: string) => void;
+}) {
+  const [creditParty, setCreditParty] = useState<"Customer" | "Staff">("Customer");
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [pendingAccount, setPendingAccount] = useState<PosCreditLedgerAccount | null>(null);
+  const creditBoxRef = useRef<HTMLDivElement | null>(null);
+  const creditSearchRef = useRef<HTMLInputElement | null>(null);
+  function stopEscEvent(event: Event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (typeof event.stopImmediatePropagation === "function") {
+      event.stopImmediatePropagation();
+    }
+  }
+  function toNumber(value: unknown) {
+    const parsed = Number(value ?? 0);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  function getAccountType(account: PosCreditLedgerAccount) {
+    return String(account.type || "").toLowerCase();
+  }
+  function isMatchingParty(account: PosCreditLedgerAccount) {
+    const type = getAccountType(account);
+    if (creditParty === "Customer") return type === "customer";
+    return type === "staff";
+  }
+  function isBlocked(account: PosCreditLedgerAccount) {
+    const status = String(account.status || "").toLowerCase();
+    return (
+      status === "blocked" ||
+      status === "archived" ||
+      account.isOverCreditLimit === true
+    );
+  }
+  function getAvailableCredit(account: PosCreditLedgerAccount) {
+    const directAvailable = account.availableCredit;
+    if (
+      directAvailable !== null &&
+      directAvailable !== undefined &&
+      directAvailable !== ""
+    ) {
+      return Math.max(toNumber(directAvailable), 0);
+    }
+    const limit = toNumber(account.creditLimit);
+    const balance = toNumber(account.currentBalance);
+    if (limit <= 0) return Math.max(remainingAmount, 0);
+    return Math.max(limit - balance, 0);
+  }
+  const selectableAccounts = useMemo(() => {
+    const keyword = search.trim().toLowerCase();
+    return accounts
+      .filter((account) => {
+        const status = String(account.status || "Active").toLowerCase();
+        if (status === "archived") return false;
+        if (!isMatchingParty(account)) return false;
+        if (!keyword) return true;
+        const haystack = [
+          account.name,
+          account.code,
+          account.phone,
+          account.status,
+          account.type,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return haystack.includes(keyword);
+      })
+      .slice(0, 8);
+  }, [accounts, search, creditParty, remainingAmount]);
+  const enabledAccounts = useMemo(() => {
+    return selectableAccounts.filter((account) => {
+      return (
+        !isBlocked(account) &&
+        getAvailableCredit(account) > 0 &&
+        remainingAmount > 0
+      );
+    });
+  }, [selectableAccounts, remainingAmount]);
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target as Node | null;
+      if (target && creditBoxRef.current?.contains(target)) return;
+      setDropdownOpen(false);
+      setActiveIndex(0);
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      stopEscEvent(event);
+      setDropdownOpen(false);
+      setActiveIndex(0);
+      creditSearchRef.current?.blur();
+    }
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    document.addEventListener("keydown", handleKeyDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+      document.removeEventListener("keydown", handleKeyDown, true);
+    };
+  }, [dropdownOpen]);
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [search, creditParty]);
+  function resetSelection() {
+    setPendingAccount(null);
+    setSelectedCreditLedger?.(null);
+    setCreditNote?.("");
+  }
+  function changeParty(nextParty: "Customer" | "Staff") {
+    setCreditParty(nextParty);
+    setSearch?.("");
+    resetSelection();
+    setDropdownOpen(false);
+    setActiveIndex(0);
+  }
+  function choosePendingAccount(account: PosCreditLedgerAccount) {
+    if (isBlocked(account)) return;
+    const availableCredit = getAvailableCredit(account);
+    if (availableCredit <= 0 || remainingAmount <= 0) return;
+    setPendingAccount(account);
+    setSearch?.(account.name);
+    setSelectedCreditLedger?.(null);
+    setDropdownOpen(false);
+    setActiveIndex(0);
+  }
+  function applyCredit() {
+    if (!pendingAccount) return;
+    const availableCredit = getAvailableCredit(pendingAccount);
+    const creditAmount = Math.min(Math.max(remainingAmount, 0), availableCredit);
+    if (creditAmount <= 0) return;
+    setSelectedCreditLedger?.({
+      accountId: pendingAccount.id,
+      accountName: pendingAccount.name,
+      amount: creditAmount,
+    });
+  }
+  function handleSearchKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Escape") {
+      if (dropdownOpen) {
+        stopEscEvent(event.nativeEvent);
+        setDropdownOpen(false);
+        setActiveIndex(0);
+        creditSearchRef.current?.blur();
+      }
+      return;
+    }
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!dropdownOpen) {
+        setDropdownOpen(true);
+        return;
+      }
+      setActiveIndex((current) => {
+        if (enabledAccounts.length === 0) return 0;
+        return Math.min(current + 1, enabledAccounts.length - 1);
+      });
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!dropdownOpen) {
+        setDropdownOpen(true);
+        return;
+      }
+      setActiveIndex((current) => Math.max(current - 1, 0));
+      return;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!dropdownOpen) {
+        setDropdownOpen(true);
+        return;
+      }
+      const account = enabledAccounts[activeIndex];
+      if (account) choosePendingAccount(account);
+    }
+  }
+  const canApplyCredit =
+    !!pendingAccount &&
+    getAvailableCredit(pendingAccount) > 0 &&
+    remainingAmount > 0;
+  return (
+    <div
+      ref={creditBoxRef}
+      className="shrink-0 rounded-2xl border border-orange-200 bg-orange-50/80 p-2.5 shadow-sm dark:border-orange-400/20 dark:bg-[#130c05]"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="text-base font-black text-slate-950 dark:text-orange-50">
+            Credit
+          </h3>
+          <p className="mt-0.5 text-xs font-semibold text-orange-800/75 dark:text-orange-200/70">
+            Ledger account required · Unpaid Rs. {formatMoney(remainingAmount)}
+          </p>
+        </div>
+        {selectedCreditLedger || pendingAccount ? (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch?.("");
+              resetSelection();
+              setDropdownOpen(false);
+              creditSearchRef.current?.focus();
+            }}
+            className="rounded-lg border border-orange-200 bg-white px-2 py-1 text-[11px] font-black text-orange-700 transition hover:bg-orange-100 dark:border-orange-400/20 dark:bg-white/[0.04] dark:text-orange-100 dark:hover:bg-orange-500/[0.10]"
+          >
+            Clear
+          </button>
+        ) : null}
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl border border-orange-200 bg-white p-1 dark:border-orange-400/15 dark:bg-white/[0.035]">
+        {(["Customer", "Staff"] as const).map((party) => {
+          const active = creditParty === party;
+          return (
+            <button
+              key={party}
+              type="button"
+              onClick={() => changeParty(party)}
+              className={[
+                "h-8 rounded-lg text-sm font-black transition",
+                active
+                  ? "bg-orange-500 text-white"
+                  : "text-slate-500 hover:bg-orange-50 hover:text-orange-700 dark:text-orange-100/60 dark:hover:bg-orange-500/[0.10] dark:hover:text-orange-100",
+              ].join(" ")}
+            >
+              {party}
+            </button>
+          );
+        })}
+      </div>
+      <div className="relative mt-2">
+        <div className="flex h-9 items-center gap-2 rounded-xl border border-orange-200 bg-white px-3 transition focus-within:border-orange-400 dark:border-orange-400/15 dark:bg-white/[0.035] dark:focus-within:border-orange-300/45">
+          <Search className="h-4 w-4 shrink-0 text-orange-500/70 dark:text-orange-300/65" />
+          <input
+            ref={creditSearchRef}
+            value={search}
+            onFocus={() => setDropdownOpen(true)}
+            onClick={() => setDropdownOpen(true)}
+            onKeyDown={handleSearchKeyDown}
+            onChange={(event) => {
+              setSearch?.(event.target.value);
+              setPendingAccount(null);
+              setSelectedCreditLedger?.(null);
+              setDropdownOpen(true);
+              setActiveIndex(0);
+            }}
+            placeholder={
+              creditParty === "Customer"
+                ? "Search customer ledger account..."
+                : "Search staff ledger account..."
+            }
+            className="min-w-0 flex-1 bg-transparent text-sm font-bold text-slate-950 outline-none placeholder:text-slate-400 dark:text-orange-50 dark:placeholder:text-orange-200/35"
+          />
+        </div>
+        {dropdownOpen ? (
+          <div className="absolute left-0 right-0 top-[42px] z-50 max-h-56 overflow-y-auto rounded-xl border border-orange-200 bg-white p-1 shadow-[0_18px_45px_rgba(15,23,42,0.18)] dark:border-orange-300/[0.16] dark:bg-[#100b07] dark:shadow-[0_18px_45px_rgba(0,0,0,0.62)]">
+            {isLoading ? (
+              <div className="px-3 py-3 text-xs font-bold text-slate-500 dark:text-orange-200/60">
+                Loading {creditParty.toLowerCase()} ledger accounts...
+              </div>
+            ) : selectableAccounts.length === 0 ? (
+              <div className="px-3 py-3 text-xs font-bold text-slate-500 dark:text-orange-200/60">
+                No {creditParty.toLowerCase()} ledger account found.
+              </div>
+            ) : (
+              selectableAccounts.map((account) => {
+                const blocked = isBlocked(account);
+                const availableCredit = getAvailableCredit(account);
+                const disabled =
+                  blocked || availableCredit <= 0 || remainingAmount <= 0;
+                const enabledPosition = enabledAccounts.findIndex(
+                  (enabled) => enabled.id === account.id
+                );
+                const active = enabledPosition === activeIndex && !disabled;
+                const selected =
+                  pendingAccount?.id === account.id ||
+                  selectedCreditLedger?.accountId === account.id;
+                return (
+                  <button
+                    key={account.id}
+                    type="button"
+                    disabled={disabled}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onMouseEnter={() => {
+                      if (enabledPosition >= 0) setActiveIndex(enabledPosition);
+                    }}
+                    onClick={() => choosePendingAccount(account)}
+                    className={[
+                      "flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent",
+                      active
+                        ? "border-orange-400/25 bg-orange-500/[0.12] text-orange-950 dark:border-orange-300/20 dark:bg-orange-500/[0.16] dark:text-orange-50"
+                        : selected
+                          ? "border-orange-400/20 bg-orange-500/[0.08] text-orange-950 dark:border-orange-300/15 dark:bg-orange-500/[0.10] dark:text-orange-50"
+                          : "border-transparent text-orange-950/75 hover:bg-orange-500/[0.07] hover:text-orange-950 dark:text-orange-100/65 dark:hover:bg-orange-500/[0.08] dark:hover:text-orange-50",
+                    ].join(" ")}
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-black">
+                        {account.name}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] font-semibold opacity-65">
+                        {creditParty} · {account.status || "Active"}
+                        {account.phone ? ` · ${account.phone}` : ""}
+                        {blocked ? " · Disabled" : ""}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-xs font-black">
+                        Rs. {formatMoney(availableCredit)}
+                      </p>
+                      <p className="text-[10px] font-bold opacity-55">
+                        available
+                      </p>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        ) : null}
+      </div>
+      {error ? (
+        <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:border-rose-400/25 dark:bg-rose-500/10 dark:text-rose-100">
+          {error}
+        </p>
+      ) : null}
+      {pendingAccount ? (
+        <div className="mt-2 rounded-xl border border-orange-200 bg-white px-3 py-2 dark:border-orange-400/20 dark:bg-white/[0.035]">
+          <p className="text-xs font-black text-slate-950 dark:text-orange-50">
+            {pendingAccount.name}
+          </p>
+          <p className="mt-0.5 text-xs font-bold text-slate-500 dark:text-orange-200/70">
+            Ready to apply credit: Rs.{" "}
+            {formatMoney(
+              Math.min(
+                Math.max(remainingAmount, 0),
+                getAvailableCredit(pendingAccount)
+              )
+            )}
+          </p>
+        </div>
+      ) : selectedCreditLedger ? (
+        <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 dark:border-emerald-400/20 dark:bg-emerald-500/10">
+          <p className="text-xs font-black text-emerald-800 dark:text-emerald-100">
+            {selectedCreditLedger.accountName}
+          </p>
+          <p className="mt-0.5 text-xs font-bold text-emerald-700/80 dark:text-emerald-200/75">
+            Credit applied: Rs. {formatMoney(selectedCreditLedger.amount)}
+          </p>
+        </div>
+      ) : null}
+      <input
+        type="text"
+        value={creditNote}
+        onChange={(event) => setCreditNote?.(event.target.value)}
+        placeholder="Credit note..."
+        className="mt-2 h-8 w-full rounded-xl border border-orange-200 bg-white px-3 text-sm font-semibold text-slate-950 outline-none placeholder:text-slate-400 focus:border-orange-400 dark:border-orange-400/15 dark:bg-white/[0.035] dark:text-orange-50 dark:placeholder:text-orange-200/35 dark:focus:border-orange-300/45"
+      />
+      <button
+        type="button"
+        onClick={applyCredit}
+        disabled={!canApplyCredit}
+        className="mt-2 h-8 w-full rounded-xl bg-orange-500 text-sm font-black text-white transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-white/[0.05] dark:disabled:text-white/35"
+      >
+        {!pendingAccount
+          ? "Select valid ledger account first"
+          : remainingAmount <= 0
+            ? "No remaining amount"
+            : getAvailableCredit(pendingAccount) <= 0
+              ? "No available credit"
+              : "Set Remaining as Credit"}
+      </button>
+    </div>
+  );
+}
+function ConfirmPaymentModal({
+  grandTotal,
+  paidAmount,
+  onCancel,
+  onConfirm,
+  isSaving,
+}: {
+  grandTotal: number;
+  paidAmount: number;
+  onCancel: () => void;
+  onConfirm: () => void;
+  isSaving: boolean;
+}) {
+  return (
+    <div className="absolute inset-0 z-[10] flex items-center justify-center bg-slate-950/35 px-4 backdrop-blur-sm dark:bg-black/55">
+      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-4 text-slate-950 shadow-2xl shadow-slate-950/20 dark:border-white/[0.09] dark:bg-[#101722] dark:text-white dark:shadow-black/60">
+        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-600 dark:text-blue-300">
+          Confirm Payment
+        </p>
+        <h3 className="mt-1 text-lg font-black">Finalize this bill?</h3>
+        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm font-bold text-slate-800 dark:border-white/[0.07] dark:bg-white/[0.035] dark:text-slate-200">
+          <div className="flex justify-between">
+            <span className="text-slate-500 dark:text-slate-400">Grand Total</span>
+            <span>Rs. {formatMoney(grandTotal)}</span>
+          </div>
+          <div className="mt-1 flex justify-between">
+            <span className="text-slate-500 dark:text-slate-400">Paid</span>
+            <span>Rs. {formatMoney(paidAmount)}</span>
+          </div>
+        </div>
+        <p className="mt-3 text-[12px] font-semibold leading-5 text-slate-500 dark:text-slate-400">
+          This will create the final fiscal invoice, lock the order, and release the table.
+        </p>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isSaving}
+            className="h-10 rounded-xl border border-slate-200 bg-white text-sm font-black text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/[0.08] dark:bg-white/[0.045] dark:text-slate-200 dark:hover:bg-white/[0.07]"
+          >
+            Go Back
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={isSaving}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-black text-white transition hover:bg-blue-500 disabled:opacity-50"
+          >
+            {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <ReceiptText className="h-4 w-4" />}
+            Finalize
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+function ProvisionalPrintPanel({
+  printNumber,
+  error,
+  isPrinting,
+  onPrint,
+}: {
+  printNumber: string;
+  error: string;
+  isPrinting: boolean;
+  onPrint?: () => void;
+}) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/[0.07] dark:bg-white/[0.035]">
+      <h3 className="text-base font-black">Normal Bill Print</h3>
+      <p className="mt-1 text-sm font-semibold text-slate-500 dark:text-slate-400">
+        Print a normal/provisional bill before final payment.
+      </p>
+      <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50 px-3 py-3 dark:border-blue-500/20 dark:bg-blue-500/10">
+        <p className="text-[10px] font-black uppercase tracking-[0.16em] text-blue-600 dark:text-blue-300">
+          Last Print Count
+        </p>
+        <p className="mt-1 text-xl font-black">
+          {printNumber || "Not printed"}
+        </p>
+      </div>
+      {error ? (
+        <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700 dark:border-rose-400/20 dark:bg-rose-500/[0.08] dark:text-rose-100">
+          {error}
+        </div>
+      ) : null}
+      <button
+        type="button"
+        onClick={onPrint}
+        disabled={isPrinting}
+        className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-orange-600 text-sm font-black text-white transition hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {isPrinting ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <Printer className="h-4 w-4" />
+        )}
+        {isPrinting ? "Printing..." : "Print Normal Bill"}
+      </button>
+      <p className="mt-3 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
+        Shortcut: Ctrl + P
       </p>
     </div>
   );

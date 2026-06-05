@@ -333,7 +333,7 @@ export function LayoutObjectAddMenu({
                     onClick={() => setOpen(false)}
                     className="grid h-8 w-8 place-items-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-500 transition hover:bg-slate-100 hover:text-slate-950 dark:border-white/12 dark:bg-white/[0.08] dark:text-slate-300/80 dark:hover:bg-white/10 dark:hover:text-white"
                   >
-                    Ã—
+                    Ãƒâ€”
                   </button>
                 </div>
                 <div className="mt-3 grid grid-cols-5 gap-1 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-1 dark:border-white/12 dark:bg-black/40">
@@ -866,8 +866,9 @@ export function LayoutObjectPropertiesPanel({
   onDelete: (itemId: string) => void;
 }) {
   if (!item) return null;
+  const selectedItem = item;
   function update(patch: Partial<FloorLayoutItem>) {
-    onUpdate(item.id, patch);
+    onUpdate(selectedItem.id, patch);
   }
   return (
     <div className="space-y-2 pb-1">
@@ -1463,7 +1464,7 @@ function ObjectRotateGrip({
         onPointerDown(event);
       }}
       className="absolute left-1/2 top-full z-30 mt-2 grid h-7 w-7 -translate-x-1/2 cursor-grab place-items-center rounded-full border border-violet-300/70 bg-white text-violet-700 shadow-[0_8px_24px_rgba(126,34,206,0.24)] transition hover:bg-violet-600 hover:text-white active:cursor-grabbing dark:border-white/12 dark:bg-black/85 dark:text-white/80"
-      title="Drag to rotate. Hold Shift to snap 15Ã‚Â°."
+      title="Drag to rotate. Hold Shift to snap 15Ãƒâ€šÃ‚Â°."
     >
       <RotateCcw className="h-3.5 w-3.5" />
     </button>
@@ -2281,22 +2282,22 @@ function getLayoutObjectFontSize(
   return Math.round(clampLayoutPercent(Math.min(base, cap), 6, 13) * 10) / 10;
 }function getBlockIcon(type: LayoutBlock["blockType"], iconKey?: string) {
   const key = normalizeIconKey(iconKey);
-  if (key === "cash" || key === "ÃƒÂ°Ã…Â¸Ã¢â‚¬â„¢Ã‚Âµ") return Banknote;
-  if (key === "kitchen" || key === "ÃƒÂ°Ã…Â¸Ã‚ÂÃ‚Â³") return ChefHat;
-  if (key === "bar" || key === "ÃƒÂ°Ã…Â¸Ã‚ÂÃ‚Â·") return Wine;
-  if (key === "service" || key === "ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂºÃ…Â½ÃƒÂ¯Ã‚Â¸Ã‚Â") return Bell;
-  if (key === "entrance" || key === "ÃƒÂ°Ã…Â¸Ã…Â¡Ã‚Âª") return DoorOpen;
-  if (key === "exit" || key === "ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â€ÃƒÂ¯Ã‚Â¸Ã‚Â") return LogOut;
-  if (key === "washroom" || key === "ÃƒÂ°Ã…Â¸Ã…Â¡Ã‚Â»") return Bath;
-  if (key === "plant" || key === "tree" || key === "Ã°Å¸ÂªÂ´") return TreePine;
-  if (key === "pillar" || key === "ÃƒÂ¢Ã‚Â¬Ã‚Â¤") return CircleDot;
-  if (key === "dj" || key === "ÃƒÂ°Ã…Â¸Ã…Â½Ã‚Â§") return Music2;
-  if (key === "stage" || key === "ÃƒÂ°Ã…Â¸Ã…Â½Ã‚Â¤") return Mic2;
-  if (key === "speaker" || key === "ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂÃ…Â ") return Speaker;
-  if (key === "sofa" || key === "ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂºÃ¢â‚¬Â¹ÃƒÂ¯Ã‚Â¸Ã‚Â") return Armchair;
-  if (key === "receipt" || key === "ÃƒÂ°Ã…Â¸Ã‚Â§Ã‚Â¾") return ReceiptText;
-  if (key === "smoking" || key === "ÃƒÂ°Ã…Â¸Ã…Â¡Ã‚Â¬") return Cigarette;
-  if (key === "custom" || key === "ÃƒÂ¢Ã‚Â­Ã‚Â") return Star;
+  if (key === "cash" || key === "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢Ãƒâ€šÃ‚Âµ") return Banknote;
+  if (key === "kitchen" || key === "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸Ãƒâ€šÃ‚ÂÃƒâ€šÃ‚Â³") return ChefHat;
+  if (key === "bar" || key === "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸Ãƒâ€šÃ‚ÂÃƒâ€šÃ‚Â·") return Wine;
+  if (key === "service" || key === "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂºÃƒâ€¦Ã‚Â½ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¸Ãƒâ€šÃ‚Â") return Bell;
+  if (key === "entrance" || key === "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸Ãƒâ€¦Ã‚Â¡Ãƒâ€šÃ‚Âª") return DoorOpen;
+  if (key === "exit" || key === "ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬ÂÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¸Ãƒâ€šÃ‚Â") return LogOut;
+  if (key === "washroom" || key === "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸Ãƒâ€¦Ã‚Â¡Ãƒâ€šÃ‚Â»") return Bath;
+  if (key === "plant" || key === "tree" || key === "ÃƒÂ°Ã…Â¸Ã‚ÂªÃ‚Â´") return TreePine;
+  if (key === "pillar" || key === "ÃƒÆ’Ã‚Â¢Ãƒâ€šÃ‚Â¬Ãƒâ€šÃ‚Â¤") return CircleDot;
+  if (key === "dj" || key === "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸Ãƒâ€¦Ã‚Â½Ãƒâ€šÃ‚Â§") return Music2;
+  if (key === "stage" || key === "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸Ãƒâ€¦Ã‚Â½Ãƒâ€šÃ‚Â¤") return Mic2;
+  if (key === "speaker" || key === "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒâ€¦Ã‚Â ") return Speaker;
+  if (key === "sofa" || key === "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂºÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¹ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¸Ãƒâ€šÃ‚Â") return Armchair;
+  if (key === "receipt" || key === "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸Ãƒâ€šÃ‚Â§Ãƒâ€šÃ‚Â¾") return ReceiptText;
+  if (key === "smoking" || key === "ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸Ãƒâ€¦Ã‚Â¡Ãƒâ€šÃ‚Â¬") return Cigarette;
+  if (key === "custom" || key === "ÃƒÆ’Ã‚Â¢Ãƒâ€šÃ‚Â­Ãƒâ€šÃ‚Â") return Star;
   if (type === "kitchen") return ChefHat;
   if (type === "door") return DoorOpen;
   if (type === "bar") return Wine;

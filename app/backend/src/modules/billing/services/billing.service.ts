@@ -17,6 +17,18 @@ import { PrismaService } from '../../../database/prisma/prisma.service';
 @Injectable()
 export class BillingService {
   constructor(private readonly prisma: PrismaService) {}
+  private isFinalBillableOrderItemStatus(status: unknown): boolean {
+    const cleanStatus = String(status || '').toUpperCase();
+    return !(
+      cleanStatus.includes('PENDING') ||
+      cleanStatus.includes('DRAFT') ||
+      cleanStatus.includes('UNPLACED') ||
+      cleanStatus.includes('CANCEL') ||
+      cleanStatus.includes('VOID') ||
+      cleanStatus.includes('RETURN') ||
+      cleanStatus.includes('REFUND')
+    );
+  }
 
   async getOrderBillPreview(businessId: string, orderId: string) {
     const order = await this.prisma.order.findFirst({
@@ -61,45 +73,50 @@ export class BillingService {
     let taxableAmount = new Prisma.Decimal(0);
     let vatAmount = new Prisma.Decimal(0);
     let nonTaxableAmount = new Prisma.Decimal(0);
-
     const items = order.items.map((item) => {
-      const lineTotal = new Prisma.Decimal(item.totalPrice);
-      subtotal = subtotal.plus(lineTotal);
-
+      const lineTotal = new Prisma.Decimal(item.totalPrice).toDecimalPlaces(2);
+      const itemName = item.menuItem?.name ?? item.customName ?? 'Custom Item';
+      const categoryName =
+        item.menuItem?.category?.name ?? item.customCategoryName ?? 'Custom';
+      const departmentName =
+        item.menuItem?.department?.name ??
+        item.customDepartmentName ??
+        'Counter';
+      const ticketType =
+        item.menuItem?.department?.ticketType ??
+        item.customTicketType ??
+        'BILLING_ONLY';
+      // IRD-safe default: custom/manual items are treated as VAT-included.
+      const vatIncluded = item.menuItem?.vatIncluded ?? true;
       let itemTaxableAmount = new Prisma.Decimal(0);
       let itemVatAmount = new Prisma.Decimal(0);
       let itemNonTaxableAmount = new Prisma.Decimal(0);
-
-      if (item.menuItem.vatIncluded) {
-        itemTaxableAmount = lineTotal.div(vatDivisor);
-        itemVatAmount = lineTotal.minus(itemTaxableAmount);
-
-        taxableAmount = taxableAmount.plus(itemTaxableAmount);
-        vatAmount = vatAmount.plus(itemVatAmount);
-      } else {
-        itemNonTaxableAmount = lineTotal;
-        nonTaxableAmount = nonTaxableAmount.plus(itemNonTaxableAmount);
-      }
-
+      const taxableBaseLineTotal = vatIncluded
+        ? lineTotal.div(vatDivisor).toDecimalPlaces(2)
+        : lineTotal;
+      itemTaxableAmount = taxableBaseLineTotal;
+      itemVatAmount = taxableBaseLineTotal.times(vatRate).toDecimalPlaces(2);
+      taxableAmount = taxableAmount.plus(itemTaxableAmount);
+      vatAmount = vatAmount.plus(itemVatAmount);
+      subtotal = subtotal.plus(taxableBaseLineTotal);
       return {
         orderItemId: item.id,
         menuItemId: item.menuItemId,
-        name: item.menuItem.name,
-        category: item.menuItem.category.name,
-        department: item.menuItem.department.name,
-        ticketType: item.menuItem.department.ticketType,
+        name: itemName,
+        category: categoryName,
+        department: departmentName,
+        ticketType,
         quantity: item.quantity,
         unitPrice: this.toMoney(item.unitPrice),
         totalPrice: this.toMoney(item.totalPrice),
-        vatIncluded: item.menuItem.vatIncluded,
+        vatIncluded,
         taxableAmount: this.toMoney(itemTaxableAmount),
         vatAmount: this.toMoney(itemVatAmount),
         nonTaxableAmount: this.toMoney(itemNonTaxableAmount),
         note: item.note,
       };
     });
-
-    const grandTotal = subtotal;
+    const grandTotal = taxableAmount.plus(nonTaxableAmount).plus(vatAmount).toDecimalPlaces(2);
 
     return {
       order: {
@@ -119,7 +136,7 @@ export class BillingService {
       },
       tax: {
         vatRate: '13%',
-        vatMode: 'VAT_INCLUDED',
+        vatMode: 'MIXED_VAT_INCLUDED_AND_EXCLUDED',
       },
       items,
       totals: {
@@ -136,6 +153,206 @@ export class BillingService {
 
   private toMoney(value: Prisma.Decimal | number | string) {
   return new Prisma.Decimal(value).toFixed(2);
+}
+async getOrderProvisionalBillPreview(businessId: string, orderId: string) {
+  const order = await this.prisma.order.findFirst({
+    where: {
+      id: orderId,
+      businessId,
+    },
+    include: {
+      table: true,
+      items: {
+        include: {
+          menuItem: {
+            include: {
+              category: true,
+              department: true,
+            },
+          },
+        },
+        orderBy: {
+          createdAt: 'asc',
+        },
+      },
+      productionTickets: true,
+    },
+  });
+  if (!order) {
+    throw new NotFoundException('Order not found');
+  }
+  if (order.items.length === 0) {
+    throw new BadRequestException('Order has no items');
+  }
+  const isActiveBillItem = (item: any) => {
+    const status = String(item.status || '').toUpperCase();
+    return (
+      !status.includes('PENDING') &&
+      !status.includes('CANCEL') &&
+      !status.includes('VOID') &&
+      !status.includes('RETURN')
+    );
+  };
+  const activeItems = order.items.filter(isActiveBillItem);
+  if (activeItems.length === 0) {
+    throw new BadRequestException(
+      'Send order items first before printing provisional bill',
+    );
+  }
+  const vatRate = new Prisma.Decimal(0.13);
+  const vatDivisor = new Prisma.Decimal(1.13);
+  let subtotal = new Prisma.Decimal(0);
+  let taxableAmount = new Prisma.Decimal(0);
+  let vatAmount = new Prisma.Decimal(0);
+  let nonTaxableAmount = new Prisma.Decimal(0);
+  const items = activeItems.map((item) => {
+    const lineTotal = new Prisma.Decimal(item.totalPrice).toDecimalPlaces(2);
+    const itemName = item.menuItem?.name ?? item.customName ?? 'Custom Item';
+    const categoryName =
+      item.menuItem?.category?.name ?? item.customCategoryName ?? 'Custom';
+    const departmentName =
+      item.menuItem?.department?.name ??
+      item.customDepartmentName ??
+      'Counter';
+    const ticketType =
+      item.menuItem?.department?.ticketType ??
+      item.customTicketType ??
+      'BILLING_ONLY';
+    const vatIncluded = item.menuItem?.vatIncluded ?? true;
+    let itemTaxableAmount = new Prisma.Decimal(0);
+    let itemVatAmount = new Prisma.Decimal(0);
+    let itemNonTaxableAmount = new Prisma.Decimal(0);
+    const taxableBaseLineTotal = vatIncluded
+      ? lineTotal.div(vatDivisor).toDecimalPlaces(2)
+      : lineTotal;
+    itemTaxableAmount = taxableBaseLineTotal;
+    itemVatAmount = taxableBaseLineTotal.times(vatRate).toDecimalPlaces(2);
+    taxableAmount = taxableAmount.plus(itemTaxableAmount);
+    vatAmount = vatAmount.plus(itemVatAmount);
+    subtotal = subtotal.plus(taxableBaseLineTotal);
+    return {
+      orderItemId: item.id,
+      menuItemId: item.menuItemId,
+      name: itemName,
+      category: categoryName,
+      department: departmentName,
+      ticketType,
+      quantity: item.quantity,
+      unitPrice: this.toMoney(item.unitPrice),
+      totalPrice: this.toMoney(item.totalPrice),
+      vatIncluded,
+      taxableAmount: this.toMoney(itemTaxableAmount),
+      vatAmount: this.toMoney(itemVatAmount),
+      nonTaxableAmount: this.toMoney(itemNonTaxableAmount),
+      note: item.note,
+      sentAt: item.updatedAt ?? item.createdAt,
+    };
+  });
+  const grandTotal = taxableAmount.plus(nonTaxableAmount).plus(vatAmount).toDecimalPlaces(2);
+  return {
+    order: {
+      id: order.id,
+      orderNumber: order.orderNumber,
+      status: order.status,
+      table: order.table
+        ? {
+            id: order.table.id,
+            name: order.table.name,
+          }
+        : null,
+      customerName: order.customerName,
+      customerPhone: order.customerPhone,
+      createdAt: order.createdAt,
+      completedAt: null,
+    },
+    tax: {
+      vatRate: '13%',
+      vatMode: 'MIXED_VAT_INCLUDED_AND_EXCLUDED',
+    },
+    items,
+    totals: {
+      subtotal: this.toMoney(subtotal),
+      taxableAmount: this.toMoney(taxableAmount),
+      vatAmount: this.toMoney(vatAmount),
+      nonTaxableAmount: this.toMoney(nonTaxableAmount),
+      discountAmount: this.toMoney(0),
+      grandTotal: this.toMoney(grandTotal),
+    },
+    note: 'PROVISIONAL BILL ONLY. This is not a final tax invoice.',
+  };
+}
+async printProvisionalBill(
+  businessId: string,
+  userId: string,
+  orderId: string,
+) {
+  const order = await this.prisma.order.findFirst({
+    where: {
+      id: orderId,
+      businessId,
+    },
+    include: {
+      billPrintLogs: {
+        orderBy: {
+          printNumber: 'desc',
+        },
+        take: 1,
+      },
+    },
+  });
+  if (!order) {
+    throw new NotFoundException('Order not found');
+  }
+  if (order.status === OrderStatus.CANCELLED) {
+    throw new BadRequestException('Cancelled orders cannot be printed');
+  }
+  const billPreview = await this.getOrderProvisionalBillPreview(
+    businessId,
+    orderId,
+  );
+  const lastPrintNumber = order.billPrintLogs[0]?.printNumber ?? 0;
+  const nextPrintNumber = lastPrintNumber + 1;
+  const printLog = await this.prisma.billPrintLog.create({
+    data: {
+      businessId,
+      orderId,
+      printedByUserId: userId,
+      printNumber: nextPrintNumber,
+      note: 'Provisional thermal bill printed before final payment',
+    },
+    include: {
+      printedByUser: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+        },
+      },
+    },
+  });
+  await this.createAuditLog({
+    businessId,
+    userId,
+    action: AuditAction.REGULAR_BILL_PRINTED,
+    entityType: 'Order',
+    entityId: orderId,
+    description: `Provisional thermal bill printed for order ${order.orderNumber}`,
+    metadata: {
+      orderId,
+      printNumber: printLog.printNumber,
+      printedAt: printLog.printedAt.toISOString(),
+      billType: 'PROVISIONAL_BILL',
+    },
+  });
+  return {
+    billType: 'PROVISIONAL_BILL',
+    label: 'PROVISIONAL BILL - NOT TAX INVOICE',
+    printNumber: printLog.printNumber,
+    printedAt: printLog.printedAt,
+    printedBy: printLog.printedByUser,
+    ...billPreview,
+  };
 }
 async printRegularBill(
   businessId: string,
@@ -270,6 +487,7 @@ async createFinalTaxInvoiceInTransaction(
   businessId: string,
   userId: string,
   orderId: string,
+  options: { discountPercent?: number; discountAmount?: number } = {},
 ) {
   const existingInvoice = await tx.taxInvoice.findFirst({
     where: {
@@ -306,9 +524,12 @@ async createFinalTaxInvoiceInTransaction(
   if (!order) {
     throw new NotFoundException('Order not found');
   }
-  if (order.status !== OrderStatus.COMPLETED) {
+  if (
+    order.status !== OrderStatus.COMPLETED &&
+    order.status !== OrderStatus.BILLED
+  ) {
     throw new BadRequestException(
-      'Only completed orders can be converted to final tax invoice',
+      'Only billed/completed orders can be converted to final tax invoice',
     );
   }
   if (order.taxInvoice) {
@@ -319,15 +540,8 @@ async createFinalTaxInvoiceInTransaction(
   if (order.items.length === 0) {
     throw new BadRequestException('Order has no items');
   }
-  const unfinishedTickets = order.productionTickets.some(
-    (ticket) =>
-      ticket.status !== 'COMPLETED' && ticket.status !== 'CANCELLED',
-  );
-  if (unfinishedTickets) {
-    throw new BadRequestException(
-      'All production tickets must be completed before final invoice',
-    );
-  }
+  // Final invoice is allowed after KOT/BOT is placed.
+  // Production ticket completion is operational tracking only, not a fiscal invoice blocker.
   const activeFiscalYear = await tx.fiscalYear.findFirst({
     where: {
       businessId,
@@ -354,47 +568,105 @@ async createFinalTaxInvoiceInTransaction(
       'No active invoice sequence found. Please setup invoice sequence first.',
     );
   }
-  const vatDivisor = new Prisma.Decimal(1.13);
   const vatRate = new Prisma.Decimal(0.13);
+  const vatDivisor = new Prisma.Decimal(1.13);
   let subtotal = new Prisma.Decimal(0);
+  const activeBillItems = order.items.filter((item) => {
+    const status = String(item.status || '').toUpperCase();
+    return !(
+      status.includes('PENDING') ||
+      status.includes('DRAFT') ||
+      status.includes('UNPLACED') ||
+      status.includes('CANCEL') ||
+      status.includes('VOID') ||
+      status.includes('RETURN') ||
+      status.includes('REFUND')
+    );
+  });
+  if (activeBillItems.length === 0) {
+    throw new BadRequestException(
+      'Order has no billable placed items for final tax invoice',
+    );
+  }
+  const baseRows = activeBillItems.map((item) => {
+    const menuLineTotal = new Prisma.Decimal(item.totalPrice).toDecimalPlaces(2);
+    const vatIncluded = item.menuItem?.vatIncluded ?? true;
+    const taxableBaseLineTotal = vatIncluded
+      ? menuLineTotal.div(vatDivisor).toDecimalPlaces(2)
+      : menuLineTotal;
+    subtotal = subtotal.plus(taxableBaseLineTotal);
+    return {
+      item,
+      menuLineTotal,
+      taxableBaseLineTotal,
+      itemName: item.menuItem?.name ?? item.customName ?? 'Custom Item',
+      itemDescription:
+        item.menuItem?.description ??
+        item.customReason ??
+        item.note ??
+        undefined,
+      vatIncluded,
+    };
+  });
+  const finalSubtotal = subtotal.toDecimalPlaces(2);
+  const rawDiscountPercent = new Prisma.Decimal(
+    Number.isFinite(Number(options.discountPercent))
+      ? Number(options.discountPercent)
+      : 0,
+  );
+  const rawDiscountAmount = new Prisma.Decimal(
+    Number.isFinite(Number(options.discountAmount))
+      ? Number(options.discountAmount)
+      : 0,
+  );
+  const discountByPercent = rawDiscountPercent.greaterThan(0)
+    ? subtotal.times(rawDiscountPercent).div(100)
+    : new Prisma.Decimal(0);
+  const requestedDiscount = rawDiscountAmount.greaterThan(0)
+    ? rawDiscountAmount
+    : discountByPercent;
+  const discountAmount = Prisma.Decimal.min(
+    Prisma.Decimal.max(requestedDiscount, new Prisma.Decimal(0)),
+    subtotal,
+  ).toDecimalPlaces(2);
   let taxableAmount = new Prisma.Decimal(0);
   let vatAmount = new Prisma.Decimal(0);
   let nonTaxableAmount = new Prisma.Decimal(0);
-  const invoiceItems = order.items.map((item) => {
-    const lineTotal = new Prisma.Decimal(item.totalPrice);
-    subtotal = subtotal.plus(lineTotal);
-    let itemTaxableAmount = new Prisma.Decimal(0);
-    let itemVatAmount = new Prisma.Decimal(0);
-    let itemNonTaxableAmount = new Prisma.Decimal(0);
-    if (item.menuItem.vatIncluded) {
-      itemTaxableAmount = lineTotal.div(vatDivisor);
-      itemVatAmount = lineTotal.minus(itemTaxableAmount);
-      taxableAmount = taxableAmount.plus(itemTaxableAmount);
-      vatAmount = vatAmount.plus(itemVatAmount);
-    } else {
-      itemNonTaxableAmount = lineTotal;
-      nonTaxableAmount = nonTaxableAmount.plus(itemNonTaxableAmount);
-    }
+  const invoiceItems = baseRows.map((row) => {
+    const itemDiscount = subtotal.greaterThan(0)
+      ? discountAmount.times(row.taxableBaseLineTotal).div(subtotal)
+      : new Prisma.Decimal(0);
+    const discountedTaxableLineTotal = row.taxableBaseLineTotal
+      .minus(itemDiscount)
+      .toDecimalPlaces(2);
+    const itemTaxableAmount = discountedTaxableLineTotal;
+    const itemVatAmount = discountedTaxableLineTotal
+      .times(vatRate)
+      .toDecimalPlaces(2);
+    const itemNonTaxableAmount = new Prisma.Decimal(0);
+    taxableAmount = taxableAmount.plus(itemTaxableAmount);
+    vatAmount = vatAmount.plus(itemVatAmount);
     return {
-      orderItemId: item.id,
-      menuItemId: item.menuItemId,
-      itemName: item.menuItem.name,
-      itemDescription: item.menuItem.description,
-      quantity: item.quantity,
-      unitPrice: new Prisma.Decimal(item.unitPrice),
-      totalPrice: lineTotal,
-      vatIncluded: item.menuItem.vatIncluded,
+      orderItemId: row.item.id,
+      menuItemId: row.item.menuItemId,
+      itemName: row.itemName,
+      itemDescription: row.itemDescription,
+      quantity: row.item.quantity,
+      unitPrice: new Prisma.Decimal(row.item.unitPrice),
+      totalPrice: row.menuLineTotal,
+      vatIncluded: row.vatIncluded,
       taxableAmount: itemTaxableAmount.toDecimalPlaces(2),
       nonTaxableAmount: itemNonTaxableAmount.toDecimalPlaces(2),
       vatAmount: itemVatAmount.toDecimalPlaces(2),
     };
   });
-  const finalSubtotal = subtotal.toDecimalPlaces(2);
   const finalTaxableAmount = taxableAmount.toDecimalPlaces(2);
   const finalVatAmount = vatAmount.toDecimalPlaces(2);
   const finalNonTaxableAmount = nonTaxableAmount.toDecimalPlaces(2);
-  const discountAmount = new Prisma.Decimal(0);
-  const grandTotal = subtotal.toDecimalPlaces(2);
+  const grandTotal = finalTaxableAmount
+    .plus(finalNonTaxableAmount)
+    .plus(finalVatAmount)
+    .toDecimalPlaces(2);
   const sequence = await tx.invoiceSequence.update({
     where: {
       id: activeSequence.id,

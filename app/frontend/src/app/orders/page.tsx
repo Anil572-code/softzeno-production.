@@ -803,7 +803,7 @@ export default function POSPage() {
     setTables((ts) => ts.map((t) => t.id === targetTable.id ? { ...t, status: "Occupied", activeOrder: movedSlot.orderNumber, amount: getItemsTotal(movedSlot.placedItems) || undefined, lastOrderAtISO: getCurrentISO(), reservation: undefined } : t));
     setTableOrderItems((c) => ({ ...c, [targetTable.id]: movedSlot.placedItems }));
     setDineInOrder(movedSlot); setOrderType("Dine In");
-    addAdminLog("Transfer confirmed", `${sourceNumber} from ${sourceLabel} → ${targetTable.name} • ${getTransferItemsDescription(transferItems)}`);
+    addAdminLog("Transfer confirmed", `${sourceNumber} from ${sourceLabel} ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ ${targetTable.name} ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ ${getTransferItemsDescription(transferItems)}`);
     closeOrderAction();
   }
 
@@ -820,7 +820,7 @@ export default function POSPage() {
     if (destination === "Takeaway") { setTakeawayOrders((os) => { const exists = os.some((o) => o.slotNo === slotNo); return exists ? os.map((o) => o.slotNo === slotNo ? movedSlot : o) : [...os, movedSlot]; }); setActiveTakeawaySlot(slotNo); }
     else { setDeliveryOrders((os) => { const exists = os.some((o) => o.slotNo === slotNo); return exists ? os.map((o) => o.slotNo === slotNo ? movedSlot : o) : [...os, movedSlot]; }); setActiveDeliverySlot(slotNo); }
     setOrderType(destination);
-    addAdminLog("Transfer confirmed", `${sourceNumber} from ${sourceLabel} → ${destination} Order-${slotNo} • ${getTransferItemsDescription(transferItems)}`);
+    addAdminLog("Transfer confirmed", `${sourceNumber} from ${sourceLabel} ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ ${destination} Order-${slotNo} ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ ${getTransferItemsDescription(transferItems)}`);
     closeOrderAction();
   }
 
@@ -846,7 +846,7 @@ export default function POSPage() {
     if (transferItems.length === 0) return;
     const sourceType = orderType; const sourceSlotNo = getSourceSlotNo(); const sourceTable = selectedTable; const sourceNumber = activeOrderSlot.orderNumber; const sourceLabel = getSourceLabel();
     if (sourceType === destination && sourceSlotNo === slotNo) return;
-    const updater = (o: OrderSlot): OrderSlot => ({ ...o, kotStatus: o.placedItems.length + transferItems.length > 0 ? "Sent to Kitchen" as KotStatus : o.kotStatus, placedItems: [...o.placedItems, ...transferItems], takeawayNote: destination === "Takeaway" ? [o.takeawayNote, `Merged from ${sourceLabel}`].filter(Boolean).join(" • ") : o.takeawayNote, deliveryNote: destination === "Delivery" ? [o.deliveryNote, `Merged from ${sourceLabel}`].filter(Boolean).join(" • ") : o.deliveryNote });
+    const updater = (o: OrderSlot): OrderSlot => ({ ...o, kotStatus: o.placedItems.length + transferItems.length > 0 ? "Sent to Kitchen" as KotStatus : o.kotStatus, placedItems: [...o.placedItems, ...transferItems], takeawayNote: destination === "Takeaway" ? [o.takeawayNote, `Merged from ${sourceLabel}`].filter(Boolean).join(" ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ ") : o.takeawayNote, deliveryNote: destination === "Delivery" ? [o.deliveryNote, `Merged from ${sourceLabel}`].filter(Boolean).join(" ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ ") : o.deliveryNote });
     applySourceAfterTransfer(sourceType, sourceSlotNo, sourceTable, remainingItems);
     if (destination === "Takeaway") { setTakeawayOrders((os) => os.map((o) => o.slotNo === slotNo ? updater(o) : o)); setActiveTakeawaySlot(slotNo); }
     else { setDeliveryOrders((os) => os.map((o) => o.slotNo === slotNo ? updater(o) : o)); setActiveDeliverySlot(slotNo); }
@@ -872,7 +872,7 @@ export default function POSPage() {
   }
 
   function getSensitiveOrderSummary() {
-    return [`Order: ${orderNumber}`, `Type: ${orderType}`, `Location: ${getOrderLabel()}`, `Unsent: ${unplacedItems.length}`, `Placed: ${placedItems.length}`].join(" • ");
+    return [`Order: ${orderNumber}`, `Type: ${orderType}`, `Location: ${getOrderLabel()}`, `Unsent: ${unplacedItems.length}`, `Placed: ${placedItems.length}`].join(" ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ ");
   }
 
   function requestClearOrderConfirmation() { setIsClearOrderConfirmOpen(true); }
@@ -915,7 +915,7 @@ export default function POSPage() {
       setTables((ts) => ts.map((t) => t.id === selectedTable.id ? { ...t, status: "Occupied", activeOrder: t.activeOrder || activeOrderNo, amount: updatedPlacedTotal, lastOrderAtISO: placedAtISO } : t));
       setSelectedTable((c) => c ? { ...c, status: "Occupied", activeOrder: c.activeOrder || activeOrderNo, amount: updatedPlacedTotal, lastOrderAtISO: placedAtISO } : c);
     }
-    addAdminLog("KOT sent", `${getOrderLabel()} — ${kotNo} sent with ${newPlacedItems.length} item type(s).`);
+    addAdminLog("KOT sent", `${getOrderLabel()} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â ${kotNo} sent with ${newPlacedItems.length} item type(s).`);
     setIsKotConfirmOpen(false);
   }
 
@@ -974,7 +974,7 @@ export default function POSPage() {
   function completeBilling() {
     if (!canOpenBilling || paymentInvalid) return;
     const paymentText = getPaymentBreakdownText(paymentEntries, creditEntry);
-    addAdminLog(creditEntry?.confirmed ? "Payment with credit" : "Payment completed", `${getOrderLabel()} — Rs. ${formatMoney(grandTotal)} • ${paymentText}`);
+    addAdminLog(creditEntry?.confirmed ? "Payment with credit" : "Payment completed", `${getOrderLabel()} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Rs. ${formatMoney(grandTotal)} ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ ${paymentText}`);
     openReceiptPrintWindow();
     if (selectedTable) {
       setTableOrderItems((c) => { const u = { ...c }; delete u[selectedTable.id]; return u; });
@@ -995,7 +995,7 @@ export default function POSPage() {
     const receiptItems = mergePlacedItems(placedItems);
     const itemRows = receiptItems.map((item) => `<tr><td><strong>${item.name}</strong></td><td style="text-align:center;">${item.quantity}</td><td style="text-align:right;">${formatMoney(item.amount)}</td></tr>`).join("");
     const paymentRows = paymentEntries.map((p) => { if (p.mode === "Cash") return `<div class="row"><span>Cash</span><strong>Rs. ${formatMoney(p.amount)}</strong></div>${p.receivedAmount ? `<div class="row"><span>Received</span><strong>Rs. ${formatMoney(p.receivedAmount)}</strong></div>` : ""}${p.changeReturn ? `<div class="row"><span>Change</span><strong>Rs. ${formatMoney(p.changeReturn)}</strong></div>` : ""}`; return `<div class="row"><span>${p.mode}</span><strong>Rs. ${formatMoney(p.amount)}</strong></div>`; }).join("");
-    const creditInfo = creditEntry?.confirmed ? `<div class="row"><span>Credit</span><strong>Rs. ${formatMoney(creditEntry.amount)}</strong></div><p>Credit For: ${creditEntry.creditFor} — ${creditEntry.creditHolder}</p>` : "";
+    const creditInfo = creditEntry?.confirmed ? `<div class="row"><span>Credit</span><strong>Rs. ${formatMoney(creditEntry.amount)}</strong></div><p>Credit For: ${creditEntry.creditFor} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â ${creditEntry.creditHolder}</p>` : "";
     printWindow.document.write(`<!DOCTYPE html><html><head><title>Receipt</title><style>@page{size:80mm auto;margin:4mm}body{width:72mm;margin:0 auto;font-family:Arial,sans-serif;color:#000;font-size:12px}.center{text-align:center}.title{font-size:16px;font-weight:800;margin-bottom:2px}.muted{color:#555;font-size:11px}.line{border-top:1px dashed #000;margin:10px 0}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:11px;padding-bottom:5px}td{padding:5px 0;vertical-align:top}.row{display:flex;justify-content:space-between;margin:5px 0}.grand{font-size:15px;font-weight:800}.footer{text-align:center;margin-top:14px;font-size:11px}</style></head><body><div class="center"><div class="title">Softzeno Demo Restaurant</div><div class="muted">Bharatpur, Chitwan, Nepal</div></div><div class="line"></div><p><strong>Bill No:</strong> ${orderNumber}</p><p><strong>Order:</strong> ${getOrderLabel()}</p><p><strong>Date:</strong> ${formatDateTime()}</p><div class="line"></div><table><thead><tr><th>Item</th><th style="text-align:center;">Qty</th><th style="text-align:right;">Amt</th></tr></thead><tbody>${itemRows}</tbody></table><div class="line"></div><div class="row"><span>Subtotal</span><strong>Rs. ${formatMoney(subtotal)}</strong></div><div class="row"><span>Discount ${effectiveDiscountPercent}%</span><strong>- Rs. ${formatMoney(discountAmount)}</strong></div><div class="row"><span>VAT 13%</span><strong>Rs. ${formatMoney(vat)}</strong></div><div class="line"></div><div class="row grand"><span>Grand Total</span><span>Rs. ${formatMoney(grandTotal)}</span></div><div class="line"></div>${paymentRows}${creditInfo}<div class="footer">Thank you!<br/>Powered by Softzeno POS</div><script>window.onload=function(){window.print()}<\/script></body></html>`);
     printWindow.document.close();
   }
@@ -1058,11 +1058,16 @@ export default function POSPage() {
                         emerald: { active: "border-emerald-500/30 bg-emerald-500/10", icon: "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10", text: "text-emerald-600 dark:text-emerald-400", val: "text-emerald-700 dark:text-emerald-300" },
                         amber: { active: "border-amber-500/30 bg-amber-500/10", icon: "text-amber-600 dark:text-amber-400 bg-amber-500/10", text: "text-amber-600 dark:text-amber-400", val: "text-amber-700 dark:text-amber-300" },
                         red: { active: "border-red-500/30 bg-red-500/10", icon: "text-red-600 dark:text-red-400 bg-red-500/10", text: "text-red-600 dark:text-red-400", val: "text-red-700 dark:text-red-300" },
-                      }[color];
+                      }[color] ?? {
+                        active: "border-slate-300 bg-slate-50 dark:border-white/[0.10] dark:bg-white/[0.04]",
+                        icon: "text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/[0.06]",
+                        text: "text-slate-600 dark:text-slate-300",
+                        val: "text-slate-900 dark:text-white",
+                      };
                       return (
                         <button key={tag} onClick={() => setTableFilter(tag)}
                           className={`rounded-2xl border p-4 text-left transition-all duration-200 active:scale-[0.98] ${isActive ? colorMap.active : "border-slate-200 dark:border-white/[0.07] bg-white dark:bg-white/[0.04] hover:border-slate-300 dark:hover:border-white/10"}`}>
-                          <div className={`inline-flex h-9 w-9 items-center justify-center rounded-xl ${colorMap.icon}`}>{icon}</div>
+                          <div className={`inline-flex h-9 w-9 items-center justify-center rounded-xl ${(colorMap?.icon ?? "")}`}>{icon}</div>
                           <p className="mt-3 text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
                           <p className={`mt-0.5 text-2xl font-bold ${isActive ? colorMap.val : "text-slate-900 dark:text-white"}`}>{value}</p>
                         </button>
@@ -1123,11 +1128,11 @@ export default function POSPage() {
                                     className="group flex w-full items-center justify-between gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-white/[0.04] active:scale-[0.99]">
                                     <div className="min-w-0">
                                       <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{product.name}</p>
-                                      <p className="text-xs text-slate-400 dark:text-slate-500">{product.category} · {product.tag}</p>
+                                      <p className="text-xs text-slate-400 dark:text-slate-500">{product.category} Ãƒâ€šÃ‚Â· {product.tag}</p>
                                     </div>
                                     <div className="shrink-0 text-right">
                                       <p className="text-sm font-bold text-slate-900 dark:text-white">Rs. {formatMoney(product.price)}</p>
-                                      <p className="text-xs text-blue-500 dark:text-blue-400">Add →</p>
+                                      <p className="text-xs text-blue-500 dark:text-blue-400">Add ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢</p>
                                     </div>
                                   </button>
                                 ))}
@@ -1175,7 +1180,7 @@ export default function POSPage() {
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-blue-500 dark:text-blue-400">Current Order</p>
-                    <h2 className="mt-0.5 truncate text-lg font-bold">{orderType === "Dine In" ? (selectedTable ? `${selectedTable.name} · #${orderNumber}` : "Select table") : `${orderType} · #${orderNumber}`}</h2>
+                    <h2 className="mt-0.5 truncate text-lg font-bold">{orderType === "Dine In" ? (selectedTable ? `${selectedTable.name} Ãƒâ€šÃ‚Â· #${orderNumber}` : "Select table") : `${orderType} Ãƒâ€šÃ‚Â· #${orderNumber}`}</h2>
                   </div>
                   <button onClick={() => setIsMobileOrderOpen(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-white/[0.07] bg-slate-50 dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.07]"><X className="h-4 w-4" /></button>
                 </div>
@@ -1232,7 +1237,7 @@ export default function POSPage() {
   );
 }
 
-// ─── Sub-components ───────────────────────────────────────────────────────────
+// ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ Sub-components ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
 
 function ActiveOrderHeader({ orderType, selectedTable, orderNumber, orderLabel, onSwitchOrderType, onResetOrder, onChangeTable, canChangeTable, onTransferOrder, canTransferOrder }: { orderType: OrderType; selectedTable: RestaurantTable | null; orderNumber: string; orderLabel: string; onSwitchOrderType: (t: OrderType) => void; onResetOrder: () => void; onChangeTable: () => void; canChangeTable: boolean; onTransferOrder: () => void; canTransferOrder: boolean }) {
   return (
@@ -1241,7 +1246,7 @@ function ActiveOrderHeader({ orderType, selectedTable, orderNumber, orderLabel, 
         <div className="min-w-0">
           <p className="text-xs font-semibold text-blue-500 dark:text-blue-400">{orderLabel}</p>
           <h2 className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{orderType === "Dine In" ? `${selectedTable?.name} Order` : `${orderType} Order`}</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">{orderType === "Dine In" ? `${selectedTable?.area} · ${selectedTable?.seats} seats · #${orderNumber}` : `Order #${orderNumber}`}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{orderType === "Dine In" ? `${selectedTable?.area} Ãƒâ€šÃ‚Â· ${selectedTable?.seats} seats Ãƒâ€šÃ‚Â· #${orderNumber}` : `Order #${orderNumber}`}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {orderType === "Dine In" && selectedTable && (
@@ -1271,12 +1276,12 @@ function OrderTypeDetailsCard({ orderType, selectedTable, takeawayCustomerName, 
           <div>
             <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Dine-in Details</p>
             <h3 className="mt-1 font-semibold text-slate-900 dark:text-white">{selectedTable?.name ?? "No table selected"}</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{selectedTable ? `${selectedTable.area} · ${selectedTable.seats} seats` : "Select a table to start."}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{selectedTable ? `${selectedTable.area} Ãƒâ€šÃ‚Â· ${selectedTable.seats} seats` : "Select a table to start."}</p>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:min-w-[220px]">
             <div className="rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-100 dark:border-white/[0.05] px-3 py-2">
               <p className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">Status</p>
-              <p className="mt-0.5 text-sm font-semibold text-slate-700 dark:text-slate-200">{selectedTable?.status ?? "—"}</p>
+              <p className="mt-0.5 text-sm font-semibold text-slate-700 dark:text-slate-200">{selectedTable?.status ?? "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â"}</p>
             </div>
             <div className="rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-100 dark:border-white/[0.05] px-3 py-2">
               <p className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">Last Order</p>
@@ -1387,7 +1392,7 @@ function TableCard({ table, onStartOrder, onReserve, onEditReservation, onCancel
           </div>
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">{table.name}</h3>
-            <p className="text-xs text-slate-400 dark:text-slate-500 truncate">{table.area} · {table.seats} seats</p>
+            <p className="text-xs text-slate-400 dark:text-slate-500 truncate">{table.area} Ãƒâ€šÃ‚Â· {table.seats} seats</p>
           </div>
         </div>
         <span className={`shrink-0 rounded-lg px-2 py-1 text-xs font-semibold ${cfg.badge}`}>{resolvedStatus}</span>
@@ -1410,7 +1415,7 @@ function TableCard({ table, onStartOrder, onReserve, onEditReservation, onCancel
         ) : isReserved && table.reservation ? (
           <div>
             <p className="text-xs font-semibold text-slate-900 dark:text-white">{table.reservation.customerName}</p>
-            <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">{table.reservation.reservationTime} · {table.reservation.guests} guests</p>
+            <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">{table.reservation.reservationTime} Ãƒâ€šÃ‚Â· {table.reservation.guests} guests</p>
             <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">{table.reservation.phone}</p>
           </div>
         ) : (
@@ -1474,9 +1479,9 @@ function PlacedOrderList({ placedItems }: { placedItems: OrderItem[] }) {
                 <div key={`${item.id}-${item.kotNo}-${index}`} className="grid gap-2 px-4 py-3 text-sm sm:grid-cols-[1fr_60px_80px_100px_120px_110px] sm:items-center hover:bg-slate-50 dark:hover:bg-white/[0.02] transition-colors">
                   <div>
                     <p className="font-medium text-slate-900 dark:text-white truncate">{item.name}</p>
-                    <p className="text-xs text-slate-400 dark:text-slate-500 sm:hidden">{item.quantity}× Rs. {formatMoney(item.price)} · {formatTimeAgo(item.placedAtISO)}</p>
+                    <p className="text-xs text-slate-400 dark:text-slate-500 sm:hidden">{item.quantity}ÃƒÆ’Ã¢â‚¬â€ Rs. {formatMoney(item.price)} Ãƒâ€šÃ‚Â· {formatTimeAgo(item.placedAtISO)}</p>
                   </div>
-                  <p className="hidden text-slate-700 dark:text-slate-200 sm:block">×{item.quantity}</p>
+                  <p className="hidden text-slate-700 dark:text-slate-200 sm:block">ÃƒÆ’Ã¢â‚¬â€{item.quantity}</p>
                   <p className="hidden text-slate-500 dark:text-slate-400 sm:block">Rs. {formatMoney(item.price)}</p>
                   <p className="hidden font-semibold text-slate-900 dark:text-white sm:block">Rs. {formatMoney(item.price * item.quantity)}</p>
                   <p className={`hidden text-xs font-medium sm:block ${managerRequired ? "text-amber-600 dark:text-amber-400" : "text-slate-500 dark:text-slate-400"}`}>{formatTimeAgo(item.placedAtISO)}</p>
@@ -1571,7 +1576,7 @@ function MobileCurrentOrderPanel(props: React.ComponentProps<typeof CurrentOrder
               <div key={`${item.id}-${item.kotNo}-${index}`} className="flex items-center justify-between gap-3 rounded-lg bg-white dark:bg-white/[0.04] px-3 py-2.5">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{item.name}</p>
-                  <p className="text-xs text-slate-400">×{item.quantity} · {formatTimeAgo(item.placedAtISO)}</p>
+                  <p className="text-xs text-slate-400">ÃƒÆ’Ã¢â‚¬â€{item.quantity} Ãƒâ€šÃ‚Â· {formatTimeAgo(item.placedAtISO)}</p>
                 </div>
                 <p className="text-sm font-semibold text-slate-900 dark:text-white shrink-0">Rs. {formatMoney(item.price * item.quantity)}</p>
               </div>
@@ -1593,7 +1598,7 @@ function EmptyState({ icon, title, text }: { icon: ReactNode; title: string; tex
   );
 }
 
-// ─── Modal Components ─────────────────────────────────────────────────────────
+// ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ Modal Components ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
 
 function Modal({ children, zIndex = "z-[100]", maxWidth = "max-w-md", borderColor = "border-slate-200 dark:border-white/[0.07]", onClose }: { children: ReactNode; zIndex?: string; maxWidth?: string; borderColor?: string; onClose: () => void }) {
   return (
@@ -1683,7 +1688,7 @@ function KotFinalConfirmationModal({ unplacedItems, totalAmount, onClose, onConf
       <div className="min-h-0 flex-1 overflow-y-auto p-5 space-y-2">
         {unplacedItems.map((item) => (
           <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 dark:bg-white/[0.03] px-4 py-3">
-            <div><p className="text-sm font-semibold truncate">{item.name}</p><p className="text-xs text-slate-400">×{item.quantity} · Rs. {formatMoney(item.price)}</p></div>
+            <div><p className="text-sm font-semibold truncate">{item.name}</p><p className="text-xs text-slate-400">ÃƒÆ’Ã¢â‚¬â€{item.quantity} Ãƒâ€šÃ‚Â· Rs. {formatMoney(item.price)}</p></div>
             <p className="text-sm font-bold shrink-0">Rs. {formatMoney(item.quantity * item.price)}</p>
           </div>
         ))}
@@ -1732,7 +1737,7 @@ function CancelPlacedItemsModal({ placedItems, cancelQuantities, changeCancelQua
             const managerRequired = isOlderThanOneHour(item.placedAtISO);
             return (
               <div key={`${item.id}-${item.kotNo}-${index}`} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 dark:border-white/[0.05] bg-slate-50 dark:bg-white/[0.03] p-3">
-                <div><p className="text-sm font-semibold">{item.name}</p><p className="text-xs text-slate-400">Available: {item.quantity} · {formatTimeAgo(item.placedAtISO)}</p><p className={`text-xs font-medium ${managerRequired ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`}>{managerRequired ? "Manager required" : "Staff allowed"}</p></div>
+                <div><p className="text-sm font-semibold">{item.name}</p><p className="text-xs text-slate-400">Available: {item.quantity} Ãƒâ€šÃ‚Â· {formatTimeAgo(item.placedAtISO)}</p><p className={`text-xs font-medium ${managerRequired ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`}>{managerRequired ? "Manager required" : "Staff allowed"}</p></div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button onClick={() => changeCancelQuantity(item.id, "down")} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-white/[0.07] bg-white dark:bg-white/[0.05] hover:bg-slate-50 transition-colors"><Minus className="h-3.5 w-3.5" /></button>
                   <span className="w-6 text-center text-sm font-bold">{cancelQuantities[item.id] ?? 0}</span>
@@ -1768,7 +1773,7 @@ function ReserveTableModal({ table, customerName, setCustomerName, phone, setPho
   const canSave = customerName.trim() !== "" && phone.trim() !== "" && reservationHour !== "" && reservationMinute !== "";
   return (
     <Modal zIndex="z-[105]" maxWidth="max-w-2xl" onClose={onClose} borderColor="border-amber-200 dark:border-amber-500/20">
-      <ModalHeader label={table.reservation ? "Edit Reservation" : "Reserve Table"} title={table.name} subtitle={`${table.area} · ${table.seats} seats`} onClose={onClose} labelColor="text-amber-600 dark:text-amber-400" />
+      <ModalHeader label={table.reservation ? "Edit Reservation" : "Reserve Table"} title={table.name} subtitle={`${table.area} Ãƒâ€šÃ‚Â· ${table.seats} seats`} onClose={onClose} labelColor="text-amber-600 dark:text-amber-400" />
       <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto p-5 space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2"><FieldInput label="Customer Name" value={customerName} onChange={setCustomerName} placeholder="Suman Thapa" /></div>
@@ -1833,7 +1838,7 @@ function ReservationCancelConfirmationModal({ table, reason, setReason, onClose,
     <Modal zIndex="z-[125]" onClose={onClose} borderColor="border-red-200 dark:border-red-500/20">
       <div className="p-5 space-y-4">
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 dark:bg-red-500/10"><AlertTriangle className="h-6 w-6 text-red-500 dark:text-red-400" /></div>
-        <div><h3 className="text-xl font-bold">Cancel Reservation?</h3><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{table.name}{table.reservation?.customerName ? ` — ${table.reservation.customerName}` : ""}{table.reservation?.reservationTime ? ` at ${table.reservation.reservationTime}` : ""}</p></div>
+        <div><h3 className="text-xl font-bold">Cancel Reservation?</h3><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{table.name}{table.reservation?.customerName ? ` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â ${table.reservation.customerName}` : ""}{table.reservation?.reservationTime ? ` at ${table.reservation.reservationTime}` : ""}</p></div>
         <div>
           <label className="mb-1.5 block text-xs font-medium text-slate-500">Cancellation Reason</label>
           <input value={reason} onChange={(e) => setReason(e.target.value)} type="text" placeholder="Customer cancelled" className="w-full rounded-xl border border-slate-200 dark:border-white/[0.07] bg-white dark:bg-white/[0.04] px-3 py-2.5 text-sm outline-none text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-red-400 transition-colors" />
@@ -1848,10 +1853,10 @@ function TableOrderDetailsModal({ table, items, onClose, onContinue }: { table: 
   const total = getItemsTotal(items);
   return (
     <Modal zIndex="z-[115]" maxWidth="max-w-3xl" onClose={onClose}>
-      <ModalHeader label="Order Details" title={table.name} subtitle={`${table.activeOrder ?? "Active Order"} · Last order ${formatTimeAgo(table.lastOrderAtISO)}`} onClose={onClose} />
+      <ModalHeader label="Order Details" title={table.name} subtitle={`${table.activeOrder ?? "Active Order"} Ãƒâ€šÃ‚Â· Last order ${formatTimeAgo(table.lastOrderAtISO)}`} onClose={onClose} />
       <div className="p-5 space-y-4 min-h-0 flex-1 overflow-y-auto">
         <div className="grid grid-cols-3 gap-3">
-          {[["Guests", String(table.guests ?? "—")], ["Running Total", `Rs. ${formatMoney(table.amount || total)}`], ["Order Lines", String(items.length)]].map(([l, v]) => (
+          {[["Guests", String(table.guests ?? "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â")], ["Running Total", `Rs. ${formatMoney(table.amount || total)}`], ["Order Lines", String(items.length)]].map(([l, v]) => (
             <div key={l} className="rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-100 dark:border-white/[0.05] p-3"><p className="text-[10px] font-medium uppercase tracking-wider text-slate-400">{l}</p><p className="mt-1 text-base font-bold text-slate-900 dark:text-white">{v}</p></div>
           ))}
         </div>
@@ -1863,7 +1868,7 @@ function TableOrderDetailsModal({ table, items, onClose, onContinue }: { table: 
             {items.map((item, index) => (
               <div key={`${item.id}-${index}`} className="grid gap-2 px-4 py-3 text-sm sm:grid-cols-[1fr_60px_90px_110px] sm:items-center">
                 <p className="font-medium text-slate-900 dark:text-white">{item.name}</p>
-                <p className="hidden text-slate-600 dark:text-slate-300 sm:block">×{item.quantity}</p>
+                <p className="hidden text-slate-600 dark:text-slate-300 sm:block">ÃƒÆ’Ã¢â‚¬â€{item.quantity}</p>
                 <p className="hidden font-semibold sm:block">Rs. {formatMoney(item.price * item.quantity)}</p>
                 <p className="text-xs font-medium text-blue-500 dark:text-blue-400">{formatTimeAgo(item.placedAtISO)}</p>
               </div>
@@ -1894,7 +1899,7 @@ function PaymentConfirmationModal({ action, grandTotal, orderLabel, paymentEntri
                 <span className="font-semibold text-slate-900 dark:text-white">Rs. {formatMoney(e.amount)}</span>
               </div>
             ))}
-            {creditEntry?.confirmed && <div className="flex items-center justify-between text-sm"><span className="text-amber-600 dark:text-amber-400">Credit — {creditEntry.creditHolder}</span><span className="font-semibold">Rs. {formatMoney(creditEntry.amount)}</span></div>}
+            {creditEntry?.confirmed && <div className="flex items-center justify-between text-sm"><span className="text-amber-600 dark:text-amber-400">Credit ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â {creditEntry.creditHolder}</span><span className="font-semibold">Rs. {formatMoney(creditEntry.amount)}</span></div>}
             {totalChangeReturn > 0 && <div className="flex items-center justify-between text-sm"><span className="text-blue-500">Change Return</span><span className="font-semibold">Rs. {formatMoney(totalChangeReturn)}</span></div>}
           </div>
         </div>
@@ -1937,7 +1942,7 @@ function BillingPortal({ orderLabel, orderNumber, placedItems, subtotal, taxable
             <div>
               <p className="text-xs font-semibold text-blue-500 dark:text-blue-400 uppercase tracking-wider">Payment Portal</p>
               <h2 className="mt-1 text-2xl font-bold">Billing</h2>
-              <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{orderLabel} · #{orderNumber} · {formatDateTime()}</p>
+              <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{orderLabel} Ãƒâ€šÃ‚Â· #{orderNumber} Ãƒâ€šÃ‚Â· {formatDateTime()}</p>
             </div>
             <button onClick={onClose} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-white/[0.07] bg-slate-50 dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.07] transition-colors"><X className="h-4 w-4" /></button>
           </div>
@@ -1952,7 +1957,7 @@ function BillingPortal({ orderLabel, orderNumber, placedItems, subtotal, taxable
                 <div className="overflow-hidden rounded-xl border border-slate-100 dark:border-white/[0.05]">
                   {mergedItems.map((item) => (
                     <div key={item.key} className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-white/[0.05] px-4 py-3 last:border-b-0">
-                      <div><p className="text-sm font-semibold text-slate-900 dark:text-white">{item.name}</p><p className="text-xs text-slate-400">×{item.quantity} · Rs. {formatMoney(item.price)}</p></div>
+                      <div><p className="text-sm font-semibold text-slate-900 dark:text-white">{item.name}</p><p className="text-xs text-slate-400">ÃƒÆ’Ã¢â‚¬â€{item.quantity} Ãƒâ€šÃ‚Â· Rs. {formatMoney(item.price)}</p></div>
                       <p className="text-sm font-bold shrink-0">Rs. {formatMoney(item.amount)}</p>
                     </div>
                   ))}
@@ -1997,7 +2002,7 @@ function BillingPortal({ orderLabel, orderNumber, placedItems, subtotal, taxable
                   <div className="mb-4 space-y-2">
                     {paymentEntries.map((e) => (
                       <div key={e.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 dark:border-white/[0.05] bg-slate-50 dark:bg-white/[0.03] px-3 py-2.5">
-                        <div><p className="text-sm font-medium text-slate-900 dark:text-white">{e.mode}</p><p className="text-xs text-slate-400">Used Rs. {formatMoney(e.amount)}{e.mode === "Cash" && e.receivedAmount ? ` · Rcvd Rs. ${formatMoney(e.receivedAmount)}` : ""}{e.changeReturn ? ` · Chg Rs. ${formatMoney(e.changeReturn)}` : ""}</p></div>
+                        <div><p className="text-sm font-medium text-slate-900 dark:text-white">{e.mode}</p><p className="text-xs text-slate-400">Used Rs. {formatMoney(e.amount)}{e.mode === "Cash" && e.receivedAmount ? ` Ãƒâ€šÃ‚Â· Rcvd Rs. ${formatMoney(e.receivedAmount)}` : ""}{e.changeReturn ? ` Ãƒâ€šÃ‚Â· Chg Rs. ${formatMoney(e.changeReturn)}` : ""}</p></div>
                         <button onClick={() => removePaymentEntry(e.id)} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-red-500 transition-colors"><Trash2 className="h-3.5 w-3.5" /></button>
                       </div>
                     ))}
@@ -2060,7 +2065,7 @@ function BillingPortal({ orderLabel, orderNumber, placedItems, subtotal, taxable
                         </div>
                       </div>
                     )}
-                    {isCreditHolderConfirmed && <p className="mt-1.5 text-xs text-emerald-600 dark:text-emerald-400">✓ {creditHolder}</p>}
+                    {isCreditHolderConfirmed && <p className="mt-1.5 text-xs text-emerald-600 dark:text-emerald-400">ÃƒÂ¢Ã…â€œÃ¢â‚¬Å“ {creditHolder}</p>}
                   </div>
                   <textarea value={creditNote} onChange={(e) => setCreditNote(e.target.value)} rows={2} placeholder="Credit note..." className="w-full resize-none rounded-xl border border-slate-200 dark:border-white/[0.07] bg-white dark:bg-white/[0.04] px-3 py-2 text-sm outline-none text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-amber-400 transition-colors" />
                   <button onClick={confirmRemainingCredit} disabled={!isCreditHolderConfirmed || !creditHolder.trim()} className="w-full rounded-xl bg-amber-500 py-2.5 text-sm font-semibold text-white transition-all hover:bg-amber-600 disabled:opacity-40">Set Remaining as Credit</button>
@@ -2105,7 +2110,7 @@ function OrderActionModal({ mode, currentLabel, currentOrderNumber, destinationT
 
   return (
     <Modal zIndex="z-[130]" maxWidth="max-w-6xl" onClose={onClose} borderColor="border-blue-200 dark:border-blue-500/20">
-      <ModalHeader label="Transfer Order" title={currentLabel} subtitle={`#${currentOrderNumber} — Select items and destination`} onClose={onClose} labelColor="text-blue-500 dark:text-blue-400" />
+      <ModalHeader label="Transfer Order" title={currentLabel} subtitle={`#${currentOrderNumber} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Select items and destination`} onClose={onClose} labelColor="text-blue-500 dark:text-blue-400" />
       <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto p-5">
         <div className="grid gap-5 xl:grid-cols-[380px_1fr]">
           {/* Left: scope + items */}
@@ -2129,8 +2134,8 @@ function OrderActionModal({ mode, currentLabel, currentOrderNumber, destinationT
                     return (
                       <div key={getTransferItemKey(item, index)} className="rounded-xl border border-slate-200 dark:border-white/[0.07] bg-white dark:bg-white/[0.04] p-3">
                         <div className="flex items-start justify-between gap-2">
-                          <div><p className="text-sm font-medium text-slate-900 dark:text-white truncate">{item.name}</p><p className="text-xs text-slate-400">×{item.quantity} · Rs. {formatMoney(item.price)}</p></div>
-                          <span className="text-xs font-bold text-slate-600 dark:text-slate-300">×{selectedQty}</span>
+                          <div><p className="text-sm font-medium text-slate-900 dark:text-white truncate">{item.name}</p><p className="text-xs text-slate-400">ÃƒÆ’Ã¢â‚¬â€{item.quantity} Ãƒâ€šÃ‚Â· Rs. {formatMoney(item.price)}</p></div>
+                          <span className="text-xs font-bold text-slate-600 dark:text-slate-300">ÃƒÆ’Ã¢â‚¬â€{selectedQty}</span>
                         </div>
                         {transferScope === "selected" && (
                           <div className="mt-2 flex items-center gap-2">
@@ -2169,7 +2174,7 @@ function OrderActionModal({ mode, currentLabel, currentOrderNumber, destinationT
                         <p className="text-sm font-semibold text-slate-900 dark:text-white">{table.name}</p>
                         <span className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${cfg.badge}`}>{status}</span>
                       </div>
-                      <p className="text-xs text-slate-400 mb-3">{table.area} · {table.seats} seats</p>
+                      <p className="text-xs text-slate-400 mb-3">{table.area} Ãƒâ€šÃ‚Â· {table.seats} seats</p>
                       <button type="button" disabled={selectedTransferQty === 0} onClick={() => onSelectTable(table)} className={`w-full rounded-lg py-2 text-xs font-semibold transition-all active:scale-[0.98] disabled:opacity-40 ${status === "Occupied" || mode === "merge" ? "border border-violet-200 dark:border-violet-500/20 bg-violet-50 dark:bg-violet-500/10 text-violet-600 dark:text-violet-400 hover:bg-violet-100" : "bg-blue-500 text-white hover:bg-blue-600"}`}>
                         {status === "Occupied" || mode === "merge" ? "Merge Here" : "Transfer Here"}
                       </button>
@@ -2210,7 +2215,7 @@ function TransferFinalConfirmationModal({ sourceLabel, sourceOrderNumber, destin
   const totalAmount = getItemsTotal(transferItems);
   return (
     <Modal zIndex="z-[150]" maxWidth="max-w-2xl" onClose={onClose} borderColor="border-blue-200 dark:border-blue-500/20">
-      <ModalHeader label={`Confirm ${action === "merge" ? "Merge" : "Transfer"}`} title={`${sourceLabel} → ${destinationLabel}`} subtitle={`#${sourceOrderNumber}`} onClose={onClose} />
+      <ModalHeader label={`Confirm ${action === "merge" ? "Merge" : "Transfer"}`} title={`${sourceLabel} ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ ${destinationLabel}`} subtitle={`#${sourceOrderNumber}`} onClose={onClose} />
       <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto p-5 space-y-4">
         <div className="grid grid-cols-3 gap-2">
           {[["Action", action === "merge" ? "Merge" : "Transfer"], ["Items", `${totalQty} qty`], ["Amount", `Rs. ${formatMoney(totalAmount)}`]].map(([l, v]) => (
@@ -2220,7 +2225,7 @@ function TransferFinalConfirmationModal({ sourceLabel, sourceOrderNumber, destin
         <div className="space-y-2">
           {transferItems.map((item, index) => (
             <div key={`${item.id}-${index}`} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 dark:bg-white/[0.03] px-4 py-3">
-              <div><p className="text-sm font-medium">{item.name}</p><p className="text-xs text-slate-400">×{item.quantity} · Rs. {formatMoney(item.price)}</p></div>
+              <div><p className="text-sm font-medium">{item.name}</p><p className="text-xs text-slate-400">ÃƒÆ’Ã¢â‚¬â€{item.quantity} Ãƒâ€šÃ‚Â· Rs. {formatMoney(item.price)}</p></div>
               <p className="text-sm font-bold shrink-0">Rs. {formatMoney(item.quantity * item.price)}</p>
             </div>
           ))}

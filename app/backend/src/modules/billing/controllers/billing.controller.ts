@@ -39,6 +39,18 @@ export class BillingController {
       orderId,
     );
   }
+  @Post('orders/:orderId/print-provisional-bill')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'ACCOUNTANT')
+  printProvisionalBill(
+    @Req() req: AuthRequest,
+    @Param('orderId') orderId: string,
+  ) {
+    return this.billingService.printProvisionalBill(
+      req.user.businessId,
+      req.user.userId,
+      orderId,
+    );
+  }
   @Post('orders/:orderId/print-regular-bill')
 @Roles('OWNER', 'MANAGER', 'CASHIER', 'ACCOUNTANT')
 printRegularBill(

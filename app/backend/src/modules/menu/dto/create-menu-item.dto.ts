@@ -17,6 +17,9 @@ export class CreateMenuItemDto {
   @IsString()
   @IsNotEmpty()
   departmentId: string;
+  @IsOptional()
+  @IsString()
+  typeId?: string;
 
   @IsString()
   @IsNotEmpty()

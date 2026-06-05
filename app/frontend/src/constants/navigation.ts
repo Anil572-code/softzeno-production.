@@ -4,10 +4,9 @@ export type NavigationIconKey =
   | "pos"
   | "tables"
   | "orders"
-  | "kitchen"
-  | "bar"
   | "menu"
   | "billing"
+  | "ird"
   | "reports"
   | "settings"
   | "inventory"
@@ -57,20 +56,6 @@ export const navigationItems: NavigationItem[] = [
     accent: "purple",
     roles: ["OWNER", "MANAGER", "CASHIER", "WAITER"],
   },
-  {
-    label: "Kitchen",
-    href: "/kitchen",
-    iconKey: "kitchen",
-    accent: "yellow",
-    roles: ["OWNER", "MANAGER", "KITCHEN"],
-  },
-  {
-    label: "Bar",
-    href: "/bar",
-    iconKey: "bar",
-    accent: "purple",
-    roles: ["OWNER", "MANAGER", "BAR"],
-  },
     {
     label: "Menu",
     href: "/menu",
@@ -84,7 +69,8 @@ export const navigationItems: NavigationItem[] = [
     iconKey: "inventory",
     accent: "indigo",
     roles: ["OWNER", "MANAGER", "ACCOUNTANT"],
-  },  {
+  },
+  {
     label: "Ledger",
     href: "/ledger",
     iconKey: "ledger",
@@ -98,6 +84,14 @@ export const navigationItems: NavigationItem[] = [
     accent: "green",
     roles: ["OWNER", "MANAGER", "CASHIER", "ACCOUNTANT"],
   },
+  {
+    label: "IRD / Fiscal",
+    href: "/ird",
+    iconKey: "ird",
+    accent: "yellow",
+    roles: ["OWNER", "MANAGER"],
+  },
+
   {
     label: "Reports",
     href: "/reports",
@@ -117,3 +111,5 @@ export function getNavigationForRole(role?: UserRole | null) {
   if (!role) return [];
   return navigationItems.filter((item) => item.roles.includes(role));
 }
+
+

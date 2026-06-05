@@ -1,0 +1,2309 @@
+
+
+==================== 01-order-portal-actions.txt ====================
+
+
+  app\frontend\src\app\pos\components\order-portal.tsx:48:  addItem: 
+(item: MenuItemLike) => void;
+  app\frontend\src\app\pos\components\order-portal.tsx:49:  
+openCustomItem: () => void;
+  app\frontend\src\app\pos\components\order-portal.tsx:50:  adminLogs?: 
+AdminLogLike[];
+  app\frontend\src\app\pos\components\order-portal.tsx:51:  
+closeOrderView: () => void;
+> app\frontend\src\app\pos\components\order-portal.tsx:52:  
+canOpenBilling?: boolean;
+> app\frontend\src\app\pos\components\order-portal.tsx:53:  
+onOpenBilling?: () => void;
+  app\frontend\src\app\pos\components\order-portal.tsx:54:  
+canApplyDiscount?: boolean;
+  app\frontend\src\app\pos\components\order-portal.tsx:55:  
+discountPercent?: number;
+  app\frontend\src\app\pos\components\order-portal.tsx:56:  
+onOpenDiscount?: () => void;
+  app\frontend\src\app\pos\components\order-portal.tsx:57:  
+onOpenVoidItems?: () => void;
+  app\frontend\src\app\pos\components\order-portal.tsx:58:  
+onPrintProvisionalBill?: () => void;
+  app\frontend\src\app\pos\components\order-portal.tsx:59:  
+onRefreshOrder?: () => void;
+  app\frontend\src\app\pos\components\order-portal.tsx:60:  
+onVoidPlacedItem?: (item: OrderItemLike) => void;
+  app\frontend\src\app\pos\components\order-portal.tsx:61:};
+  app\frontend\src\app\pos\components\order-portal.tsx:62:function 
+formatMoney(value: number) {
+  app\frontend\src\app\pos\components\order-portal.tsx:63:  return 
+Number(value || 0).toLocaleString("en-NP", {
+  app\frontend\src\app\pos\components\order-portal.tsx:104:  menuError,
+  app\frontend\src\app\pos\components\order-portal.tsx:105:  addItem,
+  app\frontend\src\app\pos\components\order-portal.tsx:106:  
+openCustomItem,
+  app\frontend\src\app\pos\components\order-portal.tsx:107:  
+closeOrderView,
+> app\frontend\src\app\pos\components\order-portal.tsx:108:  
+canOpenBilling,
+> app\frontend\src\app\pos\components\order-portal.tsx:109:  
+onOpenBilling,
+  app\frontend\src\app\pos\components\order-portal.tsx:110:  
+canApplyDiscount,
+  app\frontend\src\app\pos\components\order-portal.tsx:111:  
+discountPercent,
+  app\frontend\src\app\pos\components\order-portal.tsx:112:  
+onOpenDiscount,
+  app\frontend\src\app\pos\components\order-portal.tsx:113:  
+onOpenVoidItems,
+  app\frontend\src\app\pos\components\order-portal.tsx:114:  
+onPrintProvisionalBill,
+  app\frontend\src\app\pos\components\order-portal.tsx:115:  
+onRefreshOrder,
+  app\frontend\src\app\pos\components\order-portal.tsx:116:}: 
+OrderPortalProps) {
+  app\frontend\src\app\pos\components\order-portal.tsx:117:  const 
+unplacedItems = activeOrder.unplacedItems ?? [];
+  app\frontend\src\app\pos\components\order-portal.tsx:118:  const 
+placedItems = activeOrder.placedItems ?? [];
+  app\frontend\src\app\pos\components\order-portal.tsx:119:  const 
+placedTotal = getItemsTotal(placedItems.filter((item) => !item.isVoided));
+  app\frontend\src\app\pos\components\order-portal.tsx:120:  const table 
+= activeOrder.table;
+> app\frontend\src\app\pos\components\order-portal.tsx:121:  const 
+isBilledOrder = String(table.status || "").toLowerCase() === "billed";
+  app\frontend\src\app\pos\components\order-portal.tsx:122:  const 
+activeDiscountPercent = Number(discountPercent || 0);
+> app\frontend\src\app\pos\components\order-portal.tsx:123:  const 
+[isActionsOpen, setIsActionsOpen] = useState(false);
+  app\frontend\src\app\pos\components\order-portal.tsx:124:  useEffect(() 
+=> {
+  app\frontend\src\app\pos\components\order-portal.tsx:125:    function 
+handleEscape(event: KeyboardEvent) {
+> app\frontend\src\app\pos\components\order-portal.tsx:126:      if 
+(event.key !== "Escape" || !isActionsOpen) return;
+  app\frontend\src\app\pos\components\order-portal.tsx:127:      
+event.preventDefault();
+  app\frontend\src\app\pos\components\order-portal.tsx:128:      
+event.stopPropagation();
+> app\frontend\src\app\pos\components\order-portal.tsx:129:      
+setIsActionsOpen(false);
+  app\frontend\src\app\pos\components\order-portal.tsx:130:    }
+  app\frontend\src\app\pos\components\order-portal.tsx:131:    
+window.addEventListener("keydown", handleEscape, true);
+  app\frontend\src\app\pos\components\order-portal.tsx:132:    return () 
+=> window.removeEventListener("keydown", handleEscape, true);
+> app\frontend\src\app\pos\components\order-portal.tsx:133:  }, 
+[isActionsOpen]);
+> app\frontend\src\app\pos\components\order-portal.tsx:134:  // Esc 
+closes actions menu only; it should not close the full POS portal.
+  app\frontend\src\app\pos\components\order-portal.tsx:135:  return (
+  app\frontend\src\app\pos\components\order-portal.tsx:136:    <section 
+className="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden 
+pb-0">
+  app\frontend\src\app\pos\components\order-portal.tsx:137:      <div 
+className="mb-4 shrink-0 flex flex-wrap items-start justify-between gap-4 
+border-b border-slate-200/80 pb-4 dark:border-white/[0.06]">
+  app\frontend\src\app\pos\components\order-portal.tsx:138:        <div 
+className="min-w-0">
+  app\frontend\src\app\pos\components\order-portal.tsx:139:          
+<button
+  app\frontend\src\app\pos\components\order-portal.tsx:140:            
+type="button"
+  app\frontend\src\app\pos\components\order-portal.tsx:141:            
+onClick={closeOrderView}
+  app\frontend\src\app\pos\components\order-portal.tsx:142:            
+className="mb-4 inline-flex items-center gap-2 rounded-xl border 
+border-slate-200 bg-white/80 px-3 py-2 text-xs font-semibold 
+text-slate-600 shadow-sm transition hover:bg-white active:scale-[0.98] 
+dark:border-white/[0.08] dark:bg-white/[0.045] dark:text-slate-300 
+dark:hover:bg-white/[0.07]"
+  app\frontend\src\app\pos\components\order-portal.tsx:143:          >
+  app\frontend\src\app\pos\components\order-portal.tsx:144:            
+<ChevronLeft className="h-4 w-4" />
+  app\frontend\src\app\pos\components\order-portal.tsx:165:          
+</div>
+  app\frontend\src\app\pos\components\order-portal.tsx:166:          <div 
+className="relative">
+  app\frontend\src\app\pos\components\order-portal.tsx:167:            
+<button
+  app\frontend\src\app\pos\components\order-portal.tsx:168:              
+type="button"
+> app\frontend\src\app\pos\components\order-portal.tsx:169:              
+onClick={() => setIsActionsOpen((current) => !current)}
+> app\frontend\src\app\pos\components\order-portal.tsx:170:              
+onBlur={() => window.setTimeout(() => setIsActionsOpen(false), 140)}
+  app\frontend\src\app\pos\components\order-portal.tsx:171:              
+className="group inline-flex h-9 items-center justify-center gap-2 
+rounded-xl border border-blue-400/25 bg-blue-500/10 px-3 text-xs 
+font-black text-blue-600 shadow-sm shadow-blue-950/10 transition 
+hover:-translate-y-px hover:border-blue-300/40 hover:bg-blue-500/15 
+active:translate-y-0 active:scale-[0.98] dark:text-blue-200 
+dark:shadow-black/20"
+  app\frontend\src\app\pos\components\order-portal.tsx:172:            >
+  app\frontend\src\app\pos\components\order-portal.tsx:173:              
+<span className="grid h-5 w-5 place-items-center rounded-lg 
+bg-blue-500/10 text-blue-500 ring-1 ring-blue-400/20 transition 
+group-hover:bg-blue-500/15 group-hover:text-blue-400 dark:text-blue-300">
+  app\frontend\src\app\pos\components\order-portal.tsx:174:               
+ <MoreVertical className="h-3.5 w-3.5" />
+  app\frontend\src\app\pos\components\order-portal.tsx:175:              
+</span>
+> app\frontend\src\app\pos\components\order-portal.tsx:176:              
+Actions
+  app\frontend\src\app\pos\components\order-portal.tsx:177:            
+</button>
+> app\frontend\src\app\pos\components\order-portal.tsx:178:            
+{isActionsOpen ? (
+  app\frontend\src\app\pos\components\order-portal.tsx:179:              
+<div className="absolute right-0 top-[calc(100%+8px)] z-[9999] w-60 
+overflow-hidden rounded-2xl border border-slate-200 bg-white/95 p-1.5 
+text-left shadow-2xl shadow-slate-950/20 backdrop-blur-xl 
+dark:border-white/[0.10] dark:bg-[#10151d]/95 dark:shadow-black/70">
+  app\frontend\src\app\pos\components\order-portal.tsx:180:               
+ <button
+  app\frontend\src\app\pos\components\order-portal.tsx:181:               
+   type="button"
+  app\frontend\src\app\pos\components\order-portal.tsx:182:               
+   disabled={placedTotal <= 0}
+  app\frontend\src\app\pos\components\order-portal.tsx:183:               
+   onMouseDown={(event) => event.preventDefault()}
+  app\frontend\src\app\pos\components\order-portal.tsx:184:               
+   onClick={() => {
+> app\frontend\src\app\pos\components\order-portal.tsx:185:               
+     setIsActionsOpen(false);
+  app\frontend\src\app\pos\components\order-portal.tsx:186:               
+     onPrintProvisionalBill?.();
+  app\frontend\src\app\pos\components\order-portal.tsx:187:               
+   }}
+  app\frontend\src\app\pos\components\order-portal.tsx:188:               
+   className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 
+text-xs font-bold text-slate-700 transition hover:bg-slate-50 
+disabled:cursor-not-allowed disabled:opacity-45 dark:text-slate-200 
+dark:hover:bg-white/[0.06]"
+  app\frontend\src\app\pos\components\order-portal.tsx:189:               
+ >
+  app\frontend\src\app\pos\components\order-portal.tsx:190:               
+   <Printer className="h-3.5 w-3.5 text-blue-500 dark:text-blue-300" />
+> app\frontend\src\app\pos\components\order-portal.tsx:191:               
+   Print Provisional Bill
+  app\frontend\src\app\pos\components\order-portal.tsx:192:               
+ </button>
+  app\frontend\src\app\pos\components\order-portal.tsx:193:               
+ <button
+  app\frontend\src\app\pos\components\order-portal.tsx:194:               
+   type="button"
+  app\frontend\src\app\pos\components\order-portal.tsx:195:               
+   disabled={!canApplyDiscount}
+  app\frontend\src\app\pos\components\order-portal.tsx:196:               
+   onMouseDown={(event) => event.preventDefault()}
+  app\frontend\src\app\pos\components\order-portal.tsx:197:               
+   onClick={() => {
+> app\frontend\src\app\pos\components\order-portal.tsx:198:               
+     setIsActionsOpen(false);
+  app\frontend\src\app\pos\components\order-portal.tsx:199:               
+     onOpenDiscount?.();
+  app\frontend\src\app\pos\components\order-portal.tsx:200:               
+   }}
+  app\frontend\src\app\pos\components\order-portal.tsx:201:               
+   className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 
+text-xs font-bold text-slate-700 transition hover:bg-slate-50 
+disabled:cursor-not-allowed disabled:opacity-45 dark:text-slate-200 
+dark:hover:bg-white/[0.06]"
+  app\frontend\src\app\pos\components\order-portal.tsx:202:               
+ >
+  app\frontend\src\app\pos\components\order-portal.tsx:203:               
+   <CreditCard className="h-3.5 w-3.5 text-emerald-500 
+dark:text-emerald-300" />
+> app\frontend\src\app\pos\components\order-portal.tsx:204:               
+   {activeDiscountPercent > 0 ? `Edit Discount 
+(${activeDiscountPercent}%)` : "Apply Discount"}
+  app\frontend\src\app\pos\components\order-portal.tsx:205:               
+ </button>
+  app\frontend\src\app\pos\components\order-portal.tsx:206:               
+ <button
+  app\frontend\src\app\pos\components\order-portal.tsx:207:               
+   type="button"
+> app\frontend\src\app\pos\components\order-portal.tsx:208:               
+   disabled={!canOpenBilling}
+  app\frontend\src\app\pos\components\order-portal.tsx:209:               
+   onMouseDown={(event) => event.preventDefault()}
+  app\frontend\src\app\pos\components\order-portal.tsx:210:               
+   onClick={() => {
+> app\frontend\src\app\pos\components\order-portal.tsx:211:               
+     setIsActionsOpen(false);
+> app\frontend\src\app\pos\components\order-portal.tsx:212:               
+     onOpenBilling?.();
+  app\frontend\src\app\pos\components\order-portal.tsx:213:               
+   }}
+  app\frontend\src\app\pos\components\order-portal.tsx:214:               
+   className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 
+text-xs font-bold text-slate-700 transition hover:bg-slate-50 
+disabled:cursor-not-allowed disabled:opacity-45 dark:text-slate-200 
+dark:hover:bg-white/[0.06]"
+  app\frontend\src\app\pos\components\order-portal.tsx:215:               
+ >
+  app\frontend\src\app\pos\components\order-portal.tsx:216:               
+   <CreditCard className="h-3.5 w-3.5 text-violet-500 
+dark:text-violet-300" />
+> app\frontend\src\app\pos\components\order-portal.tsx:217:               
+   {isBilledOrder ? "Settle Bill" : "Billing"}
+  app\frontend\src\app\pos\components\order-portal.tsx:218:               
+ </button>
+  app\frontend\src\app\pos\components\order-portal.tsx:219:               
+ <button
+  app\frontend\src\app\pos\components\order-portal.tsx:220:               
+   type="button"
+  app\frontend\src\app\pos\components\order-portal.tsx:221:               
+   disabled={placedItems.length === 0}
+  app\frontend\src\app\pos\components\order-portal.tsx:222:               
+   onMouseDown={(event) => event.preventDefault()}
+  app\frontend\src\app\pos\components\order-portal.tsx:223:               
+   onClick={() => {
+> app\frontend\src\app\pos\components\order-portal.tsx:224:               
+     setIsActionsOpen(false);
+  app\frontend\src\app\pos\components\order-portal.tsx:225:               
+     onOpenVoidItems?.();
+  app\frontend\src\app\pos\components\order-portal.tsx:226:               
+   }}
+  app\frontend\src\app\pos\components\order-portal.tsx:227:               
+   className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 
+text-xs font-bold text-rose-600 transition hover:bg-rose-50 
+disabled:cursor-not-allowed disabled:opacity-45 dark:text-rose-300 
+dark:hover:bg-rose-500/10"
+  app\frontend\src\app\pos\components\order-portal.tsx:228:               
+ >
+  app\frontend\src\app\pos\components\order-portal.tsx:229:               
+   <Trash2 className="h-3.5 w-3.5 text-rose-500 dark:text-rose-300" />
+  app\frontend\src\app\pos\components\order-portal.tsx:230:               
+   Cancel / Void Items
+  app\frontend\src\app\pos\components\order-portal.tsx:231:               
+ </button>
+  app\frontend\src\app\pos\components\order-portal.tsx:232:               
+ <div className="my-1 h-px bg-slate-200 dark:bg-white/[0.08]" />
+  app\frontend\src\app\pos\components\order-portal.tsx:233:               
+ <button
+  app\frontend\src\app\pos\components\order-portal.tsx:234:               
+   type="button"
+  app\frontend\src\app\pos\components\order-portal.tsx:235:               
+   onMouseDown={(event) => event.preventDefault()}
+  app\frontend\src\app\pos\components\order-portal.tsx:236:               
+   onClick={() => {
+> app\frontend\src\app\pos\components\order-portal.tsx:237:               
+     setIsActionsOpen(false);
+  app\frontend\src\app\pos\components\order-portal.tsx:238:               
+     onRefreshOrder?.();
+  app\frontend\src\app\pos\components\order-portal.tsx:239:               
+   }}
+  app\frontend\src\app\pos\components\order-portal.tsx:240:               
+   className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 
+text-xs font-bold text-slate-700 transition hover:bg-slate-50 
+dark:text-slate-200 dark:hover:bg-white/[0.06]"
+  app\frontend\src\app\pos\components\order-portal.tsx:241:               
+ >
+  app\frontend\src\app\pos\components\order-portal.tsx:242:               
+   <RefreshCw className="h-3.5 w-3.5 text-amber-500 dark:text-amber-300" 
+/>
+  app\frontend\src\app\pos\components\order-portal.tsx:243:               
+   Refresh Order
+  app\frontend\src\app\pos\components\order-portal.tsx:244:               
+ </button>
+  app\frontend\src\app\pos\components\order-portal.tsx:245:               
+ <button
+  app\frontend\src\app\pos\components\order-portal.tsx:246:               
+   type="button"
+  app\frontend\src\app\pos\components\order-portal.tsx:247:               
+   onMouseDown={(event) => event.preventDefault()}
+  app\frontend\src\app\pos\components\order-portal.tsx:248:               
+   onClick={() => {
+> app\frontend\src\app\pos\components\order-portal.tsx:249:               
+     setIsActionsOpen(false);
+  app\frontend\src\app\pos\components\order-portal.tsx:250:               
+     closeOrderView();
+  app\frontend\src\app\pos\components\order-portal.tsx:251:               
+   }}
+  app\frontend\src\app\pos\components\order-portal.tsx:252:               
+   className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 
+text-xs font-bold text-slate-700 transition hover:bg-slate-50 
+dark:text-slate-200 dark:hover:bg-white/[0.06]"
+  app\frontend\src\app\pos\components\order-portal.tsx:253:               
+ >
+  app\frontend\src\app\pos\components\order-portal.tsx:254:               
+   <ReceiptText className="h-3.5 w-3.5 text-slate-500 
+dark:text-slate-300" />
+  app\frontend\src\app\pos\components\order-portal.tsx:255:               
+   Close Order View
+  app\frontend\src\app\pos\components\order-portal.tsx:256:               
+ </button>
+  app\frontend\src\app\pos\components\order-portal.tsx:257:              
+</div>
+  app\frontend\src\app\pos\components\order-portal.tsx:258:            ) 
+: null}
+  app\frontend\src\app\pos\components\order-portal.tsx:259:          
+</div>
+
+
+
+
+==================== 02-page-order-portal-props.txt ====================
+
+
+  app\frontend\src\app\pos\page.tsx:30:type TableStatus = "Free" | 
+"Occupied" | "Billed" | "Reserved";
+  app\frontend\src\app\pos\page.tsx:31:type TableFilter = "All" | 
+TableStatus;
+  app\frontend\src\app\pos\page.tsx:32:type KotStatus = "Not Sent" | 
+"Sent to Kitchen";
+  app\frontend\src\app\pos\page.tsx:33:type PaymentMode = "Cash" | "QR" | 
+"Card";
+> app\frontend\src\app\pos\page.tsx:34:type BillingPortalMode = 
+"finalize" | "settle";
+  app\frontend\src\app\pos\page.tsx:35:
+  app\frontend\src\app\pos\page.tsx:36:type BackendFloorArea = {
+  app\frontend\src\app\pos\page.tsx:37:  id?: string;
+  app\frontend\src\app\pos\page.tsx:38:  name?: string;
+  app\frontend\src\app\pos\page.tsx:39:  floorName?: string;
+  app\frontend\src\app\pos\page.tsx:40:  title?: string;
+  app\frontend\src\app\pos\page.tsx:41:  tables?: BackendTable[];
+  app\frontend\src\app\pos\page.tsx:42:};
+  app\frontend\src\app\pos\page.tsx:43:
+  app\frontend\src\app\pos\page.tsx:44:type BackendTable = {
+  app\frontend\src\app\pos\page.tsx:589:  const [reservationPeriod, 
+setReservationPeriod] = useState<"AM" | "PM">("PM");
+  app\frontend\src\app\pos\page.tsx:590:  const [reservationNote, 
+setReservationNote] = useState("");
+  app\frontend\src\app\pos\page.tsx:591:  const [adminLogs, setAdminLogs] 
+= useState<AdminLog[]>([]);
+  app\frontend\src\app\pos\page.tsx:592:  const [isBillingOpen, 
+setIsBillingOpen] = useState(false);
+> app\frontend\src\app\pos\page.tsx:593:  const [billingPortalMode, 
+setBillingPortalMode] = useState<BillingPortalMode>("finalize");
+  app\frontend\src\app\pos\page.tsx:594:  const [isOrderDiscountOpen, 
+setIsOrderDiscountOpen] = useState(false);
+  app\frontend\src\app\pos\page.tsx:595:  const [isProvisionalBillOpen, 
+setIsProvisionalBillOpen] = useState(false);
+  app\frontend\src\app\pos\page.tsx:596:  const 
+[isPrintingProvisionalBill, setIsPrintingProvisionalBill] = 
+useState(false);
+  app\frontend\src\app\pos\page.tsx:597:  const 
+[provisionalBillPrintNumber, setProvisionalBillPrintNumber] = 
+useState("");
+  app\frontend\src\app\pos\page.tsx:598:  const 
+[provisionalBillPrintError, setProvisionalBillPrintError] = useState("");
+  app\frontend\src\app\pos\page.tsx:599:  const [paymentMode, 
+setPaymentMode] = useState<PaymentMode>("Cash");
+  app\frontend\src\app\pos\page.tsx:600:  const [paymentAmount, 
+setPaymentAmount] = useState("");
+  app\frontend\src\app\pos\page.tsx:601:  const [creditLedgerAccounts, 
+setCreditLedgerAccounts] = useState<PosCreditLedgerAccount[]>([]);
+  app\frontend\src\app\pos\page.tsx:602:  const [creditLedgerSearch, 
+setCreditLedgerSearch] = useState("");
+  app\frontend\src\app\pos\page.tsx:603:  const [selectedCreditLedger, 
+setSelectedCreditLedger] = useState<PosCreditSelection>(null);
+  app\frontend\src\app\pos\page.tsx:784:  const creditAmount = 
+roundMoney(selectedCreditLedger?.amount ?? 0);
+  app\frontend\src\app\pos\page.tsx:785:  const remainingAmount = 
+roundMoney(Math.max(grandTotal - paidAmount - creditAmount, 0));
+  app\frontend\src\app\pos\page.tsx:786:  const changeReturn = 
+roundMoney(paymentEntries.reduce((sum, entry) => sum + 
+(entry.changeReturn || 0), 0));
+  app\frontend\src\app\pos\page.tsx:787:  const canSendKOT = 
+Boolean(activeOrder && unplacedItems.length > 0 && !isSendingKOT);
+> app\frontend\src\app\pos\page.tsx:788:  const canOpenBilling = 
+Boolean(activeOrder && billablePlacedItems.length > 0);
+  app\frontend\src\app\pos\page.tsx:789:
+  app\frontend\src\app\pos\page.tsx:790:  function addAdminLog(title: 
+string, message: string) {
+  app\frontend\src\app\pos\page.tsx:791:    setAdminLogs((current) => [{ 
+id: createId("LOG"), title, message, time: formatTime() }, 
+...current].slice(0, 8));
+  app\frontend\src\app\pos\page.tsx:792:  }
+  app\frontend\src\app\pos\page.tsx:793:  async function 
+loadCreditLedgerAccounts(search = "") {
+  app\frontend\src\app\pos\page.tsx:794:    
+setIsCreditLedgerLoading(true);
+  app\frontend\src\app\pos\page.tsx:795:    setCreditLedgerError("");
+  app\frontend\src\app\pos\page.tsx:796:    try {
+  app\frontend\src\app\pos\page.tsx:797:      const response = await 
+api.ledgerAccounts({
+  app\frontend\src\app\pos\page.tsx:798:        type: "All",
+  app\frontend\src\app\pos\page.tsx:1444:    } finally {
+  app\frontend\src\app\pos\page.tsx:1445:      
+setIsVoidingPlacedItem(false);
+  app\frontend\src\app\pos\page.tsx:1446:    }
+  app\frontend\src\app\pos\page.tsx:1447:  }
+> app\frontend\src\app\pos\page.tsx:1448:  async function 
+openBillingFromFreshBackend() {
+  app\frontend\src\app\pos\page.tsx:1449:    if 
+(!activeOrder?.backendOrderId) {
+  app\frontend\src\app\pos\page.tsx:1450:      addAdminLog("Billing 
+blocked", "No backend order is active.");
+  app\frontend\src\app\pos\page.tsx:1451:      return;
+  app\frontend\src\app\pos\page.tsx:1452:    }
+  app\frontend\src\app\pos\page.tsx:1453:    try {
+  app\frontend\src\app\pos\page.tsx:1454:      const refreshedOrder = 
+await api.getOrder<BackendOrder>(activeOrder.backendOrderId);
+  app\frontend\src\app\pos\page.tsx:1455:      const normalizedOrder = 
+normalizeBackendOrderToActiveOrder(
+  app\frontend\src\app\pos\page.tsx:1456:        refreshedOrder,
+  app\frontend\src\app\pos\page.tsx:1457:        activeOrder.table,
+  app\frontend\src\app\pos\page.tsx:1458:      );
+  app\frontend\src\app\pos\page.tsx:1483:      
+setSelectedCreditLedger(null);
+  app\frontend\src\app\pos\page.tsx:1484:      setCreditLedgerSearch("");
+  app\frontend\src\app\pos\page.tsx:1485:      setCreditNote("");
+  app\frontend\src\app\pos\page.tsx:1486:      setPaymentAmount("");
+> app\frontend\src\app\pos\page.tsx:1487:      const nextBillingMode: 
+BillingPortalMode =
+  app\frontend\src\app\pos\page.tsx:1488:        
+normalizedOrder.table.status === "Billed" ? "settle" : "finalize";
+> app\frontend\src\app\pos\page.tsx:1489:      
+setBillingPortalMode(nextBillingMode);
+  app\frontend\src\app\pos\page.tsx:1490:      setIsBillingOpen(true);
+  app\frontend\src\app\pos\page.tsx:1491:      if (nextAmount !== 
+grandTotal) {
+  app\frontend\src\app\pos\page.tsx:1492:        addAdminLog(
+  app\frontend\src\app\pos\page.tsx:1493:          "Billing total 
+refreshed",
+  app\frontend\src\app\pos\page.tsx:1494:          "Billing total updated 
+from Rs. " +
+  app\frontend\src\app\pos\page.tsx:1495:            
+formatMoney(grandTotal) +
+  app\frontend\src\app\pos\page.tsx:1496:            " to Rs. " +
+  app\frontend\src\app\pos\page.tsx:1497:            
+formatMoney(nextAmount) +
+  app\frontend\src\app\pos\page.tsx:1498:            " using backend 
+order items.",
+  app\frontend\src\app\pos\page.tsx:1499:        );
+  app\frontend\src\app\pos\page.tsx:1911:      addAdminLog("Billing 
+blocked", message);
+  app\frontend\src\app\pos\page.tsx:1912:      window.alert(message);
+  app\frontend\src\app\pos\page.tsx:1913:      return;
+  app\frontend\src\app\pos\page.tsx:1914:    }
+> app\frontend\src\app\pos\page.tsx:1915:    if (activeOrder.table.status 
+=== "Billed") {
+  app\frontend\src\app\pos\page.tsx:1916:      const message = "Final tax 
+invoice is already generated. Use Settle Bill.";
+  app\frontend\src\app\pos\page.tsx:1917:      addAdminLog("Billing 
+blocked", message);
+  app\frontend\src\app\pos\page.tsx:1918:      window.alert(message);
+  app\frontend\src\app\pos\page.tsx:1919:      return;
+  app\frontend\src\app\pos\page.tsx:1920:    }
+  app\frontend\src\app\pos\page.tsx:1921:    const billedTable = 
+activeOrder.table;
+  app\frontend\src\app\pos\page.tsx:1922:    setIsFinalizingPayment(true);
+  app\frontend\src\app\pos\page.tsx:1923:    try {
+  app\frontend\src\app\pos\page.tsx:1924:      const result = await 
+api.finalizeBill<{
+  app\frontend\src\app\pos\page.tsx:1925:        order?: BackendOrder;
+  app\frontend\src\app\pos\page.tsx:2020:              }
+  app\frontend\src\app\pos\page.tsx:2021:            : table,
+  app\frontend\src\app\pos\page.tsx:2022:        ),
+  app\frontend\src\app\pos\page.tsx:2023:      );
+> app\frontend\src\app\pos\page.tsx:2024:      
+setBillingPortalMode("settle");
+  app\frontend\src\app\pos\page.tsx:2025:      setIsBillingOpen(false);
+  app\frontend\src\app\pos\page.tsx:2026:      addAdminLog(
+  app\frontend\src\app\pos\page.tsx:2027:        "Final tax invoice 
+generated",
+  app\frontend\src\app\pos\page.tsx:2028:        billedTable.name +
+  app\frontend\src\app\pos\page.tsx:2029:          " - " +
+  app\frontend\src\app\pos\page.tsx:2030:          invoiceCode +
+  app\frontend\src\app\pos\page.tsx:2031:          " generated. Table 
+marked Billed and awaiting settlement.",
+  app\frontend\src\app\pos\page.tsx:2032:      );
+  app\frontend\src\app\pos\page.tsx:2033:      await loadPOSData();
+  app\frontend\src\app\pos\page.tsx:2034:    } catch (error) {
+  app\frontend\src\app\pos\page.tsx:2050:      addAdminLog("Settlement 
+blocked", message);
+  app\frontend\src\app\pos\page.tsx:2051:      window.alert(message);
+  app\frontend\src\app\pos\page.tsx:2052:      return;
+  app\frontend\src\app\pos\page.tsx:2053:    }
+> app\frontend\src\app\pos\page.tsx:2054:    if (activeOrder.table.status 
+!== "Billed") {
+  app\frontend\src\app\pos\page.tsx:2055:      const message = "Generate 
+final tax invoice before settlement.";
+  app\frontend\src\app\pos\page.tsx:2056:      addAdminLog("Settlement 
+blocked", message);
+  app\frontend\src\app\pos\page.tsx:2057:      window.alert(message);
+  app\frontend\src\app\pos\page.tsx:2058:      return;
+  app\frontend\src\app\pos\page.tsx:2059:    }
+  app\frontend\src\app\pos\page.tsx:2060:    if (remainingAmount > 0) {
+  app\frontend\src\app\pos\page.tsx:2061:      const message = "Payment 
+is not fully covered yet.";
+  app\frontend\src\app\pos\page.tsx:2062:      addAdminLog("Settlement 
+blocked", message);
+  app\frontend\src\app\pos\page.tsx:2063:      window.alert(message);
+  app\frontend\src\app\pos\page.tsx:2064:      return;
+  app\frontend\src\app\pos\page.tsx:2417:        
+onStartOrder={selectTable}
+  app\frontend\src\app\pos\page.tsx:2418:      />
+  app\frontend\src\app\pos\page.tsx:2419:    </>
+  app\frontend\src\app\pos\page.tsx:2420:  ) : (
+> app\frontend\src\app\pos\page.tsx:2421:    <OrderPortal
+  app\frontend\src\app\pos\page.tsx:2422:      activeOrder={activeOrder}
+  app\frontend\src\app\pos\page.tsx:2423:      
+itemSearchRef={itemSearchRef}
+  app\frontend\src\app\pos\page.tsx:2424:      itemSearch={itemSearch}
+  app\frontend\src\app\pos\page.tsx:2425:      
+setItemSearch={setItemSearch}
+  app\frontend\src\app\pos\page.tsx:2426:      
+isItemDropdownOpen={isItemDropdownOpen}
+  app\frontend\src\app\pos\page.tsx:2427:      
+setIsItemDropdownOpen={setIsItemDropdownOpen}
+  app\frontend\src\app\pos\page.tsx:2428:      
+dropdownItems={dropdownItems}
+  app\frontend\src\app\pos\page.tsx:2429:      menuError={menuError}
+  app\frontend\src\app\pos\page.tsx:2430:      addItem={addItem}
+  app\frontend\src\app\pos\page.tsx:2431:      openCustomItem={() => 
+setIsCustomItemOpen(true)}
+  app\frontend\src\app\pos\page.tsx:2432:      adminLogs={adminLogs}
+  app\frontend\src\app\pos\page.tsx:2433:      
+closeOrderView={closeOrderView}
+> app\frontend\src\app\pos\page.tsx:2434:      
+canOpenBilling={canOpenBilling}
+> app\frontend\src\app\pos\page.tsx:2435:      
+onOpenBilling={openBillingFromFreshBackend}
+> app\frontend\src\app\pos\page.tsx:2436:      
+canApplyDiscount={activeOrder.table.status !== "Billed" && 
+billablePlacedItems.length > 0}
+  app\frontend\src\app\pos\page.tsx:2437:      
+discountPercent={activeOrder.discountPercent}
+  app\frontend\src\app\pos\page.tsx:2438:      onOpenDiscount={() => 
+setIsOrderDiscountOpen(true)}
+  app\frontend\src\app\pos\page.tsx:2439:      
+onOpenVoidItems={openVoidItemsPortal}
+  app\frontend\src\app\pos\page.tsx:2440:      
+onPrintProvisionalBill={printProvisionalBill}
+  app\frontend\src\app\pos\page.tsx:2441:      
+onRefreshOrder={refreshActiveOrder}
+  app\frontend\src\app\pos\page.tsx:2442:      
+onVoidPlacedItem={openVoidPlacedItem}
+  app\frontend\src\app\pos\page.tsx:2443:    />
+  app\frontend\src\app\pos\page.tsx:2444:  )}
+  app\frontend\src\app\pos\page.tsx:2445:</main>
+  app\frontend\src\app\pos\page.tsx:2446:        </div>
+  app\frontend\src\app\pos\page.tsx:2450:            
+activeOrder={activeOrder}
+  app\frontend\src\app\pos\page.tsx:2451:            
+previewTable={selectedTablePreview}
+  app\frontend\src\app\pos\page.tsx:2452:                        
+canSendKOT={canSendKOT}
+  app\frontend\src\app\pos\page.tsx:2453:            
+isSendingKOT={isSendingKOT}
+> app\frontend\src\app\pos\page.tsx:2454:            
+canOpenBilling={canOpenBilling}
+  app\frontend\src\app\pos\page.tsx:2455:            
+onStartOrderFromPreview={() => {
+  app\frontend\src\app\pos\page.tsx:2456:              if 
+(selectedTablePreview) selectTable(selectedTablePreview);
+  app\frontend\src\app\pos\page.tsx:2457:            }}
+  app\frontend\src\app\pos\page.tsx:2458:            onSendKOT={() => 
+setIsSendOrderConfirmOpen(true)}
+> app\frontend\src\app\pos\page.tsx:2459:            
+onOpenBilling={openBillingFromFreshBackend}
+  app\frontend\src\app\pos\page.tsx:2460:            
+onOpenVoidItems={openVoidItemsPortal}
+  app\frontend\src\app\pos\page.tsx:2461:            
+onOpenReserveTable={() => {
+  app\frontend\src\app\pos\page.tsx:2462:              if 
+(selectedTablePreview) openReserveTable(selectedTablePreview);
+  app\frontend\src\app\pos\page.tsx:2463:            }}
+  app\frontend\src\app\pos\page.tsx:2464:            
+onCancelReservation={() => {
+  app\frontend\src\app\pos\page.tsx:2465:              if 
+(selectedTablePreview) cancelReservation(selectedTablePreview);
+  app\frontend\src\app\pos\page.tsx:2466:            }}
+  app\frontend\src\app\pos\page.tsx:2467:            
+changeUnplacedQuantity={changeUnplacedQuantity}
+  app\frontend\src\app\pos\page.tsx:2468:            
+commitUnplacedQuantity={commitUnplacedQuantity}
+  app\frontend\src\app\pos\page.tsx:2469:            
+quantityInputDrafts={quantityInputDrafts}
+  app\frontend\src\app\pos\page.tsx:2503:
+  app\frontend\src\app\pos\page.tsx:2504:      {isBillingOpen && 
+activeOrder && (
+  app\frontend\src\app\pos\page.tsx:2505:
+  app\frontend\src\app\pos\page.tsx:2506:        <BillingPortalComponent
+> app\frontend\src\app\pos\page.tsx:2507:          
+portalMode={billingPortalMode}
+  app\frontend\src\app\pos\page.tsx:2508:          activeOrder={{ 
+...activeOrder, placedItems: billablePlacedItems }}
+  app\frontend\src\app\pos\page.tsx:2509:          subtotal={subtotal}
+  app\frontend\src\app\pos\page.tsx:2510:          
+taxableAmount={taxableAmount}
+  app\frontend\src\app\pos\page.tsx:2511:          vat={vat}
+  app\frontend\src\app\pos\page.tsx:2512:          
+discountAmount={discountAmount}
+  app\frontend\src\app\pos\page.tsx:2513:          grandTotal={grandTotal}
+  app\frontend\src\app\pos\page.tsx:2514:          paidAmount={paidAmount}
+  app\frontend\src\app\pos\page.tsx:2515:          
+remainingAmount={remainingAmount}
+  app\frontend\src\app\pos\page.tsx:2516:          
+changeReturn={changeReturn}
+  app\frontend\src\app\pos\page.tsx:2517:          
+creditAmount={creditAmount}
+  app\frontend\src\app\pos\page.tsx:2530:          
+setPaymentAmount={setPaymentAmount}
+  app\frontend\src\app\pos\page.tsx:2531:          
+addPaymentEntry={addPaymentEntry}
+  app\frontend\src\app\pos\page.tsx:2532:          
+removePaymentEntry={removePaymentEntry}
+  app\frontend\src\app\pos\page.tsx:2533:          
+setDiscountPercent={(value) => updateActiveOrder((order) => ({ ...order, 
+discountPercent: value }))}
+> app\frontend\src\app\pos\page.tsx:2534:          
+completePayment={billingPortalMode === "finalize" ? generateFinalBill : 
+completePayment}
+  app\frontend\src\app\pos\page.tsx:2535:          
+isFinalizingPayment={isFinalizingPayment}
+  app\frontend\src\app\pos\page.tsx:2536:          onClose={() => 
+setIsBillingOpen(false)}
+  app\frontend\src\app\pos\page.tsx:2537:        />
+  app\frontend\src\app\pos\page.tsx:2538:      )}
+  app\frontend\src\app\pos\page.tsx:2539:      {isProvisionalBillOpen && 
+activeOrder && (
+  app\frontend\src\app\pos\page.tsx:2540:        <BillingPortalComponent
+  app\frontend\src\app\pos\page.tsx:2541:          
+portalMode="provisional"
+  app\frontend\src\app\pos\page.tsx:2542:          activeOrder={{ 
+...activeOrder, placedItems: billablePlacedItems }}
+  app\frontend\src\app\pos\page.tsx:2543:          subtotal={subtotal}
+  app\frontend\src\app\pos\page.tsx:2544:          
+taxableAmount={taxableAmount}
+  app\frontend\src\app\pos\page.tsx:3668:  activeOrder,
+  app\frontend\src\app\pos\page.tsx:3669:  previewTable,
+  app\frontend\src\app\pos\page.tsx:3670:  canSendKOT,
+  app\frontend\src\app\pos\page.tsx:3671:  isSendingKOT,
+> app\frontend\src\app\pos\page.tsx:3672:  canOpenBilling,
+  app\frontend\src\app\pos\page.tsx:3673:  onStartOrderFromPreview,
+  app\frontend\src\app\pos\page.tsx:3674:  onSendKOT,
+> app\frontend\src\app\pos\page.tsx:3675:  onOpenBilling,
+  app\frontend\src\app\pos\page.tsx:3676:  onOpenVoidItems,
+  app\frontend\src\app\pos\page.tsx:3677:  onOpenReserveTable,
+  app\frontend\src\app\pos\page.tsx:3678:  onCancelReservation,
+  app\frontend\src\app\pos\page.tsx:3679:  changeUnplacedQuantity,
+  app\frontend\src\app\pos\page.tsx:3680:  commitUnplacedQuantity,
+  app\frontend\src\app\pos\page.tsx:3681:  quantityInputDrafts,
+  app\frontend\src\app\pos\page.tsx:3682:  setQuantityInputDrafts,
+  app\frontend\src\app\pos\page.tsx:3683:  removeUnplacedItem,
+  app\frontend\src\app\pos\page.tsx:3684:}: {
+  app\frontend\src\app\pos\page.tsx:3685:  activeOrder: ActiveOrder | 
+null;
+  app\frontend\src\app\pos\page.tsx:3686:  previewTable: RestaurantTable 
+| null;
+  app\frontend\src\app\pos\page.tsx:3687:  canSendKOT: boolean;
+  app\frontend\src\app\pos\page.tsx:3688:  isSendingKOT: boolean;
+> app\frontend\src\app\pos\page.tsx:3689:  canOpenBilling: boolean;
+  app\frontend\src\app\pos\page.tsx:3690:  onStartOrderFromPreview: () => 
+void;
+  app\frontend\src\app\pos\page.tsx:3691:  onSendKOT: () => void;
+> app\frontend\src\app\pos\page.tsx:3692:  onOpenBilling: () => void;
+  app\frontend\src\app\pos\page.tsx:3693:  onOpenVoidItems: () => void;
+  app\frontend\src\app\pos\page.tsx:3694:  onOpenReserveTable: () => void;
+  app\frontend\src\app\pos\page.tsx:3695:  onCancelReservation: () => 
+void;
+  app\frontend\src\app\pos\page.tsx:3696:  changeUnplacedQuantity: (id: 
+string, direction: "up" | "down") => void;
+  app\frontend\src\app\pos\page.tsx:3697:  commitUnplacedQuantity: (id: 
+string, rawValue: string) => void;
+  app\frontend\src\app\pos\page.tsx:3698:  quantityInputDrafts: 
+Record<string, string>;
+  app\frontend\src\app\pos\page.tsx:3699:  setQuantityInputDrafts: 
+(updater: (current: Record<string, string>) => Record<string, string>) => 
+void;
+  app\frontend\src\app\pos\page.tsx:3700:  removeUnplacedItem: (id: 
+string) => void;
+  app\frontend\src\app\pos\page.tsx:3701:}) {
+  app\frontend\src\app\pos\page.tsx:3702:  const table = 
+activeOrder?.table || previewTable;
+  app\frontend\src\app\pos\page.tsx:3956:                {isSendingKOT ? 
+"Sending..." : "Send Order"}
+  app\frontend\src\app\pos\page.tsx:3957:              </button>
+  app\frontend\src\app\pos\page.tsx:3958:              <button
+  app\frontend\src\app\pos\page.tsx:3959:                type="button"
+> app\frontend\src\app\pos\page.tsx:3960:                
+onClick={onOpenBilling}
+> app\frontend\src\app\pos\page.tsx:3961:                
+disabled={!canOpenBilling}
+  app\frontend\src\app\pos\page.tsx:3962:                className="flex 
+h-11 items-center justify-center gap-2 rounded-xl bg-violet-600 text-sm 
+font-black text-white shadow-lg shadow-violet-600/15 transition 
+hover:bg-violet-500 active:scale-[0.985] disabled:cursor-not-allowed 
+disabled:opacity-45"
+  app\frontend\src\app\pos\page.tsx:3963:              >
+  app\frontend\src\app\pos\page.tsx:3964:                <CreditCard 
+className="h-4 w-4" />
+> app\frontend\src\app\pos\page.tsx:3965:                
+{activeOrder.table.status === "Billed" ? "Settle Bill" : "Billing"}
+  app\frontend\src\app\pos\page.tsx:3966:              </button>
+  app\frontend\src\app\pos\page.tsx:3967:            </div>
+  app\frontend\src\app\pos\page.tsx:3968:          </div>
+  app\frontend\src\app\pos\page.tsx:3969:        ) : null}
+  app\frontend\src\app\pos\page.tsx:3970:      </div>
+  app\frontend\src\app\pos\page.tsx:3971:    </div>
+  app\frontend\src\app\pos\page.tsx:3972:  );
+  app\frontend\src\app\pos\page.tsx:3973:}
+  app\frontend\src\app\pos\page.tsx:3974:function OrderDiscountModal({
+  app\frontend\src\app\pos\page.tsx:3975:  subtotal,
+
+
+
+
+==================== 03-current-order-panel-billing.txt ====================
+
+
+  app\frontend\src\app\pos\page.tsx:22:  X,
+  app\frontend\src\app\pos\page.tsx:23:  Zap,
+  app\frontend\src\app\pos\page.tsx:24:} from "lucide-react";
+  app\frontend\src\app\pos\page.tsx:25:import { useEffect, useMemo, 
+useRef, useState, type ReactNode } from "react";
+> app\frontend\src\app\pos\page.tsx:26:import { BillingPortal as 
+BillingPortalComponent } from "./components/billing-portal";
+  app\frontend\src\app\pos\page.tsx:27:import { OrderPortal } from 
+"./components/order-portal";
+  app\frontend\src\app\pos\page.tsx:28:import { api } from 
+"../../services/api";
+  app\frontend\src\app\pos\page.tsx:29:
+  app\frontend\src\app\pos\page.tsx:30:type TableStatus = "Free" | 
+"Occupied" | "Billed" | "Reserved";
+  app\frontend\src\app\pos\page.tsx:31:type TableFilter = "All" | 
+TableStatus;
+  app\frontend\src\app\pos\page.tsx:32:type KotStatus = "Not Sent" | 
+"Sent to Kitchen";
+  app\frontend\src\app\pos\page.tsx:33:type PaymentMode = "Cash" | "QR" | 
+"Card";
+> app\frontend\src\app\pos\page.tsx:34:type BillingPortalMode = 
+"finalize" | "settle";
+  app\frontend\src\app\pos\page.tsx:35:
+  app\frontend\src\app\pos\page.tsx:36:type BackendFloorArea = {
+  app\frontend\src\app\pos\page.tsx:37:  id?: string;
+  app\frontend\src\app\pos\page.tsx:38:  name?: string;
+  app\frontend\src\app\pos\page.tsx:39:  floorName?: string;
+  app\frontend\src\app\pos\page.tsx:40:  title?: string;
+  app\frontend\src\app\pos\page.tsx:41:  tables?: BackendTable[];
+  app\frontend\src\app\pos\page.tsx:42:};
+  app\frontend\src\app\pos\page.tsx:43:
+  app\frontend\src\app\pos\page.tsx:44:type BackendTable = {
+  app\frontend\src\app\pos\page.tsx:102:
+  app\frontend\src\app\pos\page.tsx:103:type OrderItem = MenuItem & {
+  app\frontend\src\app\pos\page.tsx:104:  menuItemId?: string;
+  app\frontend\src\app\pos\page.tsx:105:  quantity: number;
+> app\frontend\src\app\pos\page.tsx:106:  ticketType?: "KOT" | "BOT" | 
+"BILLING_ONLY" | string;
+  app\frontend\src\app\pos\page.tsx:107:  kotNo?: string;
+  app\frontend\src\app\pos\page.tsx:108:  placedAt?: string;
+  app\frontend\src\app\pos\page.tsx:109:  placedAtISO?: string;
+  app\frontend\src\app\pos\page.tsx:110:  status?: string;
+  app\frontend\src\app\pos\page.tsx:111:  isVoided?: boolean;
+  app\frontend\src\app\pos\page.tsx:112:  voidReason?: string;
+  app\frontend\src\app\pos\page.tsx:113:};
+  app\frontend\src\app\pos\page.tsx:114:
+  app\frontend\src\app\pos\page.tsx:115:type PaymentEntry = {
+  app\frontend\src\app\pos\page.tsx:116:  id: string;
+  app\frontend\src\app\pos\page.tsx:168:  menuItemId?: string | null;
+  app\frontend\src\app\pos\page.tsx:169:  customName?: string | null;
+  app\frontend\src\app\pos\page.tsx:170:  customCategoryName?: string | 
+null;
+  app\frontend\src\app\pos\page.tsx:171:  customDepartmentName?: string | 
+null;
+> app\frontend\src\app\pos\page.tsx:172:  customTicketType?: "KOT" | 
+"BOT" | "BILLING_ONLY" | string | null;
+  app\frontend\src\app\pos\page.tsx:173:  customReason?: string | null;
+  app\frontend\src\app\pos\page.tsx:174:  quantity?: number;
+  app\frontend\src\app\pos\page.tsx:175:  unitPrice?: number | string;
+  app\frontend\src\app\pos\page.tsx:176:  totalPrice?: number | string;
+  app\frontend\src\app\pos\page.tsx:177:  status?: string;
+  app\frontend\src\app\pos\page.tsx:178:  createdAt?: string;
+  app\frontend\src\app\pos\page.tsx:179:  updatedAt?: string;
+  app\frontend\src\app\pos\page.tsx:180:  menuItem?: {
+  app\frontend\src\app\pos\page.tsx:181:    id?: string;
+  app\frontend\src\app\pos\page.tsx:182:    name?: string;
+  app\frontend\src\app\pos\page.tsx:588:  const [reservationMinute, 
+setReservationMinute] = useState("00");
+  app\frontend\src\app\pos\page.tsx:589:  const [reservationPeriod, 
+setReservationPeriod] = useState<"AM" | "PM">("PM");
+  app\frontend\src\app\pos\page.tsx:590:  const [reservationNote, 
+setReservationNote] = useState("");
+  app\frontend\src\app\pos\page.tsx:591:  const [adminLogs, setAdminLogs] 
+= useState<AdminLog[]>([]);
+> app\frontend\src\app\pos\page.tsx:592:  const [isBillingOpen, 
+setIsBillingOpen] = useState(false);
+> app\frontend\src\app\pos\page.tsx:593:  const [billingPortalMode, 
+setBillingPortalMode] = useState<BillingPortalMode>("finalize");
+  app\frontend\src\app\pos\page.tsx:594:  const [isOrderDiscountOpen, 
+setIsOrderDiscountOpen] = useState(false);
+  app\frontend\src\app\pos\page.tsx:595:  const [isProvisionalBillOpen, 
+setIsProvisionalBillOpen] = useState(false);
+  app\frontend\src\app\pos\page.tsx:596:  const 
+[isPrintingProvisionalBill, setIsPrintingProvisionalBill] = 
+useState(false);
+  app\frontend\src\app\pos\page.tsx:597:  const 
+[provisionalBillPrintNumber, setProvisionalBillPrintNumber] = 
+useState("");
+  app\frontend\src\app\pos\page.tsx:598:  const 
+[provisionalBillPrintError, setProvisionalBillPrintError] = useState("");
+  app\frontend\src\app\pos\page.tsx:599:  const [paymentMode, 
+setPaymentMode] = useState<PaymentMode>("Cash");
+  app\frontend\src\app\pos\page.tsx:600:  const [paymentAmount, 
+setPaymentAmount] = useState("");
+  app\frontend\src\app\pos\page.tsx:601:  const [creditLedgerAccounts, 
+setCreditLedgerAccounts] = useState<PosCreditLedgerAccount[]>([]);
+  app\frontend\src\app\pos\page.tsx:602:  const [creditLedgerSearch, 
+setCreditLedgerSearch] = useState("");
+  app\frontend\src\app\pos\page.tsx:603:  const [selectedCreditLedger, 
+setSelectedCreditLedger] = useState<PosCreditSelection>(null);
+  app\frontend\src\app\pos\page.tsx:607:  const [creditLedgerError, 
+setCreditLedgerError] = useState("");
+  app\frontend\src\app\pos\page.tsx:608:  const [customItemName, 
+setCustomItemName] = useState("");
+  app\frontend\src\app\pos\page.tsx:609:  const [customItemPrice, 
+setCustomItemPrice] = useState("");
+  app\frontend\src\app\pos\page.tsx:610:  const [customItemQuantity, 
+setCustomItemQuantity] = useState("1");
+> app\frontend\src\app\pos\page.tsx:611:  const [customTicketType, 
+setCustomTicketType] = useState<"KOT" | "BOT" | "BILLING_ONLY">("KOT");
+  app\frontend\src\app\pos\page.tsx:612:  const [customDepartmentName, 
+setCustomDepartmentName] = useState("Kitchen");
+  app\frontend\src\app\pos\page.tsx:613:  const [customCategoryName, 
+setCustomCategoryName] = useState("Custom");
+  app\frontend\src\app\pos\page.tsx:614:  const [customReason, 
+setCustomReason] = useState("Special request");
+  app\frontend\src\app\pos\page.tsx:615:  const [customNote, 
+setCustomNote] = useState("");
+  app\frontend\src\app\pos\page.tsx:616:  const [isAddingCustomItem, 
+setIsAddingCustomItem] = useState(false);
+  app\frontend\src\app\pos\page.tsx:617:  const [isCustomItemOpen, 
+setIsCustomItemOpen] = useState(false);
+  app\frontend\src\app\pos\page.tsx:618:  const [isSendingKOT, 
+setIsSendingKOT] = useState(false);
+  app\frontend\src\app\pos\page.tsx:619:  const [isSendOrderConfirmOpen, 
+setIsSendOrderConfirmOpen] = useState(false);
+  app\frontend\src\app\pos\page.tsx:620:  const [isFinalizingPayment, 
+setIsFinalizingPayment] = useState(false);
+  app\frontend\src\app\pos\page.tsx:621:  const [voidSelections, 
+setVoidSelections] = useState<Record<string, number>>({});
+  app\frontend\src\app\pos\page.tsx:630:  useEffect(() => {
+  app\frontend\src\app\pos\page.tsx:631:    loadPOSData();
+  app\frontend\src\app\pos\page.tsx:632:  }, []);
+  app\frontend\src\app\pos\page.tsx:633:  useEffect(() => {
+> app\frontend\src\app\pos\page.tsx:634:    if (!isBillingOpen) return;
+  app\frontend\src\app\pos\page.tsx:635:    void 
+loadCreditLedgerAccounts(creditLedgerSearch);
+> app\frontend\src\app\pos\page.tsx:636:  }, [isBillingOpen]);
+  app\frontend\src\app\pos\page.tsx:637:
+  app\frontend\src\app\pos\page.tsx:638:  useEffect(() => {
+> app\frontend\src\app\pos\page.tsx:639:    if (!isBillingOpen) return;
+  app\frontend\src\app\pos\page.tsx:640:    const 
+creditLedgerSearchDebounce = window.setTimeout(() => {
+  app\frontend\src\app\pos\page.tsx:641:      void 
+loadCreditLedgerAccounts(creditLedgerSearch);
+  app\frontend\src\app\pos\page.tsx:642:    }, 250);
+  app\frontend\src\app\pos\page.tsx:643:    return () => 
+window.clearTimeout(creditLedgerSearchDebounce);
+> app\frontend\src\app\pos\page.tsx:644:  }, [creditLedgerSearch, 
+isBillingOpen]);
+  app\frontend\src\app\pos\page.tsx:645:  useEffect(() => {
+  app\frontend\src\app\pos\page.tsx:646:    function 
+handleClickOutside(event: MouseEvent) {
+  app\frontend\src\app\pos\page.tsx:647:      const target = event.target 
+as Node;
+  app\frontend\src\app\pos\page.tsx:648:      if (itemSearchRef.current 
+&& !itemSearchRef.current.contains(target)) setIsItemDropdownOpen(false);
+  app\frontend\src\app\pos\page.tsx:649:    }
+  app\frontend\src\app\pos\page.tsx:650:    
+document.addEventListener("mousedown", handleClickOutside);
+  app\frontend\src\app\pos\page.tsx:651:    return () => 
+document.removeEventListener("mousedown", handleClickOutside);
+  app\frontend\src\app\pos\page.tsx:652:  }, []);
+  app\frontend\src\app\pos\page.tsx:653:
+  app\frontend\src\app\pos\page.tsx:654:  async function loadPOSData() {
+  app\frontend\src\app\pos\page.tsx:784:  const creditAmount = 
+roundMoney(selectedCreditLedger?.amount ?? 0);
+  app\frontend\src\app\pos\page.tsx:785:  const remainingAmount = 
+roundMoney(Math.max(grandTotal - paidAmount - creditAmount, 0));
+  app\frontend\src\app\pos\page.tsx:786:  const changeReturn = 
+roundMoney(paymentEntries.reduce((sum, entry) => sum + 
+(entry.changeReturn || 0), 0));
+  app\frontend\src\app\pos\page.tsx:787:  const canSendKOT = 
+Boolean(activeOrder && unplacedItems.length > 0 && !isSendingKOT);
+> app\frontend\src\app\pos\page.tsx:788:  const canOpenBilling = 
+Boolean(activeOrder && billablePlacedItems.length > 0);
+  app\frontend\src\app\pos\page.tsx:789:
+  app\frontend\src\app\pos\page.tsx:790:  function addAdminLog(title: 
+string, message: string) {
+  app\frontend\src\app\pos\page.tsx:791:    setAdminLogs((current) => [{ 
+id: createId("LOG"), title, message, time: formatTime() }, 
+...current].slice(0, 8));
+  app\frontend\src\app\pos\page.tsx:792:  }
+  app\frontend\src\app\pos\page.tsx:793:  async function 
+loadCreditLedgerAccounts(search = "") {
+  app\frontend\src\app\pos\page.tsx:794:    
+setIsCreditLedgerLoading(true);
+  app\frontend\src\app\pos\page.tsx:795:    setCreditLedgerError("");
+  app\frontend\src\app\pos\page.tsx:796:    try {
+  app\frontend\src\app\pos\page.tsx:797:      const response = await 
+api.ledgerAccounts({
+  app\frontend\src\app\pos\page.tsx:798:        type: "All",
+  app\frontend\src\app\pos\page.tsx:1084:    
+setSelectedCreditLedger(null);
+  app\frontend\src\app\pos\page.tsx:1085:    setCreditLedgerSearch("");
+  app\frontend\src\app\pos\page.tsx:1086:    setCreditNote("");
+  app\frontend\src\app\pos\page.tsx:1087:    setCreditNote("");
+> app\frontend\src\app\pos\page.tsx:1088:    setIsBillingOpen(false);
+  app\frontend\src\app\pos\page.tsx:1089:  }
+  app\frontend\src\app\pos\page.tsx:1090:
+  app\frontend\src\app\pos\page.tsx:1091:  function closeOrderView() {
+  app\frontend\src\app\pos\page.tsx:1092:    discardAndCloseOrderView();
+  app\frontend\src\app\pos\page.tsx:1093:  }
+  app\frontend\src\app\pos\page.tsx:1094:
+  app\frontend\src\app\pos\page.tsx:1095:  async function addItem(item: 
+MenuItem) {
+  app\frontend\src\app\pos\page.tsx:1096:    if 
+(!activeOrder?.backendOrderId) {
+  app\frontend\src\app\pos\page.tsx:1097:      addAdminLog("Item add 
+blocked", "No backend order is active.");
+  app\frontend\src\app\pos\page.tsx:1098:      return;
+  app\frontend\src\app\pos\page.tsx:1190:    }
+  app\frontend\src\app\pos\page.tsx:1191:    const departmentName =
+  app\frontend\src\app\pos\page.tsx:1192:      customTicketType === "BOT"
+  app\frontend\src\app\pos\page.tsx:1193:        ? "Bar"
+> app\frontend\src\app\pos\page.tsx:1194:        : customTicketType === 
+"BILLING_ONLY"
+  app\frontend\src\app\pos\page.tsx:1195:          ? "Counter"
+  app\frontend\src\app\pos\page.tsx:1196:          : "Kitchen";
+  app\frontend\src\app\pos\page.tsx:1197:    setIsAddingCustomItem(true);
+  app\frontend\src\app\pos\page.tsx:1198:    try {
+  app\frontend\src\app\pos\page.tsx:1199:      const refreshedOrder = 
+await api.addCustomOrderItem<BackendOrder>(activeOrder.backendOrderId, {
+  app\frontend\src\app\pos\page.tsx:1200:        name,
+  app\frontend\src\app\pos\page.tsx:1201:        price,
+  app\frontend\src\app\pos\page.tsx:1202:        quantity,
+  app\frontend\src\app\pos\page.tsx:1203:        ticketType: 
+customTicketType,
+  app\frontend\src\app\pos\page.tsx:1204:        departmentName,
+  app\frontend\src\app\pos\page.tsx:1232:        )
+  app\frontend\src\app\pos\page.tsx:1233:      );
+  app\frontend\src\app\pos\page.tsx:1234:      addAdminLog(
+  app\frontend\src\app\pos\page.tsx:1235:        "Custom item added",
+> app\frontend\src\app\pos\page.tsx:1236:        `${name} x${quantity} 
+added as ${customTicketType === "BILLING_ONLY" ? "Billing Only" : 
+customTicketType}.`
+  app\frontend\src\app\pos\page.tsx:1237:      );
+  app\frontend\src\app\pos\page.tsx:1238:      setCustomItemName("");
+  app\frontend\src\app\pos\page.tsx:1239:      setCustomItemPrice("");
+  app\frontend\src\app\pos\page.tsx:1240:      setCustomItemQuantity("1");
+  app\frontend\src\app\pos\page.tsx:1241:      setCustomTicketType("KOT");
+  app\frontend\src\app\pos\page.tsx:1242:      
+setCustomDepartmentName("Kitchen");
+  app\frontend\src\app\pos\page.tsx:1243:      
+setCustomCategoryName("Custom");
+  app\frontend\src\app\pos\page.tsx:1244:      setCustomReason("Special 
+request");
+  app\frontend\src\app\pos\page.tsx:1245:      setCustomNote("");
+  app\frontend\src\app\pos\page.tsx:1246:      setIsCustomItemOpen(false);
+  app\frontend\src\app\pos\page.tsx:1444:    } finally {
+  app\frontend\src\app\pos\page.tsx:1445:      
+setIsVoidingPlacedItem(false);
+  app\frontend\src\app\pos\page.tsx:1446:    }
+  app\frontend\src\app\pos\page.tsx:1447:  }
+> app\frontend\src\app\pos\page.tsx:1448:  async function 
+openBillingFromFreshBackend() {
+  app\frontend\src\app\pos\page.tsx:1449:    if 
+(!activeOrder?.backendOrderId) {
+> app\frontend\src\app\pos\page.tsx:1450:      addAdminLog("Billing 
+blocked", "No backend order is active.");
+  app\frontend\src\app\pos\page.tsx:1451:      return;
+  app\frontend\src\app\pos\page.tsx:1452:    }
+  app\frontend\src\app\pos\page.tsx:1453:    try {
+  app\frontend\src\app\pos\page.tsx:1454:      const refreshedOrder = 
+await api.getOrder<BackendOrder>(activeOrder.backendOrderId);
+  app\frontend\src\app\pos\page.tsx:1455:      const normalizedOrder = 
+normalizeBackendOrderToActiveOrder(
+  app\frontend\src\app\pos\page.tsx:1456:        refreshedOrder,
+  app\frontend\src\app\pos\page.tsx:1457:        activeOrder.table,
+  app\frontend\src\app\pos\page.tsx:1458:      );
+  app\frontend\src\app\pos\page.tsx:1459:      
+setActiveOrder(normalizedOrder);
+  app\frontend\src\app\pos\page.tsx:1460:      const nextAmount = 
+getItemsTotal([
+  app\frontend\src\app\pos\page.tsx:1483:      
+setSelectedCreditLedger(null);
+  app\frontend\src\app\pos\page.tsx:1484:      setCreditLedgerSearch("");
+  app\frontend\src\app\pos\page.tsx:1485:      setCreditNote("");
+  app\frontend\src\app\pos\page.tsx:1486:      setPaymentAmount("");
+> app\frontend\src\app\pos\page.tsx:1487:      const nextBillingMode: 
+BillingPortalMode =
+  app\frontend\src\app\pos\page.tsx:1488:        
+normalizedOrder.table.status === "Billed" ? "settle" : "finalize";
+> app\frontend\src\app\pos\page.tsx:1489:      
+setBillingPortalMode(nextBillingMode);
+> app\frontend\src\app\pos\page.tsx:1490:      setIsBillingOpen(true);
+  app\frontend\src\app\pos\page.tsx:1491:      if (nextAmount !== 
+grandTotal) {
+  app\frontend\src\app\pos\page.tsx:1492:        addAdminLog(
+> app\frontend\src\app\pos\page.tsx:1493:          "Billing total 
+refreshed",
+> app\frontend\src\app\pos\page.tsx:1494:          "Billing total updated 
+from Rs. " +
+  app\frontend\src\app\pos\page.tsx:1495:            
+formatMoney(grandTotal) +
+  app\frontend\src\app\pos\page.tsx:1496:            " to Rs. " +
+  app\frontend\src\app\pos\page.tsx:1497:            
+formatMoney(nextAmount) +
+  app\frontend\src\app\pos\page.tsx:1498:            " using backend 
+order items.",
+  app\frontend\src\app\pos\page.tsx:1499:        );
+  app\frontend\src\app\pos\page.tsx:1500:      }
+  app\frontend\src\app\pos\page.tsx:1501:    } catch (error) {
+  app\frontend\src\app\pos\page.tsx:1502:      const message =
+  app\frontend\src\app\pos\page.tsx:1503:        error instanceof Error
+  app\frontend\src\app\pos\page.tsx:1504:          ? error.message
+> app\frontend\src\app\pos\page.tsx:1505:          : "Could not refresh 
+backend order before billing.";
+> app\frontend\src\app\pos\page.tsx:1506:      addAdminLog("Billing 
+refresh failed", message);
+  app\frontend\src\app\pos\page.tsx:1507:      window.alert(message);
+  app\frontend\src\app\pos\page.tsx:1508:    }
+  app\frontend\src\app\pos\page.tsx:1509:  }
+  app\frontend\src\app\pos\page.tsx:1510:  async function 
+refreshActiveOrder() {
+  app\frontend\src\app\pos\page.tsx:1511:    if 
+(!activeOrder?.backendOrderId) return;
+  app\frontend\src\app\pos\page.tsx:1512:    try {
+  app\frontend\src\app\pos\page.tsx:1513:      const refreshedOrder = 
+await api.getOrder<BackendOrder>(activeOrder.backendOrderId);
+  app\frontend\src\app\pos\page.tsx:1514:      const normalizedOrder = 
+normalizeBackendOrderToActiveOrder(
+  app\frontend\src\app\pos\page.tsx:1515:        refreshedOrder,
+  app\frontend\src\app\pos\page.tsx:1516:        activeOrder.table
+  app\frontend\src\app\pos\page.tsx:1650:    if 
+(billablePlacedItems.length === 0) {
+  app\frontend\src\app\pos\page.tsx:1651:      addAdminLog("Print 
+blocked", "Send items first before printing a provisional bill.");
+  app\frontend\src\app\pos\page.tsx:1652:      return;
+  app\frontend\src\app\pos\page.tsx:1653:    }
+> app\frontend\src\app\pos\page.tsx:1654:    setIsBillingOpen(false);
+  app\frontend\src\app\pos\page.tsx:1655:    
+setProvisionalBillPrintError("");
+  app\frontend\src\app\pos\page.tsx:1656:    
+setIsProvisionalBillOpen(true);
+  app\frontend\src\app\pos\page.tsx:1657:  }
+  app\frontend\src\app\pos\page.tsx:1658:  async function 
+handlePrintProvisionalBill() {
+  app\frontend\src\app\pos\page.tsx:1659:    if 
+(!activeOrder?.backendOrderId || isPrintingProvisionalBill) return;
+  app\frontend\src\app\pos\page.tsx:1660:    if 
+(billablePlacedItems.length === 0) {
+  app\frontend\src\app\pos\page.tsx:1661:      
+setProvisionalBillPrintError("Send items first before printing a 
+provisional bill.");
+  app\frontend\src\app\pos\page.tsx:1662:      addAdminLog("Print 
+blocked", "Send items first before printing a provisional bill.");
+  app\frontend\src\app\pos\page.tsx:1663:      return;
+  app\frontend\src\app\pos\page.tsx:1664:    }
+  app\frontend\src\app\pos\page.tsx:1901:  async function 
+generateFinalBill() {
+  app\frontend\src\app\pos\page.tsx:1902:    if (isFinalizingPayment) 
+return;
+  app\frontend\src\app\pos\page.tsx:1903:    if 
+(!activeOrder?.backendOrderId) {
+  app\frontend\src\app\pos\page.tsx:1904:      const message = "Backend 
+order ID is missing. Refresh POS and try again.";
+> app\frontend\src\app\pos\page.tsx:1905:      addAdminLog("Billing 
+blocked", message);
+  app\frontend\src\app\pos\page.tsx:1906:      window.alert(message);
+  app\frontend\src\app\pos\page.tsx:1907:      return;
+  app\frontend\src\app\pos\page.tsx:1908:    }
+  app\frontend\src\app\pos\page.tsx:1909:    if 
+(billablePlacedItems.length === 0) {
+  app\frontend\src\app\pos\page.tsx:1910:      const message = "No placed 
+billable items found. Send KOT/BOT before generating final tax invoice.";
+> app\frontend\src\app\pos\page.tsx:1911:      addAdminLog("Billing 
+blocked", message);
+  app\frontend\src\app\pos\page.tsx:1912:      window.alert(message);
+  app\frontend\src\app\pos\page.tsx:1913:      return;
+  app\frontend\src\app\pos\page.tsx:1914:    }
+> app\frontend\src\app\pos\page.tsx:1915:    if (activeOrder.table.status 
+=== "Billed") {
+> app\frontend\src\app\pos\page.tsx:1916:      const message = "Final tax 
+invoice is already generated. Use Settle Bill.";
+> app\frontend\src\app\pos\page.tsx:1917:      addAdminLog("Billing 
+blocked", message);
+  app\frontend\src\app\pos\page.tsx:1918:      window.alert(message);
+  app\frontend\src\app\pos\page.tsx:1919:      return;
+  app\frontend\src\app\pos\page.tsx:1920:    }
+  app\frontend\src\app\pos\page.tsx:1921:    const billedTable = 
+activeOrder.table;
+  app\frontend\src\app\pos\page.tsx:1922:    setIsFinalizingPayment(true);
+  app\frontend\src\app\pos\page.tsx:1923:    try {
+  app\frontend\src\app\pos\page.tsx:1924:      const result = await 
+api.finalizeBill<{
+  app\frontend\src\app\pos\page.tsx:1925:        order?: BackendOrder;
+  app\frontend\src\app\pos\page.tsx:1926:        invoice?: {
+  app\frontend\src\app\pos\page.tsx:1927:          id?: string;
+  app\frontend\src\app\pos\page.tsx:2020:              }
+  app\frontend\src\app\pos\page.tsx:2021:            : table,
+  app\frontend\src\app\pos\page.tsx:2022:        ),
+  app\frontend\src\app\pos\page.tsx:2023:      );
+> app\frontend\src\app\pos\page.tsx:2024:      
+setBillingPortalMode("settle");
+> app\frontend\src\app\pos\page.tsx:2025:      setIsBillingOpen(false);
+  app\frontend\src\app\pos\page.tsx:2026:      addAdminLog(
+  app\frontend\src\app\pos\page.tsx:2027:        "Final tax invoice 
+generated",
+  app\frontend\src\app\pos\page.tsx:2028:        billedTable.name +
+  app\frontend\src\app\pos\page.tsx:2029:          " - " +
+  app\frontend\src\app\pos\page.tsx:2030:          invoiceCode +
+  app\frontend\src\app\pos\page.tsx:2031:          " generated. Table 
+marked Billed and awaiting settlement.",
+  app\frontend\src\app\pos\page.tsx:2032:      );
+  app\frontend\src\app\pos\page.tsx:2033:      await loadPOSData();
+  app\frontend\src\app\pos\page.tsx:2034:    } catch (error) {
+  app\frontend\src\app\pos\page.tsx:2035:      const message =
+  app\frontend\src\app\pos\page.tsx:2036:        error instanceof Error
+  app\frontend\src\app\pos\page.tsx:2037:          ? error.message
+> app\frontend\src\app\pos\page.tsx:2038:          : "Could not generate 
+final tax invoice.";
+  app\frontend\src\app\pos\page.tsx:2039:      console.error("POS final 
+invoice generation failed:", error);
+  app\frontend\src\app\pos\page.tsx:2040:      addAdminLog("Final invoice 
+failed", message);
+  app\frontend\src\app\pos\page.tsx:2041:      window.alert(message);
+  app\frontend\src\app\pos\page.tsx:2042:    } finally {
+  app\frontend\src\app\pos\page.tsx:2043:      
+setIsFinalizingPayment(false);
+  app\frontend\src\app\pos\page.tsx:2044:    }
+  app\frontend\src\app\pos\page.tsx:2045:  }
+  app\frontend\src\app\pos\page.tsx:2046:  async function 
+completePayment() {
+  app\frontend\src\app\pos\page.tsx:2047:    if (isFinalizingPayment) 
+return;
+  app\frontend\src\app\pos\page.tsx:2048:    if (!activeOrder) {
+  app\frontend\src\app\pos\page.tsx:2050:      addAdminLog("Settlement 
+blocked", message);
+  app\frontend\src\app\pos\page.tsx:2051:      window.alert(message);
+  app\frontend\src\app\pos\page.tsx:2052:      return;
+  app\frontend\src\app\pos\page.tsx:2053:    }
+> app\frontend\src\app\pos\page.tsx:2054:    if (activeOrder.table.status 
+!== "Billed") {
+> app\frontend\src\app\pos\page.tsx:2055:      const message = "Generate 
+final tax invoice before settlement.";
+  app\frontend\src\app\pos\page.tsx:2056:      addAdminLog("Settlement 
+blocked", message);
+  app\frontend\src\app\pos\page.tsx:2057:      window.alert(message);
+  app\frontend\src\app\pos\page.tsx:2058:      return;
+  app\frontend\src\app\pos\page.tsx:2059:    }
+  app\frontend\src\app\pos\page.tsx:2060:    if (remainingAmount > 0) {
+  app\frontend\src\app\pos\page.tsx:2061:      const message = "Payment 
+is not fully covered yet.";
+  app\frontend\src\app\pos\page.tsx:2062:      addAdminLog("Settlement 
+blocked", message);
+  app\frontend\src\app\pos\page.tsx:2063:      window.alert(message);
+  app\frontend\src\app\pos\page.tsx:2064:      return;
+  app\frontend\src\app\pos\page.tsx:2065:    }
+  app\frontend\src\app\pos\page.tsx:2132:          " settled with receipt 
+" +
+  app\frontend\src\app\pos\page.tsx:2133:          
+(result.payment?.receiptNumber || "Payment Receipt") +
+  app\frontend\src\app\pos\page.tsx:2134:          ". Table released.",
+  app\frontend\src\app\pos\page.tsx:2135:      );
+> app\frontend\src\app\pos\page.tsx:2136:      setIsBillingOpen(false);
+  app\frontend\src\app\pos\page.tsx:2137:      setTables((current) =>
+  app\frontend\src\app\pos\page.tsx:2138:        current.map((table) =>
+  app\frontend\src\app\pos\page.tsx:2139:          table.id === 
+paidTable.id
+  app\frontend\src\app\pos\page.tsx:2140:            ? {
+  app\frontend\src\app\pos\page.tsx:2141:                ...table,
+  app\frontend\src\app\pos\page.tsx:2142:                status: "Free",
+  app\frontend\src\app\pos\page.tsx:2143:                activeOrder: 
+undefined,
+  app\frontend\src\app\pos\page.tsx:2144:                amount: 
+undefined,
+  app\frontend\src\app\pos\page.tsx:2145:                guests: 
+undefined,
+  app\frontend\src\app\pos\page.tsx:2146:                lastOrderAtISO: 
+undefined,
+  app\frontend\src\app\pos\page.tsx:2153:    } catch (error) {
+  app\frontend\src\app\pos\page.tsx:2154:      const message =
+  app\frontend\src\app\pos\page.tsx:2155:        error instanceof Error
+  app\frontend\src\app\pos\page.tsx:2156:          ? error.message
+> app\frontend\src\app\pos\page.tsx:2157:          : "Could not settle 
+bill.";
+  app\frontend\src\app\pos\page.tsx:2158:      console.error("POS 
+settlement failed:", error);
+  app\frontend\src\app\pos\page.tsx:2159:      addAdminLog("Settlement 
+failed", message);
+  app\frontend\src\app\pos\page.tsx:2160:      window.alert(message);
+  app\frontend\src\app\pos\page.tsx:2161:    } finally {
+  app\frontend\src\app\pos\page.tsx:2162:      
+setIsFinalizingPayment(false);
+  app\frontend\src\app\pos\page.tsx:2163:    }
+  app\frontend\src\app\pos\page.tsx:2164:  }
+  app\frontend\src\app\pos\page.tsx:2165:
+  app\frontend\src\app\pos\page.tsx:2166:  function 
+openOriginalTaxInvoicePrintWindow({
+  app\frontend\src\app\pos\page.tsx:2167:    invoiceCode,
+  app\frontend\src\app\pos\page.tsx:2347:        event.stopPropagation();
+  app\frontend\src\app\pos\page.tsx:2348:        
+setIsSendOrderConfirmOpen(false);
+  app\frontend\src\app\pos\page.tsx:2349:        return;
+  app\frontend\src\app\pos\page.tsx:2350:      }
+> app\frontend\src\app\pos\page.tsx:2351:      if (isBillingOpen) {
+  app\frontend\src\app\pos\page.tsx:2352:        event.preventDefault();
+  app\frontend\src\app\pos\page.tsx:2353:        event.stopPropagation();
+> app\frontend\src\app\pos\page.tsx:2354:        setIsBillingOpen(false);
+  app\frontend\src\app\pos\page.tsx:2355:        return;
+  app\frontend\src\app\pos\page.tsx:2356:      }
+  app\frontend\src\app\pos\page.tsx:2357:      if (isCustomItemOpen) {
+  app\frontend\src\app\pos\page.tsx:2358:        event.preventDefault();
+  app\frontend\src\app\pos\page.tsx:2359:        event.stopPropagation();
+  app\frontend\src\app\pos\page.tsx:2360:        
+setIsCustomItemOpen(false);
+  app\frontend\src\app\pos\page.tsx:2361:        return;
+  app\frontend\src\app\pos\page.tsx:2362:      }
+  app\frontend\src\app\pos\page.tsx:2363:      if 
+(isReservationModalOpen) {
+  app\frontend\src\app\pos\page.tsx:2364:        event.preventDefault();
+  app\frontend\src\app\pos\page.tsx:2373:    isVoidingPlacedItem,
+  app\frontend\src\app\pos\page.tsx:2374:    isFinalizingPayment,
+  app\frontend\src\app\pos\page.tsx:2375:    isAddingCustomItem,
+  app\frontend\src\app\pos\page.tsx:2376:    isSendOrderConfirmOpen,
+> app\frontend\src\app\pos\page.tsx:2377:    isBillingOpen,
+  app\frontend\src\app\pos\page.tsx:2378:    isCustomItemOpen,
+  app\frontend\src\app\pos\page.tsx:2379:    isReservationModalOpen,
+  app\frontend\src\app\pos\page.tsx:2380:    closeReservationModal,
+  app\frontend\src\app\pos\page.tsx:2381:  ]);
+  app\frontend\src\app\pos\page.tsx:2382:  // Esc closes the top-most POS 
+portal only.
+  app\frontend\src\app\pos\page.tsx:2383:  return (
+  app\frontend\src\app\pos\page.tsx:2384:    <div className="w-full 
+min-w-0">
+  app\frontend\src\app\pos\page.tsx:2385:      <div className="relative 
+w-full xl:pr-[440px]">
+  app\frontend\src\app\pos\page.tsx:2386:        <div className="min-w-0">
+  app\frontend\src\app\pos\page.tsx:2387:          {!activeOrder ? 
+<PageHeader loading={apiState.loading} onRefresh={loadPOSData} /> : null}
+  app\frontend\src\app\pos\page.tsx:2430:      addItem={addItem}
+  app\frontend\src\app\pos\page.tsx:2431:      openCustomItem={() => 
+setIsCustomItemOpen(true)}
+  app\frontend\src\app\pos\page.tsx:2432:      adminLogs={adminLogs}
+  app\frontend\src\app\pos\page.tsx:2433:      
+closeOrderView={closeOrderView}
+> app\frontend\src\app\pos\page.tsx:2434:      
+canOpenBilling={canOpenBilling}
+> app\frontend\src\app\pos\page.tsx:2435:      
+onOpenBilling={openBillingFromFreshBackend}
+> app\frontend\src\app\pos\page.tsx:2436:      
+canApplyDiscount={activeOrder.table.status !== "Billed" && 
+billablePlacedItems.length > 0}
+  app\frontend\src\app\pos\page.tsx:2437:      
+discountPercent={activeOrder.discountPercent}
+  app\frontend\src\app\pos\page.tsx:2438:      onOpenDiscount={() => 
+setIsOrderDiscountOpen(true)}
+  app\frontend\src\app\pos\page.tsx:2439:      
+onOpenVoidItems={openVoidItemsPortal}
+  app\frontend\src\app\pos\page.tsx:2440:      
+onPrintProvisionalBill={printProvisionalBill}
+  app\frontend\src\app\pos\page.tsx:2441:      
+onRefreshOrder={refreshActiveOrder}
+  app\frontend\src\app\pos\page.tsx:2442:      
+onVoidPlacedItem={openVoidPlacedItem}
+  app\frontend\src\app\pos\page.tsx:2443:    />
+  app\frontend\src\app\pos\page.tsx:2444:  )}
+  app\frontend\src\app\pos\page.tsx:2445:</main>
+  app\frontend\src\app\pos\page.tsx:2446:        </div>
+  app\frontend\src\app\pos\page.tsx:2450:            
+activeOrder={activeOrder}
+  app\frontend\src\app\pos\page.tsx:2451:            
+previewTable={selectedTablePreview}
+  app\frontend\src\app\pos\page.tsx:2452:                        
+canSendKOT={canSendKOT}
+  app\frontend\src\app\pos\page.tsx:2453:            
+isSendingKOT={isSendingKOT}
+> app\frontend\src\app\pos\page.tsx:2454:            
+canOpenBilling={canOpenBilling}
+  app\frontend\src\app\pos\page.tsx:2455:            
+onStartOrderFromPreview={() => {
+  app\frontend\src\app\pos\page.tsx:2456:              if 
+(selectedTablePreview) selectTable(selectedTablePreview);
+  app\frontend\src\app\pos\page.tsx:2457:            }}
+  app\frontend\src\app\pos\page.tsx:2458:            onSendKOT={() => 
+setIsSendOrderConfirmOpen(true)}
+> app\frontend\src\app\pos\page.tsx:2459:            
+onOpenBilling={openBillingFromFreshBackend}
+  app\frontend\src\app\pos\page.tsx:2460:            
+onOpenVoidItems={openVoidItemsPortal}
+  app\frontend\src\app\pos\page.tsx:2461:            
+onOpenReserveTable={() => {
+  app\frontend\src\app\pos\page.tsx:2462:              if 
+(selectedTablePreview) openReserveTable(selectedTablePreview);
+  app\frontend\src\app\pos\page.tsx:2463:            }}
+  app\frontend\src\app\pos\page.tsx:2464:            
+onCancelReservation={() => {
+  app\frontend\src\app\pos\page.tsx:2465:              if 
+(selectedTablePreview) cancelReservation(selectedTablePreview);
+  app\frontend\src\app\pos\page.tsx:2466:            }}
+  app\frontend\src\app\pos\page.tsx:2467:            
+changeUnplacedQuantity={changeUnplacedQuantity}
+  app\frontend\src\app\pos\page.tsx:2468:            
+commitUnplacedQuantity={commitUnplacedQuantity}
+  app\frontend\src\app\pos\page.tsx:2469:            
+quantityInputDrafts={quantityInputDrafts}
+  app\frontend\src\app\pos\page.tsx:2500:      )}
+  app\frontend\src\app\pos\page.tsx:2501:
+  app\frontend\src\app\pos\page.tsx:2502:      
+  app\frontend\src\app\pos\page.tsx:2503:
+> app\frontend\src\app\pos\page.tsx:2504:      {isBillingOpen && 
+activeOrder && (
+  app\frontend\src\app\pos\page.tsx:2505:
+> app\frontend\src\app\pos\page.tsx:2506:        <BillingPortalComponent
+> app\frontend\src\app\pos\page.tsx:2507:          
+portalMode={billingPortalMode}
+  app\frontend\src\app\pos\page.tsx:2508:          activeOrder={{ 
+...activeOrder, placedItems: billablePlacedItems }}
+  app\frontend\src\app\pos\page.tsx:2509:          subtotal={subtotal}
+  app\frontend\src\app\pos\page.tsx:2510:          
+taxableAmount={taxableAmount}
+  app\frontend\src\app\pos\page.tsx:2511:          vat={vat}
+  app\frontend\src\app\pos\page.tsx:2512:          
+discountAmount={discountAmount}
+  app\frontend\src\app\pos\page.tsx:2513:          grandTotal={grandTotal}
+  app\frontend\src\app\pos\page.tsx:2514:          paidAmount={paidAmount}
+  app\frontend\src\app\pos\page.tsx:2515:          
+remainingAmount={remainingAmount}
+  app\frontend\src\app\pos\page.tsx:2516:          
+changeReturn={changeReturn}
+  app\frontend\src\app\pos\page.tsx:2517:          
+creditAmount={creditAmount}
+  app\frontend\src\app\pos\page.tsx:2530:          
+setPaymentAmount={setPaymentAmount}
+  app\frontend\src\app\pos\page.tsx:2531:          
+addPaymentEntry={addPaymentEntry}
+  app\frontend\src\app\pos\page.tsx:2532:          
+removePaymentEntry={removePaymentEntry}
+  app\frontend\src\app\pos\page.tsx:2533:          
+setDiscountPercent={(value) => updateActiveOrder((order) => ({ ...order, 
+discountPercent: value }))}
+> app\frontend\src\app\pos\page.tsx:2534:          
+completePayment={billingPortalMode === "finalize" ? generateFinalBill : 
+completePayment}
+  app\frontend\src\app\pos\page.tsx:2535:          
+isFinalizingPayment={isFinalizingPayment}
+> app\frontend\src\app\pos\page.tsx:2536:          onClose={() => 
+setIsBillingOpen(false)}
+  app\frontend\src\app\pos\page.tsx:2537:        />
+  app\frontend\src\app\pos\page.tsx:2538:      )}
+  app\frontend\src\app\pos\page.tsx:2539:      {isProvisionalBillOpen && 
+activeOrder && (
+> app\frontend\src\app\pos\page.tsx:2540:        <BillingPortalComponent
+  app\frontend\src\app\pos\page.tsx:2541:          
+portalMode="provisional"
+  app\frontend\src\app\pos\page.tsx:2542:          activeOrder={{ 
+...activeOrder, placedItems: billablePlacedItems }}
+  app\frontend\src\app\pos\page.tsx:2543:          subtotal={subtotal}
+  app\frontend\src\app\pos\page.tsx:2544:          
+taxableAmount={taxableAmount}
+  app\frontend\src\app\pos\page.tsx:2545:          vat={vat}
+  app\frontend\src\app\pos\page.tsx:2546:          
+discountAmount={discountAmount}
+  app\frontend\src\app\pos\page.tsx:2547:          grandTotal={grandTotal}
+  app\frontend\src\app\pos\page.tsx:2548:          paidAmount={paidAmount}
+  app\frontend\src\app\pos\page.tsx:2549:          
+remainingAmount={remainingAmount}
+  app\frontend\src\app\pos\page.tsx:2550:          
+changeReturn={changeReturn}
+  app\frontend\src\app\pos\page.tsx:2608:          
+ticketType={customTicketType}
+  app\frontend\src\app\pos\page.tsx:2609:          setTicketType={(value) 
+=> {
+  app\frontend\src\app\pos\page.tsx:2610:            
+setCustomTicketType(value);
+  app\frontend\src\app\pos\page.tsx:2611:            
+setCustomDepartmentName(
+> app\frontend\src\app\pos\page.tsx:2612:              value === "BOT" ? 
+"Bar" : value === "BILLING_ONLY" ? "Counter" : "Kitchen"
+  app\frontend\src\app\pos\page.tsx:2613:            );
+  app\frontend\src\app\pos\page.tsx:2614:          }}
+  app\frontend\src\app\pos\page.tsx:2615:          
+departmentName={customDepartmentName}
+  app\frontend\src\app\pos\page.tsx:2616:          
+categoryName={customCategoryName}
+  app\frontend\src\app\pos\page.tsx:2617:          
+setCategoryName={setCustomCategoryName}
+  app\frontend\src\app\pos\page.tsx:2618:          reason={customReason}
+  app\frontend\src\app\pos\page.tsx:2619:          
+setReason={setCustomReason}
+  app\frontend\src\app\pos\page.tsx:2620:          note={customNote}
+  app\frontend\src\app\pos\page.tsx:2621:          setNote={setCustomNote}
+  app\frontend\src\app\pos\page.tsx:2622:          
+isSaving={isAddingCustomItem}
+  app\frontend\src\app\pos\page.tsx:2660:              <CheckCircle2 
+className="h-6 w-6" />
+  app\frontend\src\app\pos\page.tsx:2661:            </div>
+  app\frontend\src\app\pos\page.tsx:2662:            <div>
+  app\frontend\src\app\pos\page.tsx:2663:              <p 
+className="text-[10px] font-black uppercase tracking-[0.22em] 
+text-emerald-600 dark:text-emerald-300">
+> app\frontend\src\app\pos\page.tsx:2664:                IRD Final Billing
+  app\frontend\src\app\pos\page.tsx:2665:              </p>
+  app\frontend\src\app\pos\page.tsx:2666:              <h3 
+className="text-xl font-black">Final Tax Invoice Created</h3>
+  app\frontend\src\app\pos\page.tsx:2667:            </div>
+  app\frontend\src\app\pos\page.tsx:2668:          </div>
+  app\frontend\src\app\pos\page.tsx:2669:          <button
+  app\frontend\src\app\pos\page.tsx:2670:            type="button"
+  app\frontend\src\app\pos\page.tsx:2671:            onClick={onClose}
+  app\frontend\src\app\pos\page.tsx:2672:            
+className="rounded-xl border border-slate-200 bg-slate-50 p-2 
+text-slate-500 transition hover:bg-slate-100 dark:border-white/[0.08] 
+dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]"
+  app\frontend\src\app\pos\page.tsx:2673:            aria-label="Close 
+invoice success"
+  app\frontend\src\app\pos\page.tsx:2674:          >
+  app\frontend\src\app\pos\page.tsx:2722:            </div>
+  app\frontend\src\app\pos\page.tsx:2723:          </div>
+  app\frontend\src\app\pos\page.tsx:2724:        </div>
+  app\frontend\src\app\pos\page.tsx:2725:        <p className="mt-4 
+rounded-2xl border border-blue-200 bg-blue-50 px-3 py-2 text-[12px] 
+font-bold leading-5 text-blue-700 dark:border-blue-400/20 
+dark:bg-blue-500/10 dark:text-blue-100">
+> app\frontend\src\app\pos\page.tsx:2726:          Original tax invoice 
+{data.originalPrintLabel} #{data.originalPrintNumber} was printed and 
+recorded automatically from POS. Extra customer copies must be printed 
+only from Billing/Fiscal invoice register.
+  app\frontend\src\app\pos\page.tsx:2727:        </p>
+  app\frontend\src\app\pos\page.tsx:2728:        <div className="mt-5 
+grid grid-cols-1 gap-2 sm:grid-cols-2">
+  app\frontend\src\app\pos\page.tsx:2729:          <button
+  app\frontend\src\app\pos\page.tsx:2730:            type="button"
+  app\frontend\src\app\pos\page.tsx:2731:            
+onClick={onGoToLedger}
+  app\frontend\src\app\pos\page.tsx:2732:            
+className="inline-flex h-11 items-center justify-center gap-2 rounded-xl 
+border border-slate-200 bg-white text-sm font-black text-slate-700 
+transition hover:bg-slate-50 dark:border-white/[0.08] 
+dark:bg-white/[0.045] dark:text-slate-200 dark:hover:bg-white/[0.08]"
+  app\frontend\src\app\pos\page.tsx:2733:          >
+  app\frontend\src\app\pos\page.tsx:2734:            <ReceiptText 
+className="h-4 w-4" />
+  app\frontend\src\app\pos\page.tsx:2735:            Ledger
+  app\frontend\src\app\pos\page.tsx:2736:          </button>
+  app\frontend\src\app\pos\page.tsx:2758:}
+  app\frontend\src\app\pos\page.tsx:2759:function 
+getTicketGroupForItem(item: OrderItem) {
+  app\frontend\src\app\pos\page.tsx:2760:  const selectedTicketType = 
+String(item.ticketType || "").toUpperCase();
+  app\frontend\src\app\pos\page.tsx:2761:  if (selectedTicketType === 
+"BOT") return "BOT";
+> app\frontend\src\app\pos\page.tsx:2762:  if (selectedTicketType === 
+"BILLING_ONLY") return "BILLING_ONLY";
+  app\frontend\src\app\pos\page.tsx:2763:  if (selectedTicketType === 
+"KOT") return "KOT";
+  app\frontend\src\app\pos\page.tsx:2764:  const text = `${item.category 
+|| ""} ${item.name || ""}`.toLowerCase();
+  app\frontend\src\app\pos\page.tsx:2765:  if (
+  app\frontend\src\app\pos\page.tsx:2766:    text.includes("bar") ||
+  app\frontend\src\app\pos\page.tsx:2767:    text.includes("beer") ||
+  app\frontend\src\app\pos\page.tsx:2768:    text.includes("wine") ||
+  app\frontend\src\app\pos\page.tsx:2769:    text.includes("whisky") ||
+  app\frontend\src\app\pos\page.tsx:2770:    text.includes("vodka") ||
+  app\frontend\src\app\pos\page.tsx:2771:    text.includes("rum") ||
+  app\frontend\src\app\pos\page.tsx:2772:    text.includes("cocktail") ||
+  app\frontend\src\app\pos\page.tsx:2795:  );
+  app\frontend\src\app\pos\page.tsx:2796:  const barItems = 
+activeOrder.unplacedItems.filter(
+  app\frontend\src\app\pos\page.tsx:2797:    (item) => 
+getTicketGroupForItem(item) === "BOT"
+  app\frontend\src\app\pos\page.tsx:2798:  );
+> app\frontend\src\app\pos\page.tsx:2799:  const billingOnlyItems = 
+activeOrder.unplacedItems.filter(
+> app\frontend\src\app\pos\page.tsx:2800:    (item) => 
+getTicketGroupForItem(item) === "BILLING_ONLY"
+  app\frontend\src\app\pos\page.tsx:2801:  );
+  app\frontend\src\app\pos\page.tsx:2802:  const totalQty = 
+activeOrder.unplacedItems.reduce(
+  app\frontend\src\app\pos\page.tsx:2803:    (sum, item) => sum + 
+item.quantity,
+  app\frontend\src\app\pos\page.tsx:2804:    0
+  app\frontend\src\app\pos\page.tsx:2805:  );
+  app\frontend\src\app\pos\page.tsx:2806:  const totalAmount = 
+getItemsTotal(activeOrder.unplacedItems);
+  app\frontend\src\app\pos\page.tsx:2807:  function CompactTicketGroup({
+  app\frontend\src\app\pos\page.tsx:2808:    label,
+  app\frontend\src\app\pos\page.tsx:2809:    type,
+  app\frontend\src\app\pos\page.tsx:2810:    items,
+  app\frontend\src\app\pos\page.tsx:2811:  }: {
+  app\frontend\src\app\pos\page.tsx:2812:    label: string;
+> app\frontend\src\app\pos\page.tsx:2813:    type: "KOT" | "BOT" | 
+"BILLING_ONLY";
+  app\frontend\src\app\pos\page.tsx:2814:    items: OrderItem[];
+  app\frontend\src\app\pos\page.tsx:2815:  }) {
+  app\frontend\src\app\pos\page.tsx:2816:    if (items.length === 0) 
+return null;
+  app\frontend\src\app\pos\page.tsx:2817:    const qty = 
+items.reduce((sum, item) => sum + item.quantity, 0);
+  app\frontend\src\app\pos\page.tsx:2818:    return (
+  app\frontend\src\app\pos\page.tsx:2819:      <section 
+className="rounded-xl border border-slate-200 bg-slate-50/70 
+dark:border-white/[0.07] dark:bg-white/[0.025]">
+  app\frontend\src\app\pos\page.tsx:2820:        <div className="flex h-9 
+items-center justify-between border-b border-slate-200 px-3 
+dark:border-white/[0.06]">
+  app\frontend\src\app\pos\page.tsx:2821:          <div className="flex 
+items-center gap-2">
+  app\frontend\src\app\pos\page.tsx:2822:            <span
+  app\frontend\src\app\pos\page.tsx:2823:              
+className={`rounded-md px-1.5 py-0.5 text-[10px] font-black uppercase 
+tracking-[0.12em] ${
+  app\frontend\src\app\pos\page.tsx:2899:          </div>
+  app\frontend\src\app\pos\page.tsx:2900:          <div 
+className="max-h-[46vh] space-y-2 overflow-y-auto pr-1">
+  app\frontend\src\app\pos\page.tsx:2901:            <CompactTicketGroup 
+label="Kitchen Ticket" type="KOT" items={kitchenItems} />
+  app\frontend\src\app\pos\page.tsx:2902:            <CompactTicketGroup 
+label="Bar Ticket" type="BOT" items={barItems} />
+> app\frontend\src\app\pos\page.tsx:2903:            <CompactTicketGroup 
+label="Billing Only" type="BILLING_ONLY" items={billingOnlyItems} />
+  app\frontend\src\app\pos\page.tsx:2904:          </div>
+  app\frontend\src\app\pos\page.tsx:2905:        </div>
+  app\frontend\src\app\pos\page.tsx:2906:        <div className="grid 
+grid-cols-2 gap-2 border-t border-slate-200 px-4 py-3 
+dark:border-white/[0.07]">
+  app\frontend\src\app\pos\page.tsx:2907:          <button
+  app\frontend\src\app\pos\page.tsx:2908:            type="button"
+  app\frontend\src\app\pos\page.tsx:2909:            onClick={onClose}
+  app\frontend\src\app\pos\page.tsx:2910:            disabled={isSending}
+  app\frontend\src\app\pos\page.tsx:2911:            className="h-10 
+rounded-xl border border-slate-200 bg-white text-sm font-black 
+text-slate-700 transition hover:bg-slate-50 active:scale-[0.985] 
+disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.08] 
+dark:bg-white/[0.045] dark:text-slate-200 dark:hover:bg-white/[0.07]"
+  app\frontend\src\app\pos\page.tsx:2912:          >
+  app\frontend\src\app\pos\page.tsx:2913:            Cancel
+  app\frontend\src\app\pos\page.tsx:3208:                />
+  app\frontend\src\app\pos\page.tsx:3209:              </label>
+  app\frontend\src\app\pos\page.tsx:3210:              <div 
+className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 
+dark:border-amber-400/15 dark:bg-amber-400/[0.06]">
+  app\frontend\src\app\pos\page.tsx:3211:                <p 
+className="text-[11px] font-semibold leading-5 text-amber-800 
+dark:text-amber-100/80">
+> app\frontend\src\app\pos\page.tsx:3212:                  Selected 
+quantity will be excluded from billing. Partial void keeps remaining 
+quantity active.
+  app\frontend\src\app\pos\page.tsx:3213:                </p>
+  app\frontend\src\app\pos\page.tsx:3214:              </div>
+  app\frontend\src\app\pos\page.tsx:3215:            </div>
+  app\frontend\src\app\pos\page.tsx:3216:            <div 
+className="mt-auto grid shrink-0 grid-cols-2 gap-2 pt-4">
+  app\frontend\src\app\pos\page.tsx:3217:              <button
+  app\frontend\src\app\pos\page.tsx:3218:                type="button"
+  app\frontend\src\app\pos\page.tsx:3219:                onClick={onClose}
+  app\frontend\src\app\pos\page.tsx:3220:                
+disabled={isSaving}
+  app\frontend\src\app\pos\page.tsx:3221:                className="h-10 
+rounded-xl border border-slate-200 bg-white text-sm font-black 
+text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 
+dark:border-white/[0.08] dark:bg-white/[0.045] dark:text-slate-200 
+dark:hover:bg-white/[0.07]"
+  app\frontend\src\app\pos\page.tsx:3222:              >
+  app\frontend\src\app\pos\page.tsx:3255:                  <span>Rs. 
+{formatMoney(selectedSummary.amount)}</span>
+  app\frontend\src\app\pos\page.tsx:3256:                </div>
+  app\frontend\src\app\pos\page.tsx:3257:              </div>
+  app\frontend\src\app\pos\page.tsx:3258:              <p className="mt-3 
+text-[12px] font-semibold leading-5 text-slate-500 dark:text-slate-400">
+> app\frontend\src\app\pos\page.tsx:3259:                This will 
+exclude the selected quantity from billing and keep an audit trail.
+  app\frontend\src\app\pos\page.tsx:3260:              </p>
+  app\frontend\src\app\pos\page.tsx:3261:              <div 
+className="mt-4 grid grid-cols-2 gap-2">
+  app\frontend\src\app\pos\page.tsx:3262:                <button
+  app\frontend\src\app\pos\page.tsx:3263:                  type="button"
+  app\frontend\src\app\pos\page.tsx:3264:                  onClick={() => 
+setConfirmOpen(false)}
+  app\frontend\src\app\pos\page.tsx:3265:                  
+disabled={isSaving}
+  app\frontend\src\app\pos\page.tsx:3266:                  
+className="h-10 rounded-xl border border-slate-200 bg-white text-sm 
+font-black text-slate-700 transition hover:bg-slate-50 
+disabled:opacity-50 dark:border-white/[0.08] dark:bg-white/[0.045] 
+dark:text-slate-200 dark:hover:bg-white/[0.07]"
+  app\frontend\src\app\pos\page.tsx:3267:                >
+  app\frontend\src\app\pos\page.tsx:3268:                  Go Back
+  app\frontend\src\app\pos\page.tsx:3269:                </button>
+  app\frontend\src\app\pos\page.tsx:3294:      <div>
+  app\frontend\src\app\pos\page.tsx:3295:        <div className="mb-3 
+flex items-center gap-2">
+  app\frontend\src\app\pos\page.tsx:3296:          <span 
+className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/10 
+px-3 py-1 text-xs font-semibold text-blue-600 ring-1 ring-blue-500/20 
+dark:text-blue-400">
+  app\frontend\src\app\pos\page.tsx:3297:            <Zap className="h-3 
+w-3" />
+> app\frontend\src\app\pos\page.tsx:3298:            POS / Billing
+  app\frontend\src\app\pos\page.tsx:3299:          </span>
+  app\frontend\src\app\pos\page.tsx:3300:          <span 
+className="inline-flex items-center gap-1.5 rounded-full 
+bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 ring-1 
+ring-emerald-500/20 dark:text-emerald-400">
+  app\frontend\src\app\pos\page.tsx:3301:            Backend data
+  app\frontend\src\app\pos\page.tsx:3302:          </span>
+  app\frontend\src\app\pos\page.tsx:3303:        </div>
+  app\frontend\src\app\pos\page.tsx:3304:        <h1 className="text-2xl 
+font-bold tracking-tight text-slate-950 dark:text-white 
+sm:text-3xl">Checkout Counter</h1>
+  app\frontend\src\app\pos\page.tsx:3305:        <p className="mt-1.5 
+text-sm text-slate-600 dark:text-slate-400">
+> app\frontend\src\app\pos\page.tsx:3306:          Select a real backend 
+table, prepare order items, send KOT, and complete billing.
+  app\frontend\src\app\pos\page.tsx:3307:        </p>
+  app\frontend\src\app\pos\page.tsx:3308:      </div>
+  app\frontend\src\app\pos\page.tsx:3309:      <button
+  app\frontend\src\app\pos\page.tsx:3310:        onClick={onRefresh}
+  app\frontend\src\app\pos\page.tsx:3311:        disabled={loading}
+  app\frontend\src\app\pos\page.tsx:3312:        className="inline-flex 
+items-center justify-center gap-2 rounded-xl border border-slate-200 
+bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-sm 
+shadow-slate-200/70 transition-all hover:bg-slate-50 disabled:opacity-50 
+dark:border-white/[0.07] dark:bg-white/[0.055] dark:text-slate-200 
+dark:shadow-black/20 dark:hover:bg-white/[0.07]">
+  app\frontend\src\app\pos\page.tsx:3313:        {loading ? <Loader2 
+className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+  app\frontend\src\app\pos\page.tsx:3314:        Refresh
+  app\frontend\src\app\pos\page.tsx:3315:      </button>
+  app\frontend\src\app\pos\page.tsx:3316:    </div>
+  app\frontend\src\app\pos\page.tsx:3658:          onStartOrder();
+  app\frontend\src\app\pos\page.tsx:3659:        }}
+  app\frontend\src\app\pos\page.tsx:3660:        className={`w-full 
+rounded-xl py-2.5 text-xs font-bold tracking-[0.01em] transition-all 
+duration-200 hover:-translate-y-px active:translate-y-0 
+active:scale-[0.98] ${cfg.button}`}
+  app\frontend\src\app\pos\page.tsx:3661:      >
+> app\frontend\src\app\pos\page.tsx:3662:        {isBilled ? "Settle 
+Bill" : isOccupied ? "Continue" : isReserved ? "Open Table" : "Start 
+Order"}
+  app\frontend\src\app\pos\page.tsx:3663:      </button>
+  app\frontend\src\app\pos\page.tsx:3664:    </div>
+  app\frontend\src\app\pos\page.tsx:3665:  );
+  app\frontend\src\app\pos\page.tsx:3666:}
+> app\frontend\src\app\pos\page.tsx:3667:function CurrentOrderPanel({
+  app\frontend\src\app\pos\page.tsx:3668:  activeOrder,
+  app\frontend\src\app\pos\page.tsx:3669:  previewTable,
+  app\frontend\src\app\pos\page.tsx:3670:  canSendKOT,
+  app\frontend\src\app\pos\page.tsx:3671:  isSendingKOT,
+> app\frontend\src\app\pos\page.tsx:3672:  canOpenBilling,
+  app\frontend\src\app\pos\page.tsx:3673:  onStartOrderFromPreview,
+  app\frontend\src\app\pos\page.tsx:3674:  onSendKOT,
+> app\frontend\src\app\pos\page.tsx:3675:  onOpenBilling,
+  app\frontend\src\app\pos\page.tsx:3676:  onOpenVoidItems,
+  app\frontend\src\app\pos\page.tsx:3677:  onOpenReserveTable,
+  app\frontend\src\app\pos\page.tsx:3678:  onCancelReservation,
+  app\frontend\src\app\pos\page.tsx:3679:  changeUnplacedQuantity,
+  app\frontend\src\app\pos\page.tsx:3680:  commitUnplacedQuantity,
+  app\frontend\src\app\pos\page.tsx:3681:  quantityInputDrafts,
+  app\frontend\src\app\pos\page.tsx:3682:  setQuantityInputDrafts,
+  app\frontend\src\app\pos\page.tsx:3683:  removeUnplacedItem,
+  app\frontend\src\app\pos\page.tsx:3684:}: {
+  app\frontend\src\app\pos\page.tsx:3685:  activeOrder: ActiveOrder | 
+null;
+  app\frontend\src\app\pos\page.tsx:3686:  previewTable: RestaurantTable 
+| null;
+  app\frontend\src\app\pos\page.tsx:3687:  canSendKOT: boolean;
+  app\frontend\src\app\pos\page.tsx:3688:  isSendingKOT: boolean;
+> app\frontend\src\app\pos\page.tsx:3689:  canOpenBilling: boolean;
+  app\frontend\src\app\pos\page.tsx:3690:  onStartOrderFromPreview: () => 
+void;
+  app\frontend\src\app\pos\page.tsx:3691:  onSendKOT: () => void;
+> app\frontend\src\app\pos\page.tsx:3692:  onOpenBilling: () => void;
+  app\frontend\src\app\pos\page.tsx:3693:  onOpenVoidItems: () => void;
+  app\frontend\src\app\pos\page.tsx:3694:  onOpenReserveTable: () => void;
+  app\frontend\src\app\pos\page.tsx:3695:  onCancelReservation: () => 
+void;
+  app\frontend\src\app\pos\page.tsx:3696:  changeUnplacedQuantity: (id: 
+string, direction: "up" | "down") => void;
+  app\frontend\src\app\pos\page.tsx:3697:  commitUnplacedQuantity: (id: 
+string, rawValue: string) => void;
+  app\frontend\src\app\pos\page.tsx:3698:  quantityInputDrafts: 
+Record<string, string>;
+  app\frontend\src\app\pos\page.tsx:3699:  setQuantityInputDrafts: 
+(updater: (current: Record<string, string>) => Record<string, string>) => 
+void;
+  app\frontend\src\app\pos\page.tsx:3700:  removeUnplacedItem: (id: 
+string) => void;
+  app\frontend\src\app\pos\page.tsx:3701:}) {
+  app\frontend\src\app\pos\page.tsx:3702:  const table = 
+activeOrder?.table || previewTable;
+  app\frontend\src\app\pos\page.tsx:3956:                {isSendingKOT ? 
+"Sending..." : "Send Order"}
+  app\frontend\src\app\pos\page.tsx:3957:              </button>
+  app\frontend\src\app\pos\page.tsx:3958:              <button
+  app\frontend\src\app\pos\page.tsx:3959:                type="button"
+> app\frontend\src\app\pos\page.tsx:3960:                
+onClick={onOpenBilling}
+> app\frontend\src\app\pos\page.tsx:3961:                
+disabled={!canOpenBilling}
+  app\frontend\src\app\pos\page.tsx:3962:                className="flex 
+h-11 items-center justify-center gap-2 rounded-xl bg-violet-600 text-sm 
+font-black text-white shadow-lg shadow-violet-600/15 transition 
+hover:bg-violet-500 active:scale-[0.985] disabled:cursor-not-allowed 
+disabled:opacity-45"
+  app\frontend\src\app\pos\page.tsx:3963:              >
+  app\frontend\src\app\pos\page.tsx:3964:                <CreditCard 
+className="h-4 w-4" />
+> app\frontend\src\app\pos\page.tsx:3965:                
+{activeOrder.table.status === "Billed" ? "Settle Bill" : "Billing"}
+  app\frontend\src\app\pos\page.tsx:3966:              </button>
+  app\frontend\src\app\pos\page.tsx:3967:            </div>
+  app\frontend\src\app\pos\page.tsx:3968:          </div>
+  app\frontend\src\app\pos\page.tsx:3969:        ) : null}
+  app\frontend\src\app\pos\page.tsx:3970:      </div>
+  app\frontend\src\app\pos\page.tsx:3971:    </div>
+  app\frontend\src\app\pos\page.tsx:3972:  );
+  app\frontend\src\app\pos\page.tsx:3973:}
+  app\frontend\src\app\pos\page.tsx:3974:function OrderDiscountModal({
+  app\frontend\src\app\pos\page.tsx:3975:  subtotal,
+  app\frontend\src\app\pos\page.tsx:4117:      {placedItems.length === 0 
+? (
+  app\frontend\src\app\pos\page.tsx:4118:        <div className="flex 
+flex-col items-center justify-center rounded-xl border border-dashed 
+border-white/[0.08] bg-white/[0.03] py-10 text-center 
+dark:border-white/[0.07] dark:bg-white/[0.02]">
+  app\frontend\src\app\pos\page.tsx:4119:          <ReceiptText 
+className="mb-2 h-7 w-7 text-slate-300 dark:text-white/20" />
+  app\frontend\src\app\pos\page.tsx:4120:          <p className="text-sm 
+font-medium text-slate-400">No placed orders yet</p>
+> app\frontend\src\app\pos\page.tsx:4121:          <p className="mt-0.5 
+text-xs text-slate-500">Send Order to lock items for billing.</p>
+  app\frontend\src\app\pos\page.tsx:4122:        </div>
+  app\frontend\src\app\pos\page.tsx:4123:      ) : (
+  app\frontend\src\app\pos\page.tsx:4124:        <div 
+className="overflow-hidden rounded-xl border border-slate-200 
+dark:border-white/[0.06] dark:border-white/[0.05]">
+  app\frontend\src\app\pos\page.tsx:4125:          <div className="hidden 
+grid-cols-[1fr_60px_90px_110px_100px] gap-3 bg-white/[0.03] px-4 py-2.5 
+text-[10px] font-semibold uppercase tracking-wider text-slate-400 
+dark:bg-white/[0.02] dark:text-slate-500 sm:grid">
+  app\frontend\src\app\pos\page.tsx:4126:            <span>Item</span>
+  app\frontend\src\app\pos\page.tsx:4127:            <span>Qty</span>
+  app\frontend\src\app\pos\page.tsx:4128:            <span>Rate</span>
+  app\frontend\src\app\pos\page.tsx:4129:            <span>Amount</span>
+  app\frontend\src\app\pos\page.tsx:4130:            <span>KOT</span>
+  app\frontend\src\app\pos\page.tsx:4131:          </div>
+  app\frontend\src\app\pos\page.tsx:4150:    </div>
+  app\frontend\src\app\pos\page.tsx:4151:  );
+  app\frontend\src\app\pos\page.tsx:4152:}
+  app\frontend\src\app\pos\page.tsx:4153:
+> app\frontend\src\app\pos\page.tsx:4154:function BillingPortal({ 
+activeOrder, subtotal, taxableAmount, vat, discountAmount, grandTotal, 
+paidAmount, remainingAmount, changeReturn, paymentMode, setPaymentMode, 
+paymentAmount, setPaymentAmount, addPaymentEntry, removePaymentEntry, 
+setDiscountPercent, completePayment, onClose }: { activeOrder: 
+ActiveOrder; subtotal: number; taxableAmount: number; vat: number; 
+discountAmount: number; grandTotal: number; paidAmount: number; 
+remainingAmount: number; changeReturn: number; paymentMode: PaymentMode; 
+setPaymentMode: (value: PaymentMode) => void; paymentAmount: string; 
+setPaymentAmount: (value: string) => void; addPaymentEntry: () => void; 
+removePaymentEntry: (id: string) => void; setDiscountPercent: (value: 
+number) => void; completePayment: () => void; onClose: () => void }) {
+  app\frontend\src\app\pos\page.tsx:4155:  const paymentAmountNumber = 
+Number(paymentAmount) || 0;
+  app\frontend\src\app\pos\page.tsx:4156:  const qrOrCardOverRemaining = 
+paymentMode !== "Cash" && paymentAmountNumber > remainingAmount;
+  app\frontend\src\app\pos\page.tsx:4157:
+  app\frontend\src\app\pos\page.tsx:4158:  return (
+  app\frontend\src\app\pos\page.tsx:4159:    <div className="fixed 
+inset-0 z-[95] bg-white/[0.055] text-slate-900 dark:bg-[#0d1117] 
+dark:text-white">
+  app\frontend\src\app\pos\page.tsx:4160:      <div className="flex 
+h-[100dvh] flex-col">
+  app\frontend\src\app\pos\page.tsx:4161:        <header 
+className="shrink-0 border-b border-slate-200 dark:border-white/[0.06] 
+bg-white/[0.055] px-5 py-4 dark:border-slate-200 dark:border-white/[0.06] 
+dark:bg-[#0d1117]">
+  app\frontend\src\app\pos\page.tsx:4162:          <div className="flex 
+items-start justify-between gap-4">
+  app\frontend\src\app\pos\page.tsx:4163:            <div>
+  app\frontend\src\app\pos\page.tsx:4164:              <p 
+className="text-xs font-semibold uppercase tracking-wider text-blue-500 
+dark:text-blue-400">Payment Portal</p>
+> app\frontend\src\app\pos\page.tsx:4165:              <h2 
+className="mt-1 text-2xl font-bold">Billing</h2>
+  app\frontend\src\app\pos\page.tsx:4166:              <p 
+className="mt-0.5 text-sm text-slate-400">
+  app\frontend\src\app\pos\page.tsx:4167:                
+{activeOrder.table.name} - #{activeOrder.orderNumber} - {formatDateTime()}
+  app\frontend\src\app\pos\page.tsx:4168:              </p>
+  app\frontend\src\app\pos\page.tsx:4169:            </div>
+  app\frontend\src\app\pos\page.tsx:4170:            <button 
+onClick={onClose} className="flex h-10 w-10 shrink-0 items-center 
+justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] 
+transition-colors hover:bg-slate-100 dark:border-white/[0.07] 
+dark:bg-white/[0.055] dark:hover:bg-white/[0.07]">
+  app\frontend\src\app\pos\page.tsx:4171:              <X className="h-4 
+w-4" />
+  app\frontend\src\app\pos\page.tsx:4172:            </button>
+  app\frontend\src\app\pos\page.tsx:4173:          </div>
+  app\frontend\src\app\pos\page.tsx:4174:        </header>
+  app\frontend\src\app\pos\page.tsx:4175:
+  app\frontend\src\app\pos\page.tsx:4535:  price: string;
+  app\frontend\src\app\pos\page.tsx:4536:  setPrice: (value: string) => 
+void;
+  app\frontend\src\app\pos\page.tsx:4537:  quantity: string;
+  app\frontend\src\app\pos\page.tsx:4538:  setQuantity: (value: string) 
+=> void;
+> app\frontend\src\app\pos\page.tsx:4539:  ticketType: "KOT" | "BOT" | 
+"BILLING_ONLY";
+> app\frontend\src\app\pos\page.tsx:4540:  setTicketType: (value: "KOT" | 
+"BOT" | "BILLING_ONLY") => void;
+  app\frontend\src\app\pos\page.tsx:4541:  departmentName: string;
+  app\frontend\src\app\pos\page.tsx:4542:  categoryName: string;
+  app\frontend\src\app\pos\page.tsx:4543:  setCategoryName: (value: 
+string) => void;
+  app\frontend\src\app\pos\page.tsx:4544:  reason: string;
+  app\frontend\src\app\pos\page.tsx:4545:  setReason: (value: string) => 
+void;
+  app\frontend\src\app\pos\page.tsx:4546:  note: string;
+  app\frontend\src\app\pos\page.tsx:4547:  setNote: (value: string) => 
+void;
+  app\frontend\src\app\pos\page.tsx:4548:  isSaving: boolean;
+  app\frontend\src\app\pos\page.tsx:4549:  onAdd: () => void;
+  app\frontend\src\app\pos\page.tsx:4550:  onClose: () => void;
+  app\frontend\src\app\pos\page.tsx:4562:    
+Number.isFinite(quantityNumber) &&
+  app\frontend\src\app\pos\page.tsx:4563:    quantityNumber >= 1 &&
+  app\frontend\src\app\pos\page.tsx:4564:    !isSaving;
+  app\frontend\src\app\pos\page.tsx:4565:  const ticketOptions: Array<{
+> app\frontend\src\app\pos\page.tsx:4566:    value: "KOT" | "BOT" | 
+"BILLING_ONLY";
+  app\frontend\src\app\pos\page.tsx:4567:    label: string;
+  app\frontend\src\app\pos\page.tsx:4568:    description: string;
+  app\frontend\src\app\pos\page.tsx:4569:  }> = [
+  app\frontend\src\app\pos\page.tsx:4570:    { value: "KOT", label: 
+"KOT", description: "Kitchen" },
+  app\frontend\src\app\pos\page.tsx:4571:    { value: "BOT", label: 
+"BOT", description: "Bar" },
+> app\frontend\src\app\pos\page.tsx:4572:    { value: "BILLING_ONLY", 
+label: "Billing", description: "No prep" },
+  app\frontend\src\app\pos\page.tsx:4573:  ];
+  app\frontend\src\app\pos\page.tsx:4574:  useEffect(() => {
+  app\frontend\src\app\pos\page.tsx:4575:    function handleEscape(event: 
+KeyboardEvent) {
+  app\frontend\src\app\pos\page.tsx:4576:      if (event.key !== 
+"Escape") return;
+  app\frontend\src\app\pos\page.tsx:4577:      const target = 
+event.target as HTMLElement | null;
+  app\frontend\src\app\pos\page.tsx:4578:      const tagName = 
+target?.tagName?.toLowerCase();
+  app\frontend\src\app\pos\page.tsx:4579:      if (
+  app\frontend\src\app\pos\page.tsx:4580:        tagName === "input" ||
+  app\frontend\src\app\pos\page.tsx:4581:        tagName === "textarea" ||
+  app\frontend\src\app\pos\page.tsx:4582:        target?.isContentEditable
+  app\frontend\src\app\pos\page.tsx:4690:            className="w-full 
+resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 
+text-sm font-semibold text-slate-950 outline-none transition 
+placeholder:text-slate-400 focus:border-blue-400 disabled:opacity-50 
+dark:border-white/[0.07] dark:bg-white/[0.035] dark:text-white 
+dark:placeholder:text-slate-500"
+  app\frontend\src\app\pos\page.tsx:4691:          />
+  app\frontend\src\app\pos\page.tsx:4692:        </label>
+  app\frontend\src\app\pos\page.tsx:4693:        <p 
+className="text-[11px] font-semibold text-slate-500 dark:text-slate-500">
+> app\frontend\src\app\pos\page.tsx:4694:          KOT/BOT prints after 
+Send Order. Billing items do not create prep ticket.
+  app\frontend\src\app\pos\page.tsx:4695:        </p>
+  app\frontend\src\app\pos\page.tsx:4696:      </div>
+  app\frontend\src\app\pos\page.tsx:4697:      <div className="grid 
+grid-cols-2 gap-2 border-t border-slate-200 px-4 py-3 
+dark:border-white/[0.06]">
+  app\frontend\src\app\pos\page.tsx:4698:        <button
+  app\frontend\src\app\pos\page.tsx:4699:          type="button"
+  app\frontend\src\app\pos\page.tsx:4700:          onClick={onClose}
+  app\frontend\src\app\pos\page.tsx:4701:          disabled={isSaving}
+  app\frontend\src\app\pos\page.tsx:4702:          className="h-10 
+rounded-xl border border-slate-200 bg-white text-sm font-black 
+text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 
+dark:border-white/[0.07] dark:bg-white/[0.045] dark:text-slate-200 
+dark:hover:bg-white/[0.07]"
+  app\frontend\src\app\pos\page.tsx:4703:        >
+  app\frontend\src\app\pos\page.tsx:4704:          Cancel
+
+
+
+
+==================== 04-api-billing-endpoints.txt ====================
+
+
+  app\frontend\src\services\api.ts:514:  logout() {
+  app\frontend\src\services\api.ts:515:    authStorage.clear();
+  app\frontend\src\services\api.ts:516:  },
+> app\frontend\src\services\api.ts:517:  billingPayments() {
+> app\frontend\src\services\api.ts:518:    return 
+apiRequest<unknown>("/billing/payments", {
+  app\frontend\src\services\api.ts:519:      method: "GET",
+  app\frontend\src\services\api.ts:520:    });
+  app\frontend\src\services\api.ts:521:  },
+  app\frontend\src\services\api.ts:522:  currentCashSession() {
+> app\frontend\src\services\api.ts:523:    return 
+apiRequest<unknown>("/billing/cash-sessions/current", {
+  app\frontend\src\services\api.ts:524:      method: "GET",
+  app\frontend\src\services\api.ts:525:    });
+  app\frontend\src\services\api.ts:526:  },
+  app\frontend\src\services\api.ts:527:  cashSessions() {
+> app\frontend\src\services\api.ts:528:    return 
+apiRequest<unknown>("/billing/cash-sessions", {
+  app\frontend\src\services\api.ts:529:      method: "GET",
+  app\frontend\src\services\api.ts:530:    });
+  app\frontend\src\services\api.ts:531:  },
+  app\frontend\src\services\api.ts:532:  openCashSession(payload: { 
+openingCash: number }) {
+> app\frontend\src\services\api.ts:533:    return 
+apiRequest<unknown>("/billing/cash-sessions/open", {
+  app\frontend\src\services\api.ts:534:      method: "POST",
+  app\frontend\src\services\api.ts:535:      body: 
+JSON.stringify(payload),
+  app\frontend\src\services\api.ts:536:    });
+  app\frontend\src\services\api.ts:537:  },
+  app\frontend\src\services\api.ts:538:  closeCashSession(payload: { 
+countedCash: number; closeNote?: string }) {
+> app\frontend\src\services\api.ts:539:    return 
+apiRequest<unknown>("/billing/cash-sessions/close", {
+  app\frontend\src\services\api.ts:540:      method: "POST",
+  app\frontend\src\services\api.ts:541:      body: 
+JSON.stringify(payload),
+  app\frontend\src\services\api.ts:542:    });
+  app\frontend\src\services\api.ts:543:  },
+  app\frontend\src\services\api.ts:544:  markPaymentsSettled(payload: {
+  app\frontend\src\services\api.ts:545:    paymentIds: string[];
+  app\frontend\src\services\api.ts:546:    settlementReference: string;
+  app\frontend\src\services\api.ts:547:    bankName?: string;
+  app\frontend\src\services\api.ts:548:    settlementNote?: string;
+  app\frontend\src\services\api.ts:549:  }) {
+> app\frontend\src\services\api.ts:550:    return 
+apiRequest<unknown>("/billing/payments/settle", {
+  app\frontend\src\services\api.ts:551:      method: "PATCH",
+  app\frontend\src\services\api.ts:552:      body: 
+JSON.stringify(payload),
+  app\frontend\src\services\api.ts:553:    });
+  app\frontend\src\services\api.ts:554:  },
+  app\frontend\src\services\api.ts:555:  createCashMovement(payload: {
+  app\frontend\src\services\api.ts:556:    direction: string;
+  app\frontend\src\services\api.ts:557:    amount: number;
+  app\frontend\src\services\api.ts:558:    reason: string;
+  app\frontend\src\services\api.ts:560:    referenceNumber?: string;
+  app\frontend\src\services\api.ts:561:    note?: string;
+  app\frontend\src\services\api.ts:562:  }) {
+> app\frontend\src\services\api.ts:563:    return 
+apiRequest<unknown>("/billing/cash-sessions/movements", {
+  app\frontend\src\services\api.ts:564:      method: "POST",
+  app\frontend\src\services\api.ts:565:      body: 
+JSON.stringify(payload),
+  app\frontend\src\services\api.ts:566:    });
+  app\frontend\src\services\api.ts:567:  },
+  app\frontend\src\services\api.ts:568:  voidCashMovement(movementId: 
+string, payload: { reason: string }) {
+  app\frontend\src\services\api.ts:569:    return apiRequest<unknown>(
+> app\frontend\src\services\api.ts:570:      
+`/billing/cash-sessions/movements/${encodeURIComponent(movementId)}/void`,
+  app\frontend\src\services\api.ts:571:      {
+  app\frontend\src\services\api.ts:572:        method: "PATCH",
+  app\frontend\src\services\api.ts:573:        body: 
+JSON.stringify(payload),
+  app\frontend\src\services\api.ts:574:      },
+  app\frontend\src\services\api.ts:575:    );
+  app\frontend\src\services\api.ts:576:  },
+  app\frontend\src\services\api.ts:577:  voidPayment(paymentId: string, 
+payload: { reason: string }) {
+  app\frontend\src\services\api.ts:578:    return apiRequest<unknown>(
+> app\frontend\src\services\api.ts:579:      
+`/billing/payments/${encodeURIComponent(paymentId)}/void`,
+  app\frontend\src\services\api.ts:580:      {
+  app\frontend\src\services\api.ts:581:        method: "PATCH",
+  app\frontend\src\services\api.ts:582:        body: 
+JSON.stringify(payload),
+  app\frontend\src\services\api.ts:583:      },
+  app\frontend\src\services\api.ts:584:    );
+  app\frontend\src\services\api.ts:585:  },
+  app\frontend\src\services\api.ts:586:  refundPayment(
+  app\frontend\src\services\api.ts:587:    paymentId: string,
+  app\frontend\src\services\api.ts:591:    },
+  app\frontend\src\services\api.ts:592:  ) {
+  app\frontend\src\services\api.ts:593:    return apiRequest<unknown>(
+> app\frontend\src\services\api.ts:594:      
+`/billing/payments/${encodeURIComponent(paymentId)}/refund`,
+  app\frontend\src\services\api.ts:595:      {
+  app\frontend\src\services\api.ts:596:        method: "PATCH",
+  app\frontend\src\services\api.ts:597:        body: 
+JSON.stringify(payload),
+  app\frontend\src\services\api.ts:598:      },
+  app\frontend\src\services\api.ts:599:    );
+  app\frontend\src\services\api.ts:600:  },
+  app\frontend\src\services\api.ts:601:  paymentAuditLogs<TLogs = 
+unknown>() {
+> app\frontend\src\services\api.ts:602:    return 
+apiRequest<TLogs>("/billing/payments/audit-logs", {
+  app\frontend\src\services\api.ts:603:      method: "GET",
+  app\frontend\src\services\api.ts:604:    });
+  app\frontend\src\services\api.ts:605:  },  sourceBillReceipt<TReceipt = 
+any>(sourceReference: string) {
+  app\frontend\src\services\api.ts:606:    return apiRequest<TReceipt>(
+> app\frontend\src\services\api.ts:607:      
+`/billing/invoices/source/${encodeURIComponent(sourceReference)}/receipt`,
+  app\frontend\src\services\api.ts:608:      {
+  app\frontend\src\services\api.ts:609:        method: "GET",
+  app\frontend\src\services\api.ts:610:      },
+  app\frontend\src\services\api.ts:611:    );
+  app\frontend\src\services\api.ts:612:  },
+  app\frontend\src\services\api.ts:613:    inventoryEnsureDefaults() {
+  app\frontend\src\services\api.ts:614:    return apiRequest<{
+  app\frontend\src\services\api.ts:615:      message: string;
+  app\frontend\src\services\api.ts:904:  },
+  app\frontend\src\services\api.ts:905:
+  app\frontend\src\services\api.ts:906:  /* 
+=========================================================
+> app\frontend\src\services\api.ts:907:     POS / Tables / Orders
+  app\frontend\src\services\api.ts:908:  
+========================================================= */
+  app\frontend\src\services\api.ts:909:  posFloorAreas<T = unknown>() {
+  app\frontend\src\services\api.ts:910:    return 
+apiRequest<T>("/floor-areas", {
+  app\frontend\src\services\api.ts:911:      method: "GET",
+  app\frontend\src\services\api.ts:912:    });
+  app\frontend\src\services\api.ts:913:  },
+  app\frontend\src\services\api.ts:914:  posTables<T = unknown>() {
+  app\frontend\src\services\api.ts:915:    return 
+apiRequest<T>("/tables", {
+  app\frontend\src\services\api.ts:949:      method: "GET",
+  app\frontend\src\services\api.ts:950:    });
+  app\frontend\src\services\api.ts:951:  },
+> app\frontend\src\services\api.ts:952:  openOrders<T = unknown>() {
+> app\frontend\src\services\api.ts:953:    return 
+apiRequest<T>("/orders/open", {
+  app\frontend\src\services\api.ts:954:      method: "GET",
+  app\frontend\src\services\api.ts:955:    });
+  app\frontend\src\services\api.ts:956:  },
+  app\frontend\src\services\api.ts:957:  getOrder<T = unknown>(orderId: 
+string) {
+> app\frontend\src\services\api.ts:958:    return 
+apiRequest<T>(`/orders/${encodeURIComponent(orderId)}`, {
+  app\frontend\src\services\api.ts:959:      method: "GET",
+  app\frontend\src\services\api.ts:960:    });
+  app\frontend\src\services\api.ts:961:  },
+  app\frontend\src\services\api.ts:962:  createOrder<T = 
+unknown>(payload: Record<string, unknown>) {
+> app\frontend\src\services\api.ts:963:    return 
+apiRequest<T>("/orders", {
+  app\frontend\src\services\api.ts:964:      method: "POST",
+  app\frontend\src\services\api.ts:965:      body: 
+JSON.stringify(payload),
+  app\frontend\src\services\api.ts:966:    });
+  app\frontend\src\services\api.ts:967:  },
+  app\frontend\src\services\api.ts:968:  addOrderItem<T = unknown>(
+  app\frontend\src\services\api.ts:969:    orderId: string,
+  app\frontend\src\services\api.ts:970:    payload: Record<string, 
+unknown>,
+  app\frontend\src\services\api.ts:971:  ) {
+> app\frontend\src\services\api.ts:972:    return 
+apiRequest<T>(`/orders/${encodeURIComponent(orderId)}/items`, {
+  app\frontend\src\services\api.ts:973:      method: "POST",
+  app\frontend\src\services\api.ts:974:      body: 
+JSON.stringify(payload),
+  app\frontend\src\services\api.ts:975:    });
+  app\frontend\src\services\api.ts:976:  },
+  app\frontend\src\services\api.ts:977:  updateOrderItem<T = unknown>(
+  app\frontend\src\services\api.ts:978:    orderId: string,
+  app\frontend\src\services\api.ts:979:    itemId: string,
+  app\frontend\src\services\api.ts:980:    payload: Record<string, 
+unknown>,
+  app\frontend\src\services\api.ts:981:  ) {
+  app\frontend\src\services\api.ts:982:    return apiRequest<T>(
+> app\frontend\src\services\api.ts:983:      `/orders/${encodeURIComponent
+(orderId)}/items/${encodeURIComponent(itemId)}`,
+  app\frontend\src\services\api.ts:984:      {
+  app\frontend\src\services\api.ts:985:        method: "PATCH",
+  app\frontend\src\services\api.ts:986:        body: 
+JSON.stringify(payload),
+  app\frontend\src\services\api.ts:987:      },
+  app\frontend\src\services\api.ts:988:    );
+  app\frontend\src\services\api.ts:989:  },
+  app\frontend\src\services\api.ts:990:  removePendingOrderItem<T = 
+unknown>(orderId: string, itemId: string) {
+  app\frontend\src\services\api.ts:991:    return apiRequest<T>(
+> app\frontend\src\services\api.ts:992:      `/orders/${encodeURIComponent
+(orderId)}/items/${encodeURIComponent(itemId)}`,
+  app\frontend\src\services\api.ts:993:      {
+  app\frontend\src\services\api.ts:994:        method: "DELETE",
+  app\frontend\src\services\api.ts:995:      },
+  app\frontend\src\services\api.ts:996:    );
+  app\frontend\src\services\api.ts:997:  },
+  app\frontend\src\services\api.ts:998:  addCustomOrderItem<T = unknown>(
+  app\frontend\src\services\api.ts:999:    orderId: string,
+  app\frontend\src\services\api.ts:1000:    payload: Record<string, 
+unknown>,
+  app\frontend\src\services\api.ts:1001:  ) {
+> app\frontend\src\services\api.ts:1002:    return 
+apiRequest<T>(`/orders/${encodeURIComponent(orderId)}/custom-items`, {
+  app\frontend\src\services\api.ts:1003:      method: "POST",
+  app\frontend\src\services\api.ts:1004:      body: 
+JSON.stringify(payload),
+  app\frontend\src\services\api.ts:1005:    });
+  app\frontend\src\services\api.ts:1006:  },
+  app\frontend\src\services\api.ts:1007:  sendOrderToProduction<T = 
+unknown>(orderId: string) {
+> app\frontend\src\services\api.ts:1008:    return apiRequest<T>(`/orders/
+${encodeURIComponent(orderId)}/send-to-production`, {
+  app\frontend\src\services\api.ts:1009:      method: "POST",
+  app\frontend\src\services\api.ts:1010:    });
+  app\frontend\src\services\api.ts:1011:  },
+  app\frontend\src\services\api.ts:1012:  voidPlacedOrderItemsBulk<T = 
+unknown>(
+  app\frontend\src\services\api.ts:1013:    orderId: string,
+  app\frontend\src\services\api.ts:1014:    payload: {
+  app\frontend\src\services\api.ts:1015:      items: Array<{ orderItemId: 
+string; quantity: number }>;
+  app\frontend\src\services\api.ts:1016:      reason: string;
+  app\frontend\src\services\api.ts:1017:      note?: string;
+  app\frontend\src\services\api.ts:1018:    },
+  app\frontend\src\services\api.ts:1019:  ) {
+> app\frontend\src\services\api.ts:1020:    return 
+apiRequest<T>(`/orders/${encodeURIComponent(orderId)}/items/void-bulk`, {
+  app\frontend\src\services\api.ts:1021:      method: "POST",
+  app\frontend\src\services\api.ts:1022:      body: 
+JSON.stringify(payload),
+  app\frontend\src\services\api.ts:1023:    });
+  app\frontend\src\services\api.ts:1024:  },
+  app\frontend\src\services\api.ts:1025:  getOrderControlSettings<T = 
+unknown>() {
+> app\frontend\src\services\api.ts:1026:    return 
+apiRequest<T>("/orders/control-settings", {
+  app\frontend\src\services\api.ts:1027:      method: "GET",
+  app\frontend\src\services\api.ts:1028:    });
+  app\frontend\src\services\api.ts:1029:  },
+  app\frontend\src\services\api.ts:1030:  updateOrderControlSettings<T = 
+unknown>(payload: Record<string, unknown>) {
+> app\frontend\src\services\api.ts:1031:    return 
+apiRequest<T>("/orders/control-settings", {
+  app\frontend\src\services\api.ts:1032:      method: "PATCH",
+  app\frontend\src\services\api.ts:1033:      body: 
+JSON.stringify(payload),
+  app\frontend\src\services\api.ts:1034:    });
+  app\frontend\src\services\api.ts:1035:  },
+  app\frontend\src\services\api.ts:1036:  updateTableStatus<T = unknown>(
+  app\frontend\src\services\api.ts:1037:    tableId: string,
+  app\frontend\src\services\api.ts:1038:    payload: Record<string, 
+unknown>,
+  app\frontend\src\services\api.ts:1039:  ) {
+  app\frontend\src\services\api.ts:1068:    );
+  app\frontend\src\services\api.ts:1069:  },
+  app\frontend\src\services\api.ts:1070:  /* 
+=========================================================
+> app\frontend\src\services\api.ts:1071:     POS Billing
+  app\frontend\src\services\api.ts:1072:  
+========================================================= */
+> app\frontend\src\services\api.ts:1073:  billingPreview<T = 
+unknown>(orderId: string) {
+> app\frontend\src\services\api.ts:1074:    return 
+apiRequest<T>(`/billing/orders/${encodeURIComponent(orderId)}/preview`, {
+  app\frontend\src\services\api.ts:1075:method: "GET",
+  app\frontend\src\services\api.ts:1076:    });
+  app\frontend\src\services\api.ts:1077:  },
+  app\frontend\src\services\api.ts:1078:  printRegularBill<T = 
+unknown>(orderId: string) {
+  app\frontend\src\services\api.ts:1079:    return apiRequest<T>(
+> app\frontend\src\services\api.ts:1080:      
+`/billing/orders/${encodeURIComponent(orderId)}/print-regular-bill`,
+  app\frontend\src\services\api.ts:1081:      {
+  app\frontend\src\services\api.ts:1082:        method: "POST",
+  app\frontend\src\services\api.ts:1083:      },
+  app\frontend\src\services\api.ts:1084:    );
+  app\frontend\src\services\api.ts:1085:  },
+  app\frontend\src\services\api.ts:1086:  payOrder<T = unknown>(
+  app\frontend\src\services\api.ts:1087:    orderId: string,
+  app\frontend\src\services\api.ts:1088:    payload: Record<string, 
+unknown>,
+  app\frontend\src\services\api.ts:1089:  ) {
+> app\frontend\src\services\api.ts:1090:    return 
+apiRequest<T>(`/billing/orders/${encodeURIComponent(orderId)}/pay`, {
+  app\frontend\src\services\api.ts:1091:      method: "POST",
+  app\frontend\src\services\api.ts:1092:      body: 
+JSON.stringify(payload),
+  app\frontend\src\services\api.ts:1093:    });
+  app\frontend\src\services\api.ts:1094:  },
+> app\frontend\src\services\api.ts:1095:  finalizeBill<T = 
+unknown>(orderId: string, payload?: Record<string, unknown>) {
+  app\frontend\src\services\api.ts:1096:    return apiRequest<T>(
+> app\frontend\src\services\api.ts:1097:      
+`/billing/orders/${encodeURIComponent(orderId)}/finalize-bill`,
+  app\frontend\src\services\api.ts:1098:      {
+  app\frontend\src\services\api.ts:1099:        method: "POST",
+  app\frontend\src\services\api.ts:1100:        body: payload ? 
+JSON.stringify(payload) : undefined,
+  app\frontend\src\services\api.ts:1101:      },
+  app\frontend\src\services\api.ts:1102:    );
+  app\frontend\src\services\api.ts:1103:  },
+> app\frontend\src\services\api.ts:1104:  settleBill<T = 
+unknown>(orderId: string, payload: Record<string, unknown>) {
+  app\frontend\src\services\api.ts:1105:    return apiRequest<T>(
+> app\frontend\src\services\api.ts:1106:      
+`/billing/orders/${encodeURIComponent(orderId)}/settle`,
+  app\frontend\src\services\api.ts:1107:      {
+  app\frontend\src\services\api.ts:1108:        method: "POST",
+  app\frontend\src\services\api.ts:1109:        body: 
+JSON.stringify(payload),
+  app\frontend\src\services\api.ts:1110:      },
+  app\frontend\src\services\api.ts:1111:    );
+  app\frontend\src\services\api.ts:1112:  },
+  app\frontend\src\services\api.ts:1113:  createFinalTaxInvoice<T = 
+unknown>(payload: Record<string, unknown>) {
+> app\frontend\src\services\api.ts:1114:    return 
+apiRequest<T>("/billing/final-tax-invoice", {
+  app\frontend\src\services\api.ts:1115:      method: "POST",
+  app\frontend\src\services\api.ts:1116:      body: 
+JSON.stringify(payload),
+  app\frontend\src\services\api.ts:1117:    });
+  app\frontend\src\services\api.ts:1118:  },
+> app\frontend\src\services\api.ts:1119:  invoiceByOrder<T = 
+unknown>(orderId: string) {
+  app\frontend\src\services\api.ts:1120:    return apiRequest<T>(
+> app\frontend\src\services\api.ts:1121:      
+`/billing/invoices/by-order/${encodeURIComponent(orderId)}`,
+  app\frontend\src\services\api.ts:1122:      {
+  app\frontend\src\services\api.ts:1123:        method: "GET",
+  app\frontend\src\services\api.ts:1124:      },
+  app\frontend\src\services\api.ts:1125:    );
+  app\frontend\src\services\api.ts:1126:  },
+  app\frontend\src\services\api.ts:1127:  invoiceDetail<T = 
+unknown>(invoiceId: string) {
+  app\frontend\src\services\api.ts:1128:    return apiRequest<T>(
+> app\frontend\src\services\api.ts:1129:      
+`/billing/invoices/${encodeURIComponent(invoiceId)}`,
+  app\frontend\src\services\api.ts:1130:      {
+  app\frontend\src\services\api.ts:1131:        method: "GET",
+  app\frontend\src\services\api.ts:1132:      },
+  app\frontend\src\services\api.ts:1133:    );
+  app\frontend\src\services\api.ts:1134:  },
+> app\frontend\src\services\api.ts:1135:  printFinalInvoice<T = 
+unknown>(invoiceId: string) {
+  app\frontend\src\services\api.ts:1136:    return apiRequest<T>(
+> app\frontend\src\services\api.ts:1137:      
+`/billing/invoices/${encodeURIComponent(invoiceId)}/print`,
+  app\frontend\src\services\api.ts:1138:      {
+  app\frontend\src\services\api.ts:1139:        method: "POST",
+  app\frontend\src\services\api.ts:1140:      },
+  app\frontend\src\services\api.ts:1141:    );
+  app\frontend\src\services\api.ts:1142:  },
+  app\frontend\src\services\api.ts:1143:
+> app\frontend\src\services\api.ts:1144:  printProvisionalBill<T = 
+unknown>(orderId: string) {
+> app\frontend\src\services\api.ts:1145:    return 
+apiRequest<T>(`/billing/orders/${orderId}/print-provisional-bill`, {
+  app\frontend\src\services\api.ts:1146:      method: "POST",
+  app\frontend\src\services\api.ts:1147:    });
+  app\frontend\src\services\api.ts:1148:  },
+  app\frontend\src\services\api.ts:1149:  /* 
+=========================================================
+  app\frontend\src\services\api.ts:1150:     Menu API
+  app\frontend\src\services\api.ts:1151:  
+========================================================= */
+  app\frontend\src\services\api.ts:1152:  menuDepartments<T = unknown>() {
+  app\frontend\src\services\api.ts:1153:    return 
+apiRequest<T>("/menu/departments", {
+
+

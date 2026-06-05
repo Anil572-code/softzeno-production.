@@ -54,6 +54,7 @@ model Business {
   invoiceSequences            InvoiceSequence[]
   menuCategories              MenuCategory[]
   menuItems                   MenuItem[]
+  menuTypes                   MenuType[]
   orders                      Order[]
   productionDepartments       ProductionDepartment[]
   productionTickets           ProductionTicket[]
@@ -62,6 +63,22 @@ model Business {
   tableReservations           TableReservation[]
   taxInvoices                 TaxInvoice[]
   users                       User[]
+  posOrderControlSetting      PosOrderControlSetting?
+}
+
+model PosOrderControlSetting {
+  id                   String   @id @default(cuid())
+  businessId           String   @unique
+  voidTimeLimitMinutes Int      @default(60)
+  voidAllowedRoles     String[] @default(["OWNER", "MANAGER"])
+  voidAllowedUserIds   String[] @default([])
+  transferAllowedRoles String[] @default(["OWNER", "MANAGER", "CASHIER", "WAITER"])
+  mergeAllowedRoles    String[] @default(["OWNER", "MANAGER", "CASHIER"])
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  business             Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
 }
 
 model User {
@@ -137,18 +154,21 @@ model MenuItem {
   lowStockLimit     Int?
   showInPOS         Boolean                     @default(true)
   sortOrder         Int                         @default(0)
+  typeId            String?
   stock             Int?
   vatIncluded       Boolean                     @default(true)
   recipeIngredients InventoryRecipeIngredient[]
   business          Business                    @relation(fields: [businessId], references: [id])
   category          MenuCategory                @relation(fields: [categoryId], references: [id])
   department        ProductionDepartment        @relation(fields: [departmentId], references: [id])
+  type              MenuType?                   @relation(fields: [typeId], references: [id])
   orderItems        OrderItem[]
 
   @@unique([businessId, name])
   @@index([businessId])
   @@index([categoryId])
   @@index([departmentId])
+  @@index([typeId])
 }
 
 model FloorArea {
@@ -218,10 +238,31 @@ model MenuCategory {
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
   business    Business   @relation(fields: [businessId], references: [id])
+  menuTypes   MenuType[]
   menuItems   MenuItem[]
 
   @@unique([businessId, name])
   @@index([businessId])
+}
+
+model MenuType {
+  id          String       @id @default(cuid())
+  businessId  String
+  categoryId  String
+  name        String
+  description String?
+  isActive    Boolean      @default(true)
+  sortOrder   Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  business    Business     @relation(fields: [businessId], references: [id])
+  category    MenuCategory @relation(fields: [categoryId], references: [id])
+  menuItems   MenuItem[]
+
+  @@unique([businessId, categoryId, name])
+  @@index([businessId])
+  @@index([categoryId])
+  @@index([isActive])
 }
 
 model Order {
@@ -252,7 +293,13 @@ model OrderItem {
   id                    String                 @id @default(cuid())
   businessId            String
   orderId               String
-  menuItemId            String
+  menuItemId            String?
+  customName            String?
+  customCategoryName    String?
+  customDepartmentName  String?
+  customTicketType      ProductionTicketType?
+  customReason          String?
+  customCreatedByUserId String?
   quantity              Int
   unitPrice             Decimal
   totalPrice            Decimal
@@ -260,13 +307,14 @@ model OrderItem {
   status                OrderItemStatus        @default(PENDING)
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
-  menuItem              MenuItem               @relation(fields: [menuItemId], references: [id])
+  menuItem              MenuItem?              @relation(fields: [menuItemId], references: [id])
   order                 Order                  @relation(fields: [orderId], references: [id])
   productionTicketItems ProductionTicketItem[]
 
   @@index([businessId])
   @@index([orderId])
   @@index([menuItemId])
+  @@index([customTicketType])
   @@index([status])
 }
 
@@ -799,6 +847,8 @@ enum ProductionTicketType {
 enum OrderStatus {
   OPEN
   SENT_TO_KITCHEN
+  BILLED
+  SETTLED
   COMPLETED
   CANCELLED
 }

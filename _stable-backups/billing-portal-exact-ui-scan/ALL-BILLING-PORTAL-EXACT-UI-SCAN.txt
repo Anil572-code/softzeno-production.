@@ -1,0 +1,1810 @@
+
+
+==================== 01-billing-return-blocks.txt ====================
+
+
+  app\frontend\src\app\pos\components\billing-portal.tsx:100:  if (mode 
+=== "QR") return QrCode;
+  app\frontend\src\app\pos\components\billing-portal.tsx:101:  return 
+CreditCard;
+  app\frontend\src\app\pos\components\billing-portal.tsx:102:}
+  app\frontend\src\app\pos\components\billing-portal.tsx:103:
+> app\frontend\src\app\pos\components\billing-portal.tsx:104:export 
+function BillingPortal({
+  app\frontend\src\app\pos\components\billing-portal.tsx:105:  portalMode 
+= "payment",
+  app\frontend\src\app\pos\components\billing-portal.tsx:106:  
+activeOrder,
+  app\frontend\src\app\pos\components\billing-portal.tsx:107:  subtotal,
+  app\frontend\src\app\pos\components\billing-portal.tsx:108:  
+taxableAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:109:  vat,
+  app\frontend\src\app\pos\components\billing-portal.tsx:110:  
+discountAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:111:  grandTotal,
+  app\frontend\src\app\pos\components\billing-portal.tsx:112:  paidAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:113:  
+remainingAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:114:  
+changeReturn,
+  app\frontend\src\app\pos\components\billing-portal.tsx:115:  
+creditAmount = 0,
+  app\frontend\src\app\pos\components\billing-portal.tsx:116:  
+creditLedgerAccounts = [],
+  app\frontend\src\app\pos\components\billing-portal.tsx:201:        }
+  app\frontend\src\app\pos\components\billing-portal.tsx:202:      }
+  app\frontend\src\app\pos\components\billing-portal.tsx:203:    }
+  app\frontend\src\app\pos\components\billing-portal.tsx:204:    
+window.addEventListener("keydown", handleKeyDown, true);
+> app\frontend\src\app\pos\components\billing-portal.tsx:205:    return 
+() => window.removeEventListener("keydown", handleKeyDown, true);
+  app\frontend\src\app\pos\components\billing-portal.tsx:206:  }, [
+  app\frontend\src\app\pos\components\billing-portal.tsx:207:    
+confirmPaymentOpen,
+  app\frontend\src\app\pos\components\billing-portal.tsx:208:    isBusy,
+  app\frontend\src\app\pos\components\billing-portal.tsx:209:    
+isProvisional,
+  app\frontend\src\app\pos\components\billing-portal.tsx:210:    
+isPrintingProvisionalBill,
+  app\frontend\src\app\pos\components\billing-portal.tsx:211:    onClose,
+  app\frontend\src\app\pos\components\billing-portal.tsx:212:    
+onPrintProvisionalBill,
+  app\frontend\src\app\pos\components\billing-portal.tsx:213:  ]);
+  app\frontend\src\app\pos\components\billing-portal.tsx:214:  function 
+fillRemainingAmount() {
+  app\frontend\src\app\pos\components\billing-portal.tsx:215:    
+setPaymentAmount(String(Math.max(remainingAmount, 0)));
+  app\frontend\src\app\pos\components\billing-portal.tsx:216:  }
+  app\frontend\src\app\pos\components\billing-portal.tsx:217:  function 
+handleAddPayment() {
+  app\frontend\src\app\pos\components\billing-portal.tsx:230:    const 
+safeAmount = Math.min(Math.max(amount, 0), maxDiscount);
+  app\frontend\src\app\pos\components\billing-portal.tsx:231:    const 
+nextPercent = (safeAmount / safeGross) * 100;
+  app\frontend\src\app\pos\components\billing-portal.tsx:232:    
+setDiscountPercent(Number(nextPercent.toFixed(2)));
+  app\frontend\src\app\pos\components\billing-portal.tsx:233:  }
+> app\frontend\src\app\pos\components\billing-portal.tsx:234:  return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:235:    <div 
+className="fixed inset-0 z-[50000] bg-slate-100 text-slate-950 
+dark:bg-[#070b12] dark:text-white">
+  app\frontend\src\app\pos\components\billing-portal.tsx:236:      <div 
+className="flex h-[100dvh] flex-col overflow-hidden">
+  app\frontend\src\app\pos\components\billing-portal.tsx:237:        
+<header className="shrink-0 border-b border-slate-200 bg-white px-4 
+py-2.5 shadow-sm dark:border-white/[0.07] dark:bg-[#0b111b]">
+  app\frontend\src\app\pos\components\billing-portal.tsx:238:          
+<div className="flex items-center justify-between gap-4">
+  app\frontend\src\app\pos\components\billing-portal.tsx:239:            
+<div className="min-w-0">
+  app\frontend\src\app\pos\components\billing-portal.tsx:240:             
+ <p className="text-[10px] font-black uppercase tracking-[0.22em] 
+text-blue-600 dark:text-blue-300">
+  app\frontend\src\app\pos\components\billing-portal.tsx:241:             
+   {isProvisional ? "Normal Bill" : isFinalize ? "Final Tax Invoice" : 
+"Bill Settlement"}
+  app\frontend\src\app\pos\components\billing-portal.tsx:242:             
+ </p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:243:             
+ <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
+  app\frontend\src\app\pos\components\billing-portal.tsx:244:             
+   <h2 className="truncate text-lg font-black tracking-[-0.02em] 
+text-slate-950 dark:text-white">
+  app\frontend\src\app\pos\components\billing-portal.tsx:245:             
+     {isProvisional ? "Print Normal Bill" : isFinalize ? "Generate Final 
+Tax Invoice" : "Settle Bill"}
+  app\frontend\src\app\pos\components\billing-portal.tsx:246:             
+   </h2>
+  app\frontend\src\app\pos\components\billing-portal.tsx:268:        
+</header>
+  app\frontend\src\app\pos\components\billing-portal.tsx:269:        
+<main className="min-h-0 flex-1 overflow-hidden p-3">
+  app\frontend\src\app\pos\components\billing-portal.tsx:270:          
+<div className="mx-auto grid h-full min-h-0 max-w-[1280px] gap-3 
+lg:grid-cols-[minmax(0,1fr)_360px]">
+  app\frontend\src\app\pos\components\billing-portal.tsx:271:            
+<section className="min-h-0 overflow-hidden">
+> app\frontend\src\app\pos\components\billing-portal.tsx:272:             
+ <ItemsBox placedItems={placedItems} />
+  app\frontend\src\app\pos\components\billing-portal.tsx:273:            
+</section>
+  app\frontend\src\app\pos\components\billing-portal.tsx:274:            
+<aside className="flex min-h-0 flex-col gap-3 overflow-y-auto">
+> app\frontend\src\app\pos\components\billing-portal.tsx:275:             
+ <BillSummary
+  app\frontend\src\app\pos\components\billing-portal.tsx:276:             
+   subtotal={subtotal}
+  app\frontend\src\app\pos\components\billing-portal.tsx:277:             
+   taxableAmount={taxableAmount}
+  app\frontend\src\app\pos\components\billing-portal.tsx:278:             
+   vat={vat}
+  app\frontend\src\app\pos\components\billing-portal.tsx:279:             
+   discountPercent={discountPercent}
+  app\frontend\src\app\pos\components\billing-portal.tsx:280:             
+   discountAmount={discountAmount}
+  app\frontend\src\app\pos\components\billing-portal.tsx:281:             
+   grandTotal={grandTotal}
+  app\frontend\src\app\pos\components\billing-portal.tsx:282:             
+ />
+  app\frontend\src\app\pos\components\billing-portal.tsx:283:             
+ {!isProvisional && !isFinalize ? (
+  app\frontend\src\app\pos\components\billing-portal.tsx:284:             
+   <>
+> app\frontend\src\app\pos\components\billing-portal.tsx:285:             
+     <PaymentBox
+  app\frontend\src\app\pos\components\billing-portal.tsx:286:             
+       paymentMode={paymentMode}
+  app\frontend\src\app\pos\components\billing-portal.tsx:287:             
+       setPaymentMode={setPaymentMode}
+  app\frontend\src\app\pos\components\billing-portal.tsx:288:             
+       paymentAmount={paymentAmount}
+  app\frontend\src\app\pos\components\billing-portal.tsx:289:             
+       setPaymentAmount={setPaymentAmount}
+  app\frontend\src\app\pos\components\billing-portal.tsx:290:             
+       paymentReference={paymentReference}
+  app\frontend\src\app\pos\components\billing-portal.tsx:291:             
+       setPaymentReference={setPaymentReference}
+  app\frontend\src\app\pos\components\billing-portal.tsx:292:             
+       isDigitalPayment={isDigitalPayment}
+  app\frontend\src\app\pos\components\billing-portal.tsx:293:             
+       qrOrCardOverRemaining={qrOrCardOverRemaining}
+  app\frontend\src\app\pos\components\billing-portal.tsx:294:             
+       digitalReferenceMissing={digitalReferenceMissing}
+  app\frontend\src\app\pos\components\billing-portal.tsx:295:             
+       canAddPayment={canAddPayment}
+  app\frontend\src\app\pos\components\billing-portal.tsx:296:             
+       addPaymentEntry={handleAddPayment}
+  app\frontend\src\app\pos\components\billing-portal.tsx:297:             
+       removePaymentEntry={removePaymentEntry}
+  app\frontend\src\app\pos\components\billing-portal.tsx:298:             
+       paymentEntries={paymentEntries}
+  app\frontend\src\app\pos\components\billing-portal.tsx:299:             
+       onFillRemaining={fillRemainingAmount}
+  app\frontend\src\app\pos\components\billing-portal.tsx:300:             
+       remainingAmount={remainingAmount}
+  app\frontend\src\app\pos\components\billing-portal.tsx:301:             
+     />
+> app\frontend\src\app\pos\components\billing-portal.tsx:302:             
+     <CreditBox
+  app\frontend\src\app\pos\components\billing-portal.tsx:303:             
+       remainingAmount={remainingAmount}
+  app\frontend\src\app\pos\components\billing-portal.tsx:304:             
+       ledgerCreditEnabled={ledgerCreditEnabled}
+  app\frontend\src\app\pos\components\billing-portal.tsx:305:             
+       accounts={creditLedgerAccounts}
+  app\frontend\src\app\pos\components\billing-portal.tsx:306:             
+       search={creditLedgerSearch}
+  app\frontend\src\app\pos\components\billing-portal.tsx:307:             
+       setSearch={setCreditLedgerSearch}
+  app\frontend\src\app\pos\components\billing-portal.tsx:308:             
+       selectedCreditLedger={selectedCreditLedger}
+  app\frontend\src\app\pos\components\billing-portal.tsx:309:             
+       setSelectedCreditLedger={setSelectedCreditLedger}
+  app\frontend\src\app\pos\components\billing-portal.tsx:310:             
+       isLoading={isCreditLedgerLoading}
+  app\frontend\src\app\pos\components\billing-portal.tsx:311:             
+       error={creditLedgerError}
+  app\frontend\src\app\pos\components\billing-portal.tsx:312:             
+       creditNote={creditNote}
+  app\frontend\src\app\pos\components\billing-portal.tsx:313:             
+       setCreditNote={setCreditNote}
+  app\frontend\src\app\pos\components\billing-portal.tsx:314:             
+     />
+> app\frontend\src\app\pos\components\billing-portal.tsx:315:             
+     <StatusCards
+  app\frontend\src\app\pos\components\billing-portal.tsx:316:             
+       unpaid={Math.max(remainingAmount, 0)}
+  app\frontend\src\app\pos\components\billing-portal.tsx:317:             
+       paid={paidAmount}
+  app\frontend\src\app\pos\components\billing-portal.tsx:318:             
+       credit={creditAmount}
+  app\frontend\src\app\pos\components\billing-portal.tsx:319:             
+     />
+  app\frontend\src\app\pos\components\billing-portal.tsx:320:             
+   </>
+  app\frontend\src\app\pos\components\billing-portal.tsx:321:             
+ ) : null}
+  app\frontend\src\app\pos\components\billing-portal.tsx:322:             
+ <div className="shrink-0 rounded-2xl border border-slate-200 bg-white 
+p-3 shadow-sm dark:border-white/[0.08] dark:bg-white/[0.04]">
+  app\frontend\src\app\pos\components\billing-portal.tsx:323:             
+   {isProvisional ? (
+  app\frontend\src\app\pos\components\billing-portal.tsx:324:             
+     <button
+  app\frontend\src\app\pos\components\billing-portal.tsx:325:             
+       type="button"
+  app\frontend\src\app\pos\components\billing-portal.tsx:326:             
+       onClick={onPrintProvisionalBill}
+  app\frontend\src\app\pos\components\billing-portal.tsx:327:             
+       disabled={isPrintingProvisionalBill}
+  app\frontend\src\app\pos\components\billing-portal.tsx:368:             
+ </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:369:            
+</aside>
+  app\frontend\src\app\pos\components\billing-portal.tsx:370:          
+</div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:371:        
+</main>{confirmPaymentOpen ? (
+> app\frontend\src\app\pos\components\billing-portal.tsx:372:          
+<ConfirmPaymentModal
+  app\frontend\src\app\pos\components\billing-portal.tsx:373:            
+grandTotal={grandTotal}
+  app\frontend\src\app\pos\components\billing-portal.tsx:374:            
+paidAmount={paidAmount}
+  app\frontend\src\app\pos\components\billing-portal.tsx:375:            
+onCancel={() => setConfirmPaymentOpen(false)}
+  app\frontend\src\app\pos\components\billing-portal.tsx:376:            
+onConfirm={() => {
+  app\frontend\src\app\pos\components\billing-portal.tsx:377:             
+ void Promise.resolve(completePayment()).catch(() => undefined);
+  app\frontend\src\app\pos\components\billing-portal.tsx:378:            
+}}
+  app\frontend\src\app\pos\components\billing-portal.tsx:379:            
+isSaving={isFinalizingPayment}
+  app\frontend\src\app\pos\components\billing-portal.tsx:380:          />
+  app\frontend\src\app\pos\components\billing-portal.tsx:381:        ) : 
+null}
+  app\frontend\src\app\pos\components\billing-portal.tsx:382:      </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:383:    </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:384:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:385:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:386:function 
+FinalTaxInvoiceLockPanel({ grandTotal }: { grandTotal: number }) {
+> app\frontend\src\app\pos\components\billing-portal.tsx:387:  return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:388:    <div 
+className="rounded-2xl border border-blue-400/15 bg-white/92 p-3.5 
+shadow-lg shadow-slate-950/[0.04] backdrop-blur-xl dark:bg-white/[0.045] 
+dark:shadow-black/30">
+  app\frontend\src\app\pos\components\billing-portal.tsx:389:      <div 
+className="flex items-start justify-between gap-3">
+  app\frontend\src\app\pos\components\billing-portal.tsx:390:        <div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:391:          <p 
+className="text-[10px] font-black uppercase tracking-[0.22em] 
+text-blue-600 dark:text-blue-300">
+  app\frontend\src\app\pos\components\billing-portal.tsx:392:            
+Invoice Lock
+  app\frontend\src\app\pos\components\billing-portal.tsx:393:          
+</p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:394:          
+<h3 className="mt-1 text-base font-black tracking-[-0.01em] 
+text-slate-950 dark:text-white">
+  app\frontend\src\app\pos\components\billing-portal.tsx:395:            
+Final Tax Invoice
+  app\frontend\src\app\pos\components\billing-portal.tsx:396:          
+</h3>
+  app\frontend\src\app\pos\components\billing-portal.tsx:397:        
+</div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:398:        <div 
+className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border 
+border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-400/20 
+dark:bg-blue-500/10 dark:text-blue-200">
+  app\frontend\src\app\pos\components\billing-portal.tsx:399:          
+<ReceiptText className="h-4 w-4" />
+  app\frontend\src\app\pos\components\billing-portal.tsx:420:      </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:421:    </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:422:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:423:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:424:function 
+ItemsBox({ placedItems }: { placedItems: any[] }) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:425:  const 
+totalQty = placedItems.reduce(
+  app\frontend\src\app\pos\components\billing-portal.tsx:426:    (sum: 
+number, item: any) => sum + Number(item.quantity || 0),
+  app\frontend\src\app\pos\components\billing-portal.tsx:427:    0
+  app\frontend\src\app\pos\components\billing-portal.tsx:428:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:429:  const 
+totalAmount = placedItems.reduce(
+  app\frontend\src\app\pos\components\billing-portal.tsx:430:    (sum: 
+number, item: any) =>
+  app\frontend\src\app\pos\components\billing-portal.tsx:431:      sum + 
+Number(item.quantity || 0) * Number(item.price || 0),
+  app\frontend\src\app\pos\components\billing-portal.tsx:432:    0
+  app\frontend\src\app\pos\components\billing-portal.tsx:433:  );
+> app\frontend\src\app\pos\components\billing-portal.tsx:434:  return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:435:    <div 
+className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl 
+border border-slate-200 bg-white shadow-sm dark:border-white/[0.08] 
+dark:bg-white/[0.04]">
+  app\frontend\src\app\pos\components\billing-portal.tsx:436:      <div 
+className="flex h-12 shrink-0 items-center justify-between border-b 
+border-slate-200 px-4 dark:border-white/[0.06]">
+  app\frontend\src\app\pos\components\billing-portal.tsx:437:        <div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:438:          
+<h3 className="text-sm font-black">Items</h3>
+  app\frontend\src\app\pos\components\billing-portal.tsx:439:          <p 
+className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+  app\frontend\src\app\pos\components\billing-portal.tsx:440:            
+{placedItems.length} item{placedItems.length === 1 ? "" : "s"} � 
+{totalQty} qty
+  app\frontend\src\app\pos\components\billing-portal.tsx:441:          
+</p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:442:        
+</div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:443:        <div 
+className="text-right">
+  app\frontend\src\app\pos\components\billing-portal.tsx:444:          <p 
+className="text-[10px] font-black uppercase tracking-[0.16em] 
+text-slate-500 dark:text-slate-400">
+  app\frontend\src\app\pos\components\billing-portal.tsx:445:            
+Total
+  app\frontend\src\app\pos\components\billing-portal.tsx:446:          
+</p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:460:             
+ const quantity = Number(item.quantity || 0);
+  app\frontend\src\app\pos\components\billing-portal.tsx:461:             
+ const price = Number(item.price || 0);
+  app\frontend\src\app\pos\components\billing-portal.tsx:462:             
+ const lineTotal = quantity * price;
+  app\frontend\src\app\pos\components\billing-portal.tsx:463:             
+ const vatLabel = item.vatIncluded === false ? "VAT extra" : "VAT incl.";
+> app\frontend\src\app\pos\components\billing-portal.tsx:464:             
+ return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:465:             
+   <div
+  app\frontend\src\app\pos\components\billing-portal.tsx:466:             
+     key={`${item.id}-${index}`}
+  app\frontend\src\app\pos\components\billing-portal.tsx:467:             
+     className="grid grid-cols-[46px_minmax(0,1fr)_120px] items-center 
+gap-3 px-2 py-3"
+  app\frontend\src\app\pos\components\billing-portal.tsx:468:             
+   >
+  app\frontend\src\app\pos\components\billing-portal.tsx:469:             
+     <span className="grid h-8 w-8 place-items-center rounded-lg 
+bg-slate-100 text-xs font-black text-slate-700 dark:bg-white/[0.06] 
+dark:text-slate-200">
+  app\frontend\src\app\pos\components\billing-portal.tsx:470:             
+       {quantity}
+  app\frontend\src\app\pos\components\billing-portal.tsx:471:             
+     </span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:472:             
+     <div className="min-w-0">
+  app\frontend\src\app\pos\components\billing-portal.tsx:473:             
+       <p className="truncate text-sm font-black text-slate-950 
+dark:text-white">
+  app\frontend\src\app\pos\components\billing-portal.tsx:474:             
+         {item.name}
+  app\frontend\src\app\pos\components\billing-portal.tsx:475:             
+       </p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:476:             
+       <p className="mt-0.5 truncate text-[11px] font-semibold 
+text-slate-500 dark:text-slate-400">
+  app\frontend\src\app\pos\components\billing-portal.tsx:488:      </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:489:    </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:490:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:491:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:492:function 
+DiscountBox({
+  app\frontend\src\app\pos\components\billing-portal.tsx:493:  subtotal,
+  app\frontend\src\app\pos\components\billing-portal.tsx:494:  
+discountPercent,
+  app\frontend\src\app\pos\components\billing-portal.tsx:495:  
+discountAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:496:  disabled,
+  app\frontend\src\app\pos\components\billing-portal.tsx:497:  
+setDiscountPercent,
+  app\frontend\src\app\pos\components\billing-portal.tsx:498:  
+updateDiscountByAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:499:}: {
+  app\frontend\src\app\pos\components\billing-portal.tsx:500:  subtotal: 
+number;
+  app\frontend\src\app\pos\components\billing-portal.tsx:501:  
+discountPercent: number;
+  app\frontend\src\app\pos\components\billing-portal.tsx:502:  
+discountAmount: number;
+  app\frontend\src\app\pos\components\billing-portal.tsx:503:  disabled: 
+boolean;
+  app\frontend\src\app\pos\components\billing-portal.tsx:504:  
+setDiscountPercent: (value: number) => void;
+  app\frontend\src\app\pos\components\billing-portal.tsx:537:      : 
+Math.min(Math.max(parsed, 0), maxDiscountAmount);
+  app\frontend\src\app\pos\components\billing-portal.tsx:538:    
+setAmountDraft(formatMoney(safeAmount));
+  app\frontend\src\app\pos\components\billing-portal.tsx:539:    
+updateDiscountByAmount(String(safeAmount));
+  app\frontend\src\app\pos\components\billing-portal.tsx:540:  }
+> app\frontend\src\app\pos\components\billing-portal.tsx:541:  return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:542:    <div 
+className="shrink-0 rounded-2xl border border-slate-200 bg-white p-3 
+shadow-sm dark:border-white/[0.08] dark:bg-white/[0.04]">
+  app\frontend\src\app\pos\components\billing-portal.tsx:543:      <div 
+className="flex items-start justify-between gap-3">
+  app\frontend\src\app\pos\components\billing-portal.tsx:544:        <div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:545:          
+<h3 className="text-sm font-black tracking-[-0.01em]">Discount</h3>
+  app\frontend\src\app\pos\components\billing-portal.tsx:546:          <p 
+className="mt-1 text-[11px] font-semibold leading-4 text-slate-500 
+dark:text-slate-400">
+  app\frontend\src\app\pos\components\billing-portal.tsx:547:            
+Applied before VAT. Max Rs. {formatMoney(maxDiscountAmount)}.
+  app\frontend\src\app\pos\components\billing-portal.tsx:548:          
+</p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:549:        
+</div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:550:        
+<span className="rounded-full border border-slate-200 bg-slate-50 px-2 
+py-0.5 text-[9px] font-black uppercase tracking-[0.14em] text-slate-500 
+dark:border-white/[0.08] dark:bg-black/15 dark:text-slate-400">
+  app\frontend\src\app\pos\components\billing-portal.tsx:551:          
+{disabled ? "Locked" : "Editable"}
+  app\frontend\src\app\pos\components\billing-portal.tsx:552:        
+</span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:553:      </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:611:      </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:612:    </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:613:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:614:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:615:function 
+BillSummary({
+  app\frontend\src\app\pos\components\billing-portal.tsx:616:  subtotal,
+  app\frontend\src\app\pos\components\billing-portal.tsx:617:  
+taxableAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:618:  vat,
+  app\frontend\src\app\pos\components\billing-portal.tsx:619:  
+discountPercent,
+  app\frontend\src\app\pos\components\billing-portal.tsx:620:  
+discountAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:621:  grandTotal,
+  app\frontend\src\app\pos\components\billing-portal.tsx:622:}: {
+  app\frontend\src\app\pos\components\billing-portal.tsx:623:  subtotal: 
+number;
+  app\frontend\src\app\pos\components\billing-portal.tsx:624:  
+taxableAmount: number;
+  app\frontend\src\app\pos\components\billing-portal.tsx:625:  vat: 
+number;
+  app\frontend\src\app\pos\components\billing-portal.tsx:626:  
+discountPercent: number;
+  app\frontend\src\app\pos\components\billing-portal.tsx:627:  
+discountAmount: number;
+  app\frontend\src\app\pos\components\billing-portal.tsx:628:  
+grandTotal: number;
+  app\frontend\src\app\pos\components\billing-portal.tsx:629:}) {
+> app\frontend\src\app\pos\components\billing-portal.tsx:630:  return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:631:    <div 
+className="shrink-0 rounded-2xl border border-slate-200 bg-white p-3.5 
+shadow-sm dark:border-white/[0.08] dark:bg-white/[0.04]">
+  app\frontend\src\app\pos\components\billing-portal.tsx:632:      <div 
+className="mb-3 flex items-center justify-between">
+  app\frontend\src\app\pos\components\billing-portal.tsx:633:        <h3 
+className="text-sm font-black">Bill Summary</h3>
+  app\frontend\src\app\pos\components\billing-portal.tsx:634:        
+<span className="rounded-lg bg-emerald-500/10 px-2 py-1 text-[10px] 
+font-black uppercase tracking-[0.14em] text-emerald-700 
+dark:text-emerald-200">
+  app\frontend\src\app\pos\components\billing-portal.tsx:635:          
+VAT 13%
+  app\frontend\src\app\pos\components\billing-portal.tsx:636:        
+</span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:637:      </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:638:      <div 
+className="space-y-2 text-[13px]">
+  app\frontend\src\app\pos\components\billing-portal.tsx:639:        
+<SummaryRow label="Taxable Gross" value={`Rs. ${formatMoney(subtotal)}`} 
+/>
+  app\frontend\src\app\pos\components\billing-portal.tsx:640:        
+{discountAmount > 0 ? (
+  app\frontend\src\app\pos\components\billing-portal.tsx:641:          
+<SummaryRow
+  app\frontend\src\app\pos\components\billing-portal.tsx:642:            
+label={`Discount ${discountPercent}%`}
+  app\frontend\src\app\pos\components\billing-portal.tsx:660:    </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:661:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:662:}
+  app\frontend\src\app\pos\components\billing-portal.tsx:663:function 
+SummaryRow({ label, value }: { label: string; value: string }) {
+> app\frontend\src\app\pos\components\billing-portal.tsx:664:  return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:665:    <div 
+className="flex items-center justify-between gap-3">
+  app\frontend\src\app\pos\components\billing-portal.tsx:666:      <span 
+className="font-semibold text-slate-500 dark:text-slate-400">
+  app\frontend\src\app\pos\components\billing-portal.tsx:667:        
+{label}
+  app\frontend\src\app\pos\components\billing-portal.tsx:668:      </span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:669:      <span 
+className="font-black">{value}</span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:670:    </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:671:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:672:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:673:function 
+StatusCards({
+  app\frontend\src\app\pos\components\billing-portal.tsx:674:  unpaid,
+  app\frontend\src\app\pos\components\billing-portal.tsx:675:  paid,
+  app\frontend\src\app\pos\components\billing-portal.tsx:676:  credit,
+  app\frontend\src\app\pos\components\billing-portal.tsx:677:}: {
+  app\frontend\src\app\pos\components\billing-portal.tsx:678:  unpaid: 
+number;
+  app\frontend\src\app\pos\components\billing-portal.tsx:679:  paid: 
+number;
+  app\frontend\src\app\pos\components\billing-portal.tsx:680:  credit: 
+number;
+  app\frontend\src\app\pos\components\billing-portal.tsx:681:}) {
+> app\frontend\src\app\pos\components\billing-portal.tsx:682:  return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:683:    <div 
+className="grid shrink-0 grid-cols-3 gap-2">
+  app\frontend\src\app\pos\components\billing-portal.tsx:684:      
+<MiniCard label="Unpaid" value={unpaid} tone="amber" />
+  app\frontend\src\app\pos\components\billing-portal.tsx:685:      
+<MiniCard label="Paid" value={paid} tone="emerald" />
+  app\frontend\src\app\pos\components\billing-portal.tsx:686:      
+<MiniCard label="Credit" value={credit} tone={credit > 0 ? "blue" : 
+"amber"} />
+  app\frontend\src\app\pos\components\billing-portal.tsx:687:    </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:688:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:689:}
+  app\frontend\src\app\pos\components\billing-portal.tsx:690:function 
+MiniCard({
+  app\frontend\src\app\pos\components\billing-portal.tsx:691:  label,
+  app\frontend\src\app\pos\components\billing-portal.tsx:692:  value,
+  app\frontend\src\app\pos\components\billing-portal.tsx:693:  tone,
+  app\frontend\src\app\pos\components\billing-portal.tsx:694:}: {
+  app\frontend\src\app\pos\components\billing-portal.tsx:703:      
+"border-emerald-100 bg-emerald-50 text-emerald-800 
+dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300",
+  app\frontend\src\app\pos\components\billing-portal.tsx:704:    blue:
+  app\frontend\src\app\pos\components\billing-portal.tsx:705:      
+"border-blue-100 bg-blue-50 text-blue-800 dark:border-blue-500/20 
+dark:bg-blue-500/10 dark:text-blue-300",
+  app\frontend\src\app\pos\components\billing-portal.tsx:706:  };
+> app\frontend\src\app\pos\components\billing-portal.tsx:707:  return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:708:    <div 
+className={`rounded-xl border px-3 py-2 ${tones[tone]}`}>
+  app\frontend\src\app\pos\components\billing-portal.tsx:709:      <p 
+className="text-[10px] font-black uppercase tracking-[0.14em]">
+  app\frontend\src\app\pos\components\billing-portal.tsx:710:        
+{label}
+  app\frontend\src\app\pos\components\billing-portal.tsx:711:      </p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:712:      <p 
+className="mt-0.5 text-sm font-black text-slate-950 dark:text-white">
+  app\frontend\src\app\pos\components\billing-portal.tsx:713:        Rs. 
+{formatMoney(value)}
+  app\frontend\src\app\pos\components\billing-portal.tsx:714:      </p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:715:    </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:716:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:717:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:718:function 
+PaymentBox({
+  app\frontend\src\app\pos\components\billing-portal.tsx:719:  
+remainingAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:720:  
+paymentMode,
+  app\frontend\src\app\pos\components\billing-portal.tsx:721:  
+setPaymentMode,
+  app\frontend\src\app\pos\components\billing-portal.tsx:722:  
+paymentAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:723:  
+setPaymentAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:724:  
+paymentReference,
+  app\frontend\src\app\pos\components\billing-portal.tsx:725:  
+setPaymentReference,
+  app\frontend\src\app\pos\components\billing-portal.tsx:726:  
+isDigitalPayment,
+  app\frontend\src\app\pos\components\billing-portal.tsx:727:  
+qrOrCardOverRemaining,
+  app\frontend\src\app\pos\components\billing-portal.tsx:728:  
+digitalReferenceMissing,
+  app\frontend\src\app\pos\components\billing-portal.tsx:729:  
+canAddPayment,
+  app\frontend\src\app\pos\components\billing-portal.tsx:730:  
+addPaymentEntry,
+  app\frontend\src\app\pos\components\billing-portal.tsx:768:      
+.filter((entry: any) => entry.mode === mode)
+  app\frontend\src\app\pos\components\billing-portal.tsx:769:      
+.forEach((entry: any) => removePaymentEntry(entry.id));
+  app\frontend\src\app\pos\components\billing-portal.tsx:770:  }
+  app\frontend\src\app\pos\components\billing-portal.tsx:771:
+> app\frontend\src\app\pos\components\billing-portal.tsx:772:  return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:773:    <div 
+className="shrink-0 rounded-2xl border border-slate-200 bg-white p-2.5 
+shadow-sm dark:border-white/[0.07] dark:bg-white/[0.035]">
+  app\frontend\src\app\pos\components\billing-portal.tsx:774:      <div 
+className="flex items-center justify-between gap-3">
+  app\frontend\src\app\pos\components\billing-portal.tsx:775:        <h3 
+className="text-base font-black">Payment</h3>
+  app\frontend\src\app\pos\components\billing-portal.tsx:776:        
+<span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 
+py-1 text-[11px] font-black text-amber-700 dark:border-amber-400/20 
+dark:bg-amber-500/10 dark:text-amber-200">
+  app\frontend\src\app\pos\components\billing-portal.tsx:777:          
+Due Rs. {formatMoney(remainingAmount)}
+  app\frontend\src\app\pos\components\billing-portal.tsx:778:        
+</span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:779:      </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:780:
+  app\frontend\src\app\pos\components\billing-portal.tsx:781:      <div 
+className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-2 
+dark:border-white/[0.07] dark:bg-white/[0.035]">
+  app\frontend\src\app\pos\components\billing-portal.tsx:782:        
+<input
+  app\frontend\src\app\pos\components\billing-portal.tsx:783:          
+type="text"
+  app\frontend\src\app\pos\components\billing-portal.tsx:784:          
+inputMode="decimal"
+  app\frontend\src\app\pos\components\billing-portal.tsx:799:          
+{(["Cash", "QR", "Card"] as PaymentMode[]).map((mode) => {
+  app\frontend\src\app\pos\components\billing-portal.tsx:800:            
+const Icon = getPaymentIcon(mode);
+  app\frontend\src\app\pos\components\billing-portal.tsx:801:            
+const selected = paymentMode === mode;
+  app\frontend\src\app\pos\components\billing-portal.tsx:802:
+> app\frontend\src\app\pos\components\billing-portal.tsx:803:            
+return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:804:             
+ <button
+  app\frontend\src\app\pos\components\billing-portal.tsx:805:             
+   key={mode}
+  app\frontend\src\app\pos\components\billing-portal.tsx:806:             
+   type="button"
+  app\frontend\src\app\pos\components\billing-portal.tsx:807:             
+   onClick={() => setPaymentMode(mode)}
+  app\frontend\src\app\pos\components\billing-portal.tsx:808:             
+   className={[
+  app\frontend\src\app\pos\components\billing-portal.tsx:809:             
+     "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg 
+text-xs font-black transition",
+  app\frontend\src\app\pos\components\billing-portal.tsx:810:             
+     selected
+  app\frontend\src\app\pos\components\billing-portal.tsx:811:             
+       ? "bg-blue-600 text-white shadow-sm"
+  app\frontend\src\app\pos\components\billing-portal.tsx:812:             
+       : "text-slate-500 hover:bg-slate-50 hover:text-slate-950 
+dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-white",
+  app\frontend\src\app\pos\components\billing-portal.tsx:813:             
+   ].join(" ")}
+  app\frontend\src\app\pos\components\billing-portal.tsx:814:             
+ >
+  app\frontend\src\app\pos\components\billing-portal.tsx:815:             
+   <Icon className="h-3.5 w-3.5" />
+  app\frontend\src\app\pos\components\billing-portal.tsx:879:          
+{paymentGroups.map((group) => {
+  app\frontend\src\app\pos\components\billing-portal.tsx:880:            
+const Icon = getPaymentIcon(group.mode);
+  app\frontend\src\app\pos\components\billing-portal.tsx:881:            
+const hasPayment = group.count > 0;
+  app\frontend\src\app\pos\components\billing-portal.tsx:882:
+> app\frontend\src\app\pos\components\billing-portal.tsx:883:            
+return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:884:             
+ <div
+  app\frontend\src\app\pos\components\billing-portal.tsx:885:             
+   key={group.mode}
+  app\frontend\src\app\pos\components\billing-portal.tsx:886:             
+   className={[
+  app\frontend\src\app\pos\components\billing-portal.tsx:887:             
+     "min-w-0 rounded-xl border px-2 py-1.5",
+  app\frontend\src\app\pos\components\billing-portal.tsx:888:             
+     hasPayment
+  app\frontend\src\app\pos\components\billing-portal.tsx:889:             
+       ? "border-emerald-200 bg-emerald-50 dark:border-emerald-400/20 
+dark:bg-emerald-500/10"
+  app\frontend\src\app\pos\components\billing-portal.tsx:890:             
+       : "border-slate-200 bg-slate-50 dark:border-white/[0.07] 
+dark:bg-white/[0.03]",
+  app\frontend\src\app\pos\components\billing-portal.tsx:891:             
+   ].join(" ")}
+  app\frontend\src\app\pos\components\billing-portal.tsx:892:             
+ >
+  app\frontend\src\app\pos\components\billing-portal.tsx:893:             
+   <div className="flex items-center justify-between gap-1">
+  app\frontend\src\app\pos\components\billing-portal.tsx:894:             
+     <div className="flex min-w-0 items-center gap-1.5">
+  app\frontend\src\app\pos\components\billing-portal.tsx:895:             
+       <Icon
+  app\frontend\src\app\pos\components\billing-portal.tsx:945:      ) : 
+null}
+  app\frontend\src\app\pos\components\billing-portal.tsx:946:    </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:947:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:948:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:949:function 
+CreditBox({
+  app\frontend\src\app\pos\components\billing-portal.tsx:950:  
+remainingAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:951:  
+ledgerCreditEnabled,
+  app\frontend\src\app\pos\components\billing-portal.tsx:952:  accounts,
+  app\frontend\src\app\pos\components\billing-portal.tsx:953:  search,
+  app\frontend\src\app\pos\components\billing-portal.tsx:954:  setSearch,
+  app\frontend\src\app\pos\components\billing-portal.tsx:955:  
+selectedCreditLedger,
+  app\frontend\src\app\pos\components\billing-portal.tsx:956:  
+setSelectedCreditLedger,
+  app\frontend\src\app\pos\components\billing-portal.tsx:957:  isLoading,
+  app\frontend\src\app\pos\components\billing-portal.tsx:958:  error,
+  app\frontend\src\app\pos\components\billing-portal.tsx:959:  creditNote,
+  app\frontend\src\app\pos\components\billing-portal.tsx:960:  
+setCreditNote,
+  app\frontend\src\app\pos\components\billing-portal.tsx:961:}: {
+  app\frontend\src\app\pos\components\billing-portal.tsx:974:  const 
+[creditParty, setCreditParty] = useState<"Customer" | 
+"Staff">("Customer");
+  app\frontend\src\app\pos\components\billing-portal.tsx:975:  const 
+[dropdownOpen, setDropdownOpen] = useState(false);
+  app\frontend\src\app\pos\components\billing-portal.tsx:976:  const 
+[activeIndex, setActiveIndex] = useState(0);
+  app\frontend\src\app\pos\components\billing-portal.tsx:977:  const 
+[pendingAccount, setPendingAccount] = useState<PosCreditLedgerAccount | 
+null>(null);
+> app\frontend\src\app\pos\components\billing-portal.tsx:978:  const 
+creditBoxRef = useRef<HTMLDivElement | null>(null);
+  app\frontend\src\app\pos\components\billing-portal.tsx:979:  const 
+creditSearchRef = useRef<HTMLInputElement | null>(null);
+  app\frontend\src\app\pos\components\billing-portal.tsx:980:  function 
+stopEscEvent(event: Event) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:981:    
+event.preventDefault();
+  app\frontend\src\app\pos\components\billing-portal.tsx:982:    
+event.stopPropagation();
+  app\frontend\src\app\pos\components\billing-portal.tsx:983:    if 
+(typeof event.stopImmediatePropagation === "function") {
+  app\frontend\src\app\pos\components\billing-portal.tsx:984:      
+event.stopImmediatePropagation();
+  app\frontend\src\app\pos\components\billing-portal.tsx:985:    }
+  app\frontend\src\app\pos\components\billing-portal.tsx:986:  }
+  app\frontend\src\app\pos\components\billing-portal.tsx:987:  function 
+toNumber(value: unknown) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:988:    const 
+parsed = Number(value ?? 0);
+  app\frontend\src\app\pos\components\billing-portal.tsx:989:    return 
+Number.isFinite(parsed) ? parsed : 0;
+  app\frontend\src\app\pos\components\billing-portal.tsx:990:  }
+  app\frontend\src\app\pos\components\billing-portal.tsx:997:    return 
+type === "staff";
+  app\frontend\src\app\pos\components\billing-portal.tsx:998:  }
+  app\frontend\src\app\pos\components\billing-portal.tsx:999:  function 
+isBlocked(account: PosCreditLedgerAccount) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:1000:    const 
+status = String(account.status || "").toLowerCase();
+> app\frontend\src\app\pos\components\billing-portal.tsx:1001:    return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:1002:      
+status === "blocked" ||
+  app\frontend\src\app\pos\components\billing-portal.tsx:1003:      
+status === "archived" ||
+  app\frontend\src\app\pos\components\billing-portal.tsx:1004:      
+account.isOverCreditLimit === true
+  app\frontend\src\app\pos\components\billing-portal.tsx:1005:    );
+  app\frontend\src\app\pos\components\billing-portal.tsx:1006:  }
+  app\frontend\src\app\pos\components\billing-portal.tsx:1007:  function 
+getAvailableCredit(account: PosCreditLedgerAccount) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:1008:    const 
+directAvailable = account.availableCredit;
+  app\frontend\src\app\pos\components\billing-portal.tsx:1009:    if (
+  app\frontend\src\app\pos\components\billing-portal.tsx:1010:      
+directAvailable !== null &&
+  app\frontend\src\app\pos\components\billing-portal.tsx:1011:      
+directAvailable !== undefined &&
+  app\frontend\src\app\pos\components\billing-portal.tsx:1012:      
+directAvailable !== ""
+  app\frontend\src\app\pos\components\billing-portal.tsx:1013:    ) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:1041:      
+.slice(0, 8);
+  app\frontend\src\app\pos\components\billing-portal.tsx:1042:  }, 
+[accounts, search, creditParty, remainingAmount]);
+  app\frontend\src\app\pos\components\billing-portal.tsx:1043:  const 
+enabledAccounts = useMemo(() => {
+  app\frontend\src\app\pos\components\billing-portal.tsx:1044:    return 
+selectableAccounts.filter((account) => {
+> app\frontend\src\app\pos\components\billing-portal.tsx:1045:      
+return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:1046:        
+!isBlocked(account) &&
+  app\frontend\src\app\pos\components\billing-portal.tsx:1047:        
+getAvailableCredit(account) > 0 &&
+  app\frontend\src\app\pos\components\billing-portal.tsx:1048:        
+remainingAmount > 0
+  app\frontend\src\app\pos\components\billing-portal.tsx:1049:      );
+  app\frontend\src\app\pos\components\billing-portal.tsx:1050:    });
+  app\frontend\src\app\pos\components\billing-portal.tsx:1051:  }, 
+[selectableAccounts, remainingAmount]);
+  app\frontend\src\app\pos\components\billing-portal.tsx:1052:  
+useEffect(() => {
+  app\frontend\src\app\pos\components\billing-portal.tsx:1053:    if 
+(!dropdownOpen) return;
+  app\frontend\src\app\pos\components\billing-portal.tsx:1054:    
+function handlePointerDown(event: PointerEvent) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:1055:      const 
+target = event.target as Node | null;
+> app\frontend\src\app\pos\components\billing-portal.tsx:1056:      if 
+(target && creditBoxRef.current?.contains(target)) return;
+  app\frontend\src\app\pos\components\billing-portal.tsx:1057:      
+setDropdownOpen(false);
+  app\frontend\src\app\pos\components\billing-portal.tsx:1058:      
+setActiveIndex(0);
+  app\frontend\src\app\pos\components\billing-portal.tsx:1059:    }
+  app\frontend\src\app\pos\components\billing-portal.tsx:1060:    
+function handleKeyDown(event: KeyboardEvent) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:1061:      if 
+(event.key !== "Escape") return;
+  app\frontend\src\app\pos\components\billing-portal.tsx:1062:      
+stopEscEvent(event);
+  app\frontend\src\app\pos\components\billing-portal.tsx:1063:      
+setDropdownOpen(false);
+  app\frontend\src\app\pos\components\billing-portal.tsx:1064:      
+setActiveIndex(0);
+  app\frontend\src\app\pos\components\billing-portal.tsx:1065:      
+creditSearchRef.current?.blur();
+  app\frontend\src\app\pos\components\billing-portal.tsx:1066:    }
+  app\frontend\src\app\pos\components\billing-portal.tsx:1067:    
+document.addEventListener("pointerdown", handlePointerDown, true);
+  app\frontend\src\app\pos\components\billing-portal.tsx:1068:    
+document.addEventListener("keydown", handleKeyDown, true);
+> app\frontend\src\app\pos\components\billing-portal.tsx:1069:    return 
+() => {
+  app\frontend\src\app\pos\components\billing-portal.tsx:1070:      
+document.removeEventListener("pointerdown", handlePointerDown, true);
+  app\frontend\src\app\pos\components\billing-portal.tsx:1071:      
+document.removeEventListener("keydown", handleKeyDown, true);
+  app\frontend\src\app\pos\components\billing-portal.tsx:1072:    };
+  app\frontend\src\app\pos\components\billing-portal.tsx:1073:  }, 
+[dropdownOpen]);
+  app\frontend\src\app\pos\components\billing-portal.tsx:1074:  
+useEffect(() => {
+  app\frontend\src\app\pos\components\billing-portal.tsx:1075:    
+setActiveIndex(0);
+  app\frontend\src\app\pos\components\billing-portal.tsx:1076:  }, 
+[search, creditParty]);
+  app\frontend\src\app\pos\components\billing-portal.tsx:1077:  function 
+resetSelection() {
+  app\frontend\src\app\pos\components\billing-portal.tsx:1078:    
+setPendingAccount(null);
+  app\frontend\src\app\pos\components\billing-portal.tsx:1079:    
+setSelectedCreditLedger?.(null);
+  app\frontend\src\app\pos\components\billing-portal.tsx:1080:    
+setCreditNote?.("");
+  app\frontend\src\app\pos\components\billing-portal.tsx:1081:  }
+  app\frontend\src\app\pos\components\billing-portal.tsx:1154:  const 
+canApplyCredit =
+  app\frontend\src\app\pos\components\billing-portal.tsx:1155:    
+!!pendingAccount &&
+  app\frontend\src\app\pos\components\billing-portal.tsx:1156:    
+getAvailableCredit(pendingAccount) > 0 &&
+  app\frontend\src\app\pos\components\billing-portal.tsx:1157:    
+remainingAmount > 0;
+> app\frontend\src\app\pos\components\billing-portal.tsx:1158:  return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:1159:    <div
+> app\frontend\src\app\pos\components\billing-portal.tsx:1160:      
+ref={creditBoxRef}
+  app\frontend\src\app\pos\components\billing-portal.tsx:1161:      
+className="shrink-0 rounded-2xl border border-orange-200 bg-orange-50/80 
+p-2.5 shadow-sm dark:border-orange-400/20 dark:bg-[#130c05]"
+  app\frontend\src\app\pos\components\billing-portal.tsx:1162:    >
+  app\frontend\src\app\pos\components\billing-portal.tsx:1163:      <div 
+className="flex items-start justify-between gap-3">
+  app\frontend\src\app\pos\components\billing-portal.tsx:1164:        
+<div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1165:          
+<h3 className="text-base font-black text-slate-950 dark:text-orange-50">
+  app\frontend\src\app\pos\components\billing-portal.tsx:1166:            
+Credit
+  app\frontend\src\app\pos\components\billing-portal.tsx:1167:          
+</h3>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1168:          
+<p className="mt-0.5 text-xs font-semibold text-orange-800/75 
+dark:text-orange-200/70">
+  app\frontend\src\app\pos\components\billing-portal.tsx:1169:            
+Ledger account required � Unpaid Rs. {formatMoney(remainingAmount)}
+  app\frontend\src\app\pos\components\billing-portal.tsx:1170:          
+</p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1171:        
+</div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1172:        
+{selectedCreditLedger || pendingAccount ? (
+  app\frontend\src\app\pos\components\billing-portal.tsx:1186:      </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1187:      <div 
+className="mt-2 grid grid-cols-2 gap-1 rounded-xl border 
+border-orange-200 bg-white p-1 dark:border-orange-400/15 
+dark:bg-white/[0.035]">
+  app\frontend\src\app\pos\components\billing-portal.tsx:1188:        
+{(["Customer", "Staff"] as const).map((party) => {
+  app\frontend\src\app\pos\components\billing-portal.tsx:1189:          
+const active = creditParty === party;
+> app\frontend\src\app\pos\components\billing-portal.tsx:1190:          
+return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:1191:            
+<button
+  app\frontend\src\app\pos\components\billing-portal.tsx:1192:            
+  key={party}
+  app\frontend\src\app\pos\components\billing-portal.tsx:1193:            
+  type="button"
+  app\frontend\src\app\pos\components\billing-portal.tsx:1194:            
+  onClick={() => changeParty(party)}
+  app\frontend\src\app\pos\components\billing-portal.tsx:1195:            
+  className={[
+  app\frontend\src\app\pos\components\billing-portal.tsx:1196:            
+    "h-8 rounded-lg text-sm font-black transition",
+  app\frontend\src\app\pos\components\billing-portal.tsx:1197:            
+    active
+  app\frontend\src\app\pos\components\billing-portal.tsx:1198:            
+      ? "bg-orange-500 text-white"
+  app\frontend\src\app\pos\components\billing-portal.tsx:1199:            
+      : "text-slate-500 hover:bg-orange-50 hover:text-orange-700 
+dark:text-orange-100/60 dark:hover:bg-orange-500/[0.10] 
+dark:hover:text-orange-100",
+  app\frontend\src\app\pos\components\billing-portal.tsx:1200:            
+  ].join(" ")}
+  app\frontend\src\app\pos\components\billing-portal.tsx:1201:            
+>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1202:            
+  {party}
+  app\frontend\src\app\pos\components\billing-portal.tsx:1250:            
+    const active = enabledPosition === activeIndex && !disabled;
+  app\frontend\src\app\pos\components\billing-portal.tsx:1251:            
+    const selected =
+  app\frontend\src\app\pos\components\billing-portal.tsx:1252:            
+      pendingAccount?.id === account.id ||
+  app\frontend\src\app\pos\components\billing-portal.tsx:1253:            
+      selectedCreditLedger?.accountId === account.id;
+> app\frontend\src\app\pos\components\billing-portal.tsx:1254:            
+    return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:1255:            
+      <button
+  app\frontend\src\app\pos\components\billing-portal.tsx:1256:            
+        key={account.id}
+  app\frontend\src\app\pos\components\billing-portal.tsx:1257:            
+        type="button"
+  app\frontend\src\app\pos\components\billing-portal.tsx:1258:            
+        disabled={disabled}
+  app\frontend\src\app\pos\components\billing-portal.tsx:1259:            
+        onMouseDown={(event) => event.preventDefault()}
+  app\frontend\src\app\pos\components\billing-portal.tsx:1260:            
+        onMouseEnter={() => {
+  app\frontend\src\app\pos\components\billing-portal.tsx:1261:            
+          if (enabledPosition >= 0) setActiveIndex(enabledPosition);
+  app\frontend\src\app\pos\components\billing-portal.tsx:1262:            
+        }}
+  app\frontend\src\app\pos\components\billing-portal.tsx:1263:            
+        onClick={() => choosePendingAccount(account)}
+  app\frontend\src\app\pos\components\billing-portal.tsx:1264:            
+        className={[
+  app\frontend\src\app\pos\components\billing-portal.tsx:1265:            
+          "flex w-full items-center justify-between gap-3 rounded-lg 
+border px-3 py-2 text-left transition disabled:cursor-not-allowed 
+disabled:opacity-35 disabled:hover:bg-transparent",
+  app\frontend\src\app\pos\components\billing-portal.tsx:1266:            
+          active
+  app\frontend\src\app\pos\components\billing-portal.tsx:1348:      
+</button>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1349:    </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1350:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:1351:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:1352:function 
+ConfirmPaymentModal({
+  app\frontend\src\app\pos\components\billing-portal.tsx:1353:  
+grandTotal,
+  app\frontend\src\app\pos\components\billing-portal.tsx:1354:  
+paidAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:1355:  onCancel,
+  app\frontend\src\app\pos\components\billing-portal.tsx:1356:  onConfirm,
+  app\frontend\src\app\pos\components\billing-portal.tsx:1357:  isSaving,
+  app\frontend\src\app\pos\components\billing-portal.tsx:1358:}: {
+  app\frontend\src\app\pos\components\billing-portal.tsx:1359:  
+grandTotal: number;
+  app\frontend\src\app\pos\components\billing-portal.tsx:1360:  
+paidAmount: number;
+  app\frontend\src\app\pos\components\billing-portal.tsx:1361:  onCancel: 
+() => void;
+  app\frontend\src\app\pos\components\billing-portal.tsx:1362:  
+onConfirm: () => void;
+  app\frontend\src\app\pos\components\billing-portal.tsx:1363:  isSaving: 
+boolean;
+  app\frontend\src\app\pos\components\billing-portal.tsx:1364:}) {
+> app\frontend\src\app\pos\components\billing-portal.tsx:1365:  return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:1366:    <div 
+className="absolute inset-0 z-[10] flex items-center justify-center 
+bg-slate-950/35 px-4 backdrop-blur-sm dark:bg-black/55">
+  app\frontend\src\app\pos\components\billing-portal.tsx:1367:      <div 
+className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white 
+p-4 text-slate-950 shadow-2xl shadow-slate-950/20 
+dark:border-white/[0.09] dark:bg-[#101722] dark:text-white 
+dark:shadow-black/60">
+  app\frontend\src\app\pos\components\billing-portal.tsx:1368:        <p 
+className="text-[10px] font-black uppercase tracking-[0.2em] 
+text-blue-600 dark:text-blue-300">
+  app\frontend\src\app\pos\components\billing-portal.tsx:1369:          
+Confirm Payment
+  app\frontend\src\app\pos\components\billing-portal.tsx:1370:        </p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1371:        <h3 
+className="mt-1 text-lg font-black">Finalize this bill?</h3>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1372:        
+<div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 
+text-sm font-bold text-slate-800 dark:border-white/[0.07] 
+dark:bg-white/[0.035] dark:text-slate-200">
+  app\frontend\src\app\pos\components\billing-portal.tsx:1373:          
+<div className="flex justify-between">
+  app\frontend\src\app\pos\components\billing-portal.tsx:1374:            
+<span className="text-slate-500 dark:text-slate-400">Grand Total</span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1375:            
+<span>Rs. {formatMoney(grandTotal)}</span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1376:          
+</div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1377:          
+<div className="mt-1 flex justify-between">
+  app\frontend\src\app\pos\components\billing-portal.tsx:1415:  error: 
+string;
+  app\frontend\src\app\pos\components\billing-portal.tsx:1416:  
+isPrinting: boolean;
+  app\frontend\src\app\pos\components\billing-portal.tsx:1417:  onPrint?: 
+() => void;
+  app\frontend\src\app\pos\components\billing-portal.tsx:1418:}) {
+> app\frontend\src\app\pos\components\billing-portal.tsx:1419:  return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:1420:    <div 
+className="rounded-2xl border border-slate-200 bg-white p-4 
+dark:border-white/[0.07] dark:bg-white/[0.035]">
+  app\frontend\src\app\pos\components\billing-portal.tsx:1421:      <h3 
+className="text-base font-black">Normal Bill Print</h3>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1422:      <p 
+className="mt-1 text-sm font-semibold text-slate-500 dark:text-slate-400">
+  app\frontend\src\app\pos\components\billing-portal.tsx:1423:        
+Print a normal/provisional bill before final payment.
+  app\frontend\src\app\pos\components\billing-portal.tsx:1424:      </p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1425:      <div 
+className="mt-4 rounded-xl border border-blue-100 bg-blue-50 px-3 py-3 
+dark:border-blue-500/20 dark:bg-blue-500/10">
+  app\frontend\src\app\pos\components\billing-portal.tsx:1426:        <p 
+className="text-[10px] font-black uppercase tracking-[0.16em] 
+text-blue-600 dark:text-blue-300">
+  app\frontend\src\app\pos\components\billing-portal.tsx:1427:          
+Last Print Count
+  app\frontend\src\app\pos\components\billing-portal.tsx:1428:        </p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1429:        <p 
+className="mt-1 text-xl font-black">
+  app\frontend\src\app\pos\components\billing-portal.tsx:1430:          
+{printNumber || "Not printed"}
+  app\frontend\src\app\pos\components\billing-portal.tsx:1431:        </p>
+
+
+
+
+==================== 02-discountbox-boundary.txt ====================
+
+
+  app\frontend\src\app\pos\components\billing-portal.tsx:61:  
+paymentMode: PaymentMode;
+  app\frontend\src\app\pos\components\billing-portal.tsx:62:  
+setPaymentMode: (value: PaymentMode) => void;
+  app\frontend\src\app\pos\components\billing-portal.tsx:63:  
+paymentAmount: string;
+  app\frontend\src\app\pos\components\billing-portal.tsx:64:  
+setPaymentAmount: (value: string) => void;
+  app\frontend\src\app\pos\components\billing-portal.tsx:65:  
+addPaymentEntry: (referenceNumber?: string) => void;
+  app\frontend\src\app\pos\components\billing-portal.tsx:66:  
+removePaymentEntry: (id: string) => void;
+> app\frontend\src\app\pos\components\billing-portal.tsx:67:  
+setDiscountPercent: (value: number) => void;
+  app\frontend\src\app\pos\components\billing-portal.tsx:68:  
+completePayment: () => void | Promise<void>;
+  app\frontend\src\app\pos\components\billing-portal.tsx:69:  
+isFinalizingPayment?: boolean;
+  app\frontend\src\app\pos\components\billing-portal.tsx:70:  
+onPrintProvisionalBill?: () => void;
+  app\frontend\src\app\pos\components\billing-portal.tsx:71:  
+isPrintingProvisionalBill?: boolean;
+  app\frontend\src\app\pos\components\billing-portal.tsx:72:  
+provisionalPrintNumber?: string;
+  app\frontend\src\app\pos\components\billing-portal.tsx:73:  
+provisionalPrintError?: string;
+  app\frontend\src\app\pos\components\billing-portal.tsx:74:  onClose: () 
+=> void;
+  app\frontend\src\app\pos\components\billing-portal.tsx:75:};
+  app\frontend\src\app\pos\components\billing-portal.tsx:76:function 
+formatMoney(value: number) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:77:  return 
+Number(value || 0).toLocaleString("en-NP", {
+  app\frontend\src\app\pos\components\billing-portal.tsx:78:    
+minimumFractionDigits: 2,
+  app\frontend\src\app\pos\components\billing-portal.tsx:79:    
+maximumFractionDigits: 2,
+  app\frontend\src\app\pos\components\billing-portal.tsx:80:  });
+  app\frontend\src\app\pos\components\billing-portal.tsx:81:}
+  app\frontend\src\app\pos\components\billing-portal.tsx:82:function 
+cleanDecimalInput(value: string) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:83:  let 
+cleanValue = value.replace(/[^\d.]/g, "");
+  app\frontend\src\app\pos\components\billing-portal.tsx:84:  const parts 
+= cleanValue.split(".");
+  app\frontend\src\app\pos\components\billing-portal.tsx:85:  if 
+(parts.length > 2) cleanValue = `${parts[0]}.${parts.slice(1).join("")}`;
+  app\frontend\src\app\pos\components\billing-portal.tsx:86:  if 
+(cleanValue.startsWith(".")) cleanValue = `0${cleanValue}`;
+  app\frontend\src\app\pos\components\billing-portal.tsx:87:  return 
+cleanValue;
+  app\frontend\src\app\pos\components\billing-portal.tsx:125:  
+paymentMode,
+  app\frontend\src\app\pos\components\billing-portal.tsx:126:  
+setPaymentMode,
+  app\frontend\src\app\pos\components\billing-portal.tsx:127:  
+paymentAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:128:  
+setPaymentAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:129:  
+addPaymentEntry,
+  app\frontend\src\app\pos\components\billing-portal.tsx:130:  
+removePaymentEntry,
+> app\frontend\src\app\pos\components\billing-portal.tsx:131:  
+setDiscountPercent,
+  app\frontend\src\app\pos\components\billing-portal.tsx:132:  
+completePayment,
+  app\frontend\src\app\pos\components\billing-portal.tsx:133:  
+isFinalizingPayment = false,
+  app\frontend\src\app\pos\components\billing-portal.tsx:134:  
+onPrintProvisionalBill,
+  app\frontend\src\app\pos\components\billing-portal.tsx:135:  
+isPrintingProvisionalBill = false,
+  app\frontend\src\app\pos\components\billing-portal.tsx:136:  
+provisionalPrintNumber = "",
+  app\frontend\src\app\pos\components\billing-portal.tsx:137:  
+provisionalPrintError = "",
+  app\frontend\src\app\pos\components\billing-portal.tsx:138:  onClose,
+  app\frontend\src\app\pos\components\billing-portal.tsx:139:}: 
+BillingPortalProps) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:140:  const 
+[paymentReference, setPaymentReference] = useState("");
+  app\frontend\src\app\pos\components\billing-portal.tsx:141:  const 
+[confirmPaymentOpen, setConfirmPaymentOpen] = useState(false);
+  app\frontend\src\app\pos\components\billing-portal.tsx:142:  const 
+isProvisional = portalMode === "provisional";
+  app\frontend\src\app\pos\components\billing-portal.tsx:143:  const 
+isFinalize = portalMode === "finalize";
+  app\frontend\src\app\pos\components\billing-portal.tsx:144:  const 
+isSettle = portalMode === "settle" || portalMode === "payment";
+  app\frontend\src\app\pos\components\billing-portal.tsx:145:  const 
+isBusy = isFinalizingPayment || isPrintingProvisionalBill;
+  app\frontend\src\app\pos\components\billing-portal.tsx:146:  const 
+placedItems = Array.isArray(activeOrder?.placedItems)
+  app\frontend\src\app\pos\components\billing-portal.tsx:147:    ? 
+activeOrder.placedItems
+  app\frontend\src\app\pos\components\billing-portal.tsx:148:    : [];
+  app\frontend\src\app\pos\components\billing-portal.tsx:149:  const 
+paymentEntries = Array.isArray(activeOrder?.paymentEntries)
+  app\frontend\src\app\pos\components\billing-portal.tsx:150:    ? 
+activeOrder.paymentEntries
+  app\frontend\src\app\pos\components\billing-portal.tsx:151:    : [];
+  app\frontend\src\app\pos\components\billing-portal.tsx:216:  }
+  app\frontend\src\app\pos\components\billing-portal.tsx:217:  function 
+handleAddPayment() {
+  app\frontend\src\app\pos\components\billing-portal.tsx:218:    if 
+(!canAddPayment) return;
+  app\frontend\src\app\pos\components\billing-portal.tsx:219:    
+addPaymentEntry(paymentReference.trim() || undefined);
+  app\frontend\src\app\pos\components\billing-portal.tsx:220:    
+setPaymentReference("");
+  app\frontend\src\app\pos\components\billing-portal.tsx:221:  }
+> app\frontend\src\app\pos\components\billing-portal.tsx:222:  function 
+updateDiscountByAmount(value: string) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:223:    const 
+amount = Number(cleanDecimalInput(value));
+  app\frontend\src\app\pos\components\billing-portal.tsx:224:    const 
+safeGross = Math.max(Number(subtotal || 0), 0);
+  app\frontend\src\app\pos\components\billing-portal.tsx:225:    if 
+(!safeGross || Number.isNaN(amount)) {
+> app\frontend\src\app\pos\components\billing-portal.tsx:226:      
+setDiscountPercent(0);
+  app\frontend\src\app\pos\components\billing-portal.tsx:227:      return;
+  app\frontend\src\app\pos\components\billing-portal.tsx:228:    }
+  app\frontend\src\app\pos\components\billing-portal.tsx:229:    const 
+maxDiscount = safeGross;
+  app\frontend\src\app\pos\components\billing-portal.tsx:230:    const 
+safeAmount = Math.min(Math.max(amount, 0), maxDiscount);
+  app\frontend\src\app\pos\components\billing-portal.tsx:231:    const 
+nextPercent = (safeAmount / safeGross) * 100;
+> app\frontend\src\app\pos\components\billing-portal.tsx:232:    
+setDiscountPercent(Number(nextPercent.toFixed(2)));
+  app\frontend\src\app\pos\components\billing-portal.tsx:233:  }
+  app\frontend\src\app\pos\components\billing-portal.tsx:234:  return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:235:    <div 
+className="fixed inset-0 z-[50000] bg-slate-100 text-slate-950 
+dark:bg-[#070b12] dark:text-white">
+  app\frontend\src\app\pos\components\billing-portal.tsx:236:      <div 
+className="flex h-[100dvh] flex-col overflow-hidden">
+  app\frontend\src\app\pos\components\billing-portal.tsx:237:        
+<header className="shrink-0 border-b border-slate-200 bg-white px-4 
+py-2.5 shadow-sm dark:border-white/[0.07] dark:bg-[#0b111b]">
+  app\frontend\src\app\pos\components\billing-portal.tsx:238:          
+<div className="flex items-center justify-between gap-4">
+  app\frontend\src\app\pos\components\billing-portal.tsx:239:            
+<div className="min-w-0">
+  app\frontend\src\app\pos\components\billing-portal.tsx:240:             
+ <p className="text-[10px] font-black uppercase tracking-[0.22em] 
+text-blue-600 dark:text-blue-300">
+  app\frontend\src\app\pos\components\billing-portal.tsx:241:             
+   {isProvisional ? "Normal Bill" : isFinalize ? "Final Tax Invoice" : 
+"Bill Settlement"}
+  app\frontend\src\app\pos\components\billing-portal.tsx:242:             
+ </p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:243:             
+ <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
+  app\frontend\src\app\pos\components\billing-portal.tsx:244:             
+   <h2 className="truncate text-lg font-black tracking-[-0.02em] 
+text-slate-950 dark:text-white">
+  app\frontend\src\app\pos\components\billing-portal.tsx:245:             
+     {isProvisional ? "Print Normal Bill" : isFinalize ? "Generate Final 
+Tax Invoice" : "Settle Bill"}
+  app\frontend\src\app\pos\components\billing-portal.tsx:246:             
+   </h2>
+  app\frontend\src\app\pos\components\billing-portal.tsx:247:             
+   <span className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-black 
+text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">
+  app\frontend\src\app\pos\components\billing-portal.tsx:248:             
+     {activeOrder?.table?.name || "Table"}
+  app\frontend\src\app\pos\components\billing-portal.tsx:249:             
+   </span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:250:             
+   <span className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-black 
+text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">
+  app\frontend\src\app\pos\components\billing-portal.tsx:251:             
+     #{activeOrder?.orderNumber || "ORDER"}
+  app\frontend\src\app\pos\components\billing-portal.tsx:252:             
+   </span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:486:          
+</div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:487:        )}
+  app\frontend\src\app\pos\components\billing-portal.tsx:488:      </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:489:    </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:490:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:491:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:492:function 
+DiscountBox({
+  app\frontend\src\app\pos\components\billing-portal.tsx:493:  subtotal,
+  app\frontend\src\app\pos\components\billing-portal.tsx:494:  
+discountPercent,
+  app\frontend\src\app\pos\components\billing-portal.tsx:495:  
+discountAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:496:  disabled,
+> app\frontend\src\app\pos\components\billing-portal.tsx:497:  
+setDiscountPercent,
+> app\frontend\src\app\pos\components\billing-portal.tsx:498:  
+updateDiscountByAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:499:}: {
+  app\frontend\src\app\pos\components\billing-portal.tsx:500:  subtotal: 
+number;
+  app\frontend\src\app\pos\components\billing-portal.tsx:501:  
+discountPercent: number;
+  app\frontend\src\app\pos\components\billing-portal.tsx:502:  
+discountAmount: number;
+  app\frontend\src\app\pos\components\billing-portal.tsx:503:  disabled: 
+boolean;
+> app\frontend\src\app\pos\components\billing-portal.tsx:504:  
+setDiscountPercent: (value: number) => void;
+> app\frontend\src\app\pos\components\billing-portal.tsx:505:  
+updateDiscountByAmount: (value: string) => void;
+  app\frontend\src\app\pos\components\billing-portal.tsx:506:}) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:507:  const 
+[amountDraft, setAmountDraft] = useState("");
+  app\frontend\src\app\pos\components\billing-portal.tsx:508:  const 
+[amountFocused, setAmountFocused] = useState(false);
+  app\frontend\src\app\pos\components\billing-portal.tsx:509:  const 
+maxDiscountAmount = Math.max(Number(subtotal || 0), 0);
+  app\frontend\src\app\pos\components\billing-portal.tsx:510:  
+useEffect(() => {
+  app\frontend\src\app\pos\components\billing-portal.tsx:511:    if 
+(!amountFocused) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:512:      
+setAmountDraft(formatMoney(discountAmount));
+  app\frontend\src\app\pos\components\billing-portal.tsx:513:    }
+  app\frontend\src\app\pos\components\billing-portal.tsx:514:  }, 
+[amountFocused, discountAmount]);
+  app\frontend\src\app\pos\components\billing-portal.tsx:515:  function 
+handlePercentChange(value: string) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:516:    const 
+parsed = Number(cleanDecimalInput(value));
+  app\frontend\src\app\pos\components\billing-portal.tsx:517:    const 
+safePercent = Number.isNaN(parsed)
+  app\frontend\src\app\pos\components\billing-portal.tsx:518:      ? 0
+  app\frontend\src\app\pos\components\billing-portal.tsx:519:      : 
+Math.min(Math.max(parsed, 0), 100);
+> app\frontend\src\app\pos\components\billing-portal.tsx:520:    
+setDiscountPercent(Number(safePercent.toFixed(2)));
+  app\frontend\src\app\pos\components\billing-portal.tsx:521:  }
+  app\frontend\src\app\pos\components\billing-portal.tsx:522:  function 
+handleAmountChange(value: string) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:523:    const 
+cleanValue = cleanDecimalInput(value);
+  app\frontend\src\app\pos\components\billing-portal.tsx:524:    
+setAmountDraft(cleanValue);
+  app\frontend\src\app\pos\components\billing-portal.tsx:525:    const 
+parsed = Number(cleanValue);
+  app\frontend\src\app\pos\components\billing-portal.tsx:526:    if 
+(Number.isNaN(parsed)) {
+> app\frontend\src\app\pos\components\billing-portal.tsx:527:      
+updateDiscountByAmount("0");
+  app\frontend\src\app\pos\components\billing-portal.tsx:528:      return;
+  app\frontend\src\app\pos\components\billing-portal.tsx:529:    }
+  app\frontend\src\app\pos\components\billing-portal.tsx:530:    const 
+safeAmount = Math.min(Math.max(parsed, 0), maxDiscountAmount);
+> app\frontend\src\app\pos\components\billing-portal.tsx:531:    
+updateDiscountByAmount(String(safeAmount));
+  app\frontend\src\app\pos\components\billing-portal.tsx:532:  }
+  app\frontend\src\app\pos\components\billing-portal.tsx:533:  function 
+clampAmountDraft() {
+  app\frontend\src\app\pos\components\billing-portal.tsx:534:    const 
+parsed = Number(cleanDecimalInput(amountDraft));
+  app\frontend\src\app\pos\components\billing-portal.tsx:535:    const 
+safeAmount = Number.isNaN(parsed)
+  app\frontend\src\app\pos\components\billing-portal.tsx:536:      ? 0
+  app\frontend\src\app\pos\components\billing-portal.tsx:537:      : 
+Math.min(Math.max(parsed, 0), maxDiscountAmount);
+  app\frontend\src\app\pos\components\billing-portal.tsx:538:    
+setAmountDraft(formatMoney(safeAmount));
+> app\frontend\src\app\pos\components\billing-portal.tsx:539:    
+updateDiscountByAmount(String(safeAmount));
+  app\frontend\src\app\pos\components\billing-portal.tsx:540:  }
+  app\frontend\src\app\pos\components\billing-portal.tsx:541:  return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:542:    <div 
+className="shrink-0 rounded-2xl border border-slate-200 bg-white p-3 
+shadow-sm dark:border-white/[0.08] dark:bg-white/[0.04]">
+  app\frontend\src\app\pos\components\billing-portal.tsx:543:      <div 
+className="flex items-start justify-between gap-3">
+  app\frontend\src\app\pos\components\billing-portal.tsx:544:        <div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:545:          
+<h3 className="text-sm font-black tracking-[-0.01em]">Discount</h3>
+  app\frontend\src\app\pos\components\billing-portal.tsx:546:          <p 
+className="mt-1 text-[11px] font-semibold leading-4 text-slate-500 
+dark:text-slate-400">
+  app\frontend\src\app\pos\components\billing-portal.tsx:547:            
+Applied before VAT. Max Rs. {formatMoney(maxDiscountAmount)}.
+  app\frontend\src\app\pos\components\billing-portal.tsx:548:          
+</p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:549:        
+</div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:550:        
+<span className="rounded-full border border-slate-200 bg-slate-50 px-2 
+py-0.5 text-[9px] font-black uppercase tracking-[0.14em] text-slate-500 
+dark:border-white/[0.08] dark:bg-black/15 dark:text-slate-400">
+  app\frontend\src\app\pos\components\billing-portal.tsx:551:          
+{disabled ? "Locked" : "Editable"}
+  app\frontend\src\app\pos\components\billing-portal.tsx:552:        
+</span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:553:      </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:554:      <div 
+className="mt-3 grid gap-2 sm:grid-cols-2">
+  app\frontend\src\app\pos\components\billing-portal.tsx:555:        
+<label>
+  app\frontend\src\app\pos\components\billing-portal.tsx:556:          
+<span className="mb-1 block text-[9px] font-black uppercase 
+tracking-[0.18em] text-slate-500 dark:text-slate-400">
+> app\frontend\src\app\pos\components\billing-portal.tsx:557:            
+Discount %
+  app\frontend\src\app\pos\components\billing-portal.tsx:558:          
+</span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:559:          
+<div className="flex h-9 overflow-hidden rounded-xl border 
+border-slate-200 bg-slate-50 dark:border-white/[0.08] dark:bg-black/15">
+  app\frontend\src\app\pos\components\billing-portal.tsx:560:            
+<input
+  app\frontend\src\app\pos\components\billing-portal.tsx:561:             
+ type="text"
+  app\frontend\src\app\pos\components\billing-portal.tsx:562:             
+ inputMode="decimal"
+  app\frontend\src\app\pos\components\billing-portal.tsx:563:             
+ value={String(discountPercent)}
+  app\frontend\src\app\pos\components\billing-portal.tsx:564:             
+ disabled={disabled}
+  app\frontend\src\app\pos\components\billing-portal.tsx:565:             
+ onChange={(event) => handlePercentChange(event.target.value)}
+  app\frontend\src\app\pos\components\billing-portal.tsx:566:             
+ onKeyDown={(event) => {
+  app\frontend\src\app\pos\components\billing-portal.tsx:567:             
+   if (event.key === "Enter") {
+  app\frontend\src\app\pos\components\billing-portal.tsx:568:             
+     event.currentTarget.blur();
+  app\frontend\src\app\pos\components\billing-portal.tsx:569:             
+   }
+  app\frontend\src\app\pos\components\billing-portal.tsx:570:             
+ }}
+  app\frontend\src\app\pos\components\billing-portal.tsx:571:             
+ className="min-w-0 flex-1 bg-transparent px-3 text-sm font-black 
+text-slate-950 outline-none disabled:cursor-not-allowed 
+disabled:opacity-50 dark:text-white"
+  app\frontend\src\app\pos\components\billing-portal.tsx:572:            
+/>
+  app\frontend\src\app\pos\components\billing-portal.tsx:573:            
+<span className="grid w-9 place-items-center border-l border-slate-200 
+text-sm font-black text-slate-500 dark:border-white/[0.07] 
+dark:text-slate-400">
+  app\frontend\src\app\pos\components\billing-portal.tsx:574:             
+ %
+  app\frontend\src\app\pos\components\billing-portal.tsx:575:            
+</span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:576:          
+</div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:577:        
+</label>
+
+
+
+
+==================== 03-final-lock-panel.txt ====================
+
+
+  app\frontend\src\app\pos\components\billing-portal.tsx:239:            
+<div className="min-w-0">
+  app\frontend\src\app\pos\components\billing-portal.tsx:240:             
+ <p className="text-[10px] font-black uppercase tracking-[0.22em] 
+text-blue-600 dark:text-blue-300">
+  app\frontend\src\app\pos\components\billing-portal.tsx:241:             
+   {isProvisional ? "Normal Bill" : isFinalize ? "Final Tax Invoice" : 
+"Bill Settlement"}
+  app\frontend\src\app\pos\components\billing-portal.tsx:242:             
+ </p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:243:             
+ <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
+  app\frontend\src\app\pos\components\billing-portal.tsx:244:             
+   <h2 className="truncate text-lg font-black tracking-[-0.02em] 
+text-slate-950 dark:text-white">
+> app\frontend\src\app\pos\components\billing-portal.tsx:245:             
+     {isProvisional ? "Print Normal Bill" : isFinalize ? "Generate Final 
+Tax Invoice" : "Settle Bill"}
+  app\frontend\src\app\pos\components\billing-portal.tsx:246:             
+   </h2>
+  app\frontend\src\app\pos\components\billing-portal.tsx:247:             
+   <span className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-black 
+text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">
+  app\frontend\src\app\pos\components\billing-portal.tsx:248:             
+     {activeOrder?.table?.name || "Table"}
+  app\frontend\src\app\pos\components\billing-portal.tsx:249:             
+   </span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:250:             
+   <span className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-black 
+text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">
+  app\frontend\src\app\pos\components\billing-portal.tsx:251:             
+     #{activeOrder?.orderNumber || "ORDER"}
+  app\frontend\src\app\pos\components\billing-portal.tsx:252:             
+   </span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:253:             
+   <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+  app\frontend\src\app\pos\components\billing-portal.tsx:254:             
+     {formatDateTime()}
+  app\frontend\src\app\pos\components\billing-portal.tsx:255:             
+   </span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:256:             
+ </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:257:            
+</div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:258:            
+<button
+  app\frontend\src\app\pos\components\billing-portal.tsx:259:             
+ type="button"
+  app\frontend\src\app\pos\components\billing-portal.tsx:260:             
+ onClick={onClose}
+  app\frontend\src\app\pos\components\billing-portal.tsx:261:             
+ disabled={isBusy}
+  app\frontend\src\app\pos\components\billing-portal.tsx:262:             
+ className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border 
+border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 
+hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-50 
+dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-slate-400 
+dark:hover:bg-white/[0.08] dark:hover:text-white"
+  app\frontend\src\app\pos\components\billing-portal.tsx:263:             
+ aria-label="Close billing portal"
+  app\frontend\src\app\pos\components\billing-portal.tsx:264:            >
+  app\frontend\src\app\pos\components\billing-portal.tsx:265:             
+ <X className="h-4.5 w-4.5" />
+  app\frontend\src\app\pos\components\billing-portal.tsx:329:             
+     >
+  app\frontend\src\app\pos\components\billing-portal.tsx:330:             
+       {isPrintingProvisionalBill ? (
+  app\frontend\src\app\pos\components\billing-portal.tsx:331:             
+         <Loader2 className="h-4 w-4 animate-spin" />
+  app\frontend\src\app\pos\components\billing-portal.tsx:332:             
+       ) : (
+  app\frontend\src\app\pos\components\billing-portal.tsx:333:             
+         <Printer className="h-4 w-4" />
+  app\frontend\src\app\pos\components\billing-portal.tsx:334:             
+       )}
+> app\frontend\src\app\pos\components\billing-portal.tsx:335:             
+       {isPrintingProvisionalBill ? "Printing..." : "Print Normal Bill"}
+  app\frontend\src\app\pos\components\billing-portal.tsx:336:             
+     </button>
+  app\frontend\src\app\pos\components\billing-portal.tsx:337:             
+   ) : isFinalize ? (
+  app\frontend\src\app\pos\components\billing-portal.tsx:338:             
+     <button
+  app\frontend\src\app\pos\components\billing-portal.tsx:339:             
+       type="button"
+  app\frontend\src\app\pos\components\billing-portal.tsx:340:             
+       disabled={!canCompletePayment}
+  app\frontend\src\app\pos\components\billing-portal.tsx:341:             
+       onClick={() => {
+  app\frontend\src\app\pos\components\billing-portal.tsx:342:             
+         void Promise.resolve(completePayment()).catch(() => undefined);
+  app\frontend\src\app\pos\components\billing-portal.tsx:343:             
+       }}
+  app\frontend\src\app\pos\components\billing-portal.tsx:344:             
+       className="inline-flex h-10 w-full items-center justify-center 
+gap-2 rounded-xl bg-blue-600 text-[13px] font-black text-white shadow-sm 
+transition hover:bg-blue-500 active:scale-[0.98] 
+disabled:cursor-not-allowed disabled:opacity-40"
+  app\frontend\src\app\pos\components\billing-portal.tsx:345:             
+     >
+  app\frontend\src\app\pos\components\billing-portal.tsx:346:             
+       {isFinalizingPayment ? (
+  app\frontend\src\app\pos\components\billing-portal.tsx:347:             
+         <Loader2 className="h-4 w-4 animate-spin" />
+  app\frontend\src\app\pos\components\billing-portal.tsx:348:             
+       ) : (
+  app\frontend\src\app\pos\components\billing-portal.tsx:349:             
+         <ReceiptText className="h-4 w-4" />
+  app\frontend\src\app\pos\components\billing-portal.tsx:350:             
+       )}
+> app\frontend\src\app\pos\components\billing-portal.tsx:351:             
+       {isFinalizingPayment ? "Generating..." : "Generate Final Tax 
+Invoice"}
+  app\frontend\src\app\pos\components\billing-portal.tsx:352:             
+     </button>
+  app\frontend\src\app\pos\components\billing-portal.tsx:353:             
+   ) : (
+  app\frontend\src\app\pos\components\billing-portal.tsx:354:             
+     <button
+  app\frontend\src\app\pos\components\billing-portal.tsx:355:             
+       type="button"
+  app\frontend\src\app\pos\components\billing-portal.tsx:356:             
+       disabled={!canCompletePayment}
+  app\frontend\src\app\pos\components\billing-portal.tsx:357:             
+       onClick={() => setConfirmPaymentOpen(true)}
+  app\frontend\src\app\pos\components\billing-portal.tsx:358:             
+       className="inline-flex h-10 w-full items-center justify-center 
+gap-2 rounded-xl bg-blue-600 text-[13px] font-black text-white shadow-sm 
+transition hover:bg-blue-500 active:scale-[0.98] 
+disabled:cursor-not-allowed disabled:opacity-40"
+  app\frontend\src\app\pos\components\billing-portal.tsx:359:             
+     >
+  app\frontend\src\app\pos\components\billing-portal.tsx:360:             
+       {isFinalizingPayment ? (
+  app\frontend\src\app\pos\components\billing-portal.tsx:361:             
+         <Loader2 className="h-4 w-4 animate-spin" />
+  app\frontend\src\app\pos\components\billing-portal.tsx:362:             
+       ) : (
+  app\frontend\src\app\pos\components\billing-portal.tsx:363:             
+         <ReceiptText className="h-4 w-4" />
+  app\frontend\src\app\pos\components\billing-portal.tsx:364:             
+       )}
+> app\frontend\src\app\pos\components\billing-portal.tsx:365:             
+       {isFinalizingPayment ? "Settling..." : "Settle Bill"}
+  app\frontend\src\app\pos\components\billing-portal.tsx:366:             
+     </button>
+  app\frontend\src\app\pos\components\billing-portal.tsx:367:             
+   )}
+  app\frontend\src\app\pos\components\billing-portal.tsx:368:             
+ </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:369:            
+</aside>
+  app\frontend\src\app\pos\components\billing-portal.tsx:370:          
+</div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:371:        
+</main>{confirmPaymentOpen ? (
+  app\frontend\src\app\pos\components\billing-portal.tsx:372:          
+<ConfirmPaymentModal
+  app\frontend\src\app\pos\components\billing-portal.tsx:373:            
+grandTotal={grandTotal}
+  app\frontend\src\app\pos\components\billing-portal.tsx:374:            
+paidAmount={paidAmount}
+  app\frontend\src\app\pos\components\billing-portal.tsx:375:            
+onCancel={() => setConfirmPaymentOpen(false)}
+  app\frontend\src\app\pos\components\billing-portal.tsx:376:            
+onConfirm={() => {
+  app\frontend\src\app\pos\components\billing-portal.tsx:377:             
+ void Promise.resolve(completePayment()).catch(() => undefined);
+  app\frontend\src\app\pos\components\billing-portal.tsx:378:            
+}}
+  app\frontend\src\app\pos\components\billing-portal.tsx:379:            
+isSaving={isFinalizingPayment}
+  app\frontend\src\app\pos\components\billing-portal.tsx:380:          />
+  app\frontend\src\app\pos\components\billing-portal.tsx:381:        ) : 
+null}
+  app\frontend\src\app\pos\components\billing-portal.tsx:382:      </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:383:    </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:384:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:385:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:386:function 
+FinalTaxInvoiceLockPanel({ grandTotal }: { grandTotal: number }) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:387:  return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:388:    <div 
+className="rounded-2xl border border-blue-400/15 bg-white/92 p-3.5 
+shadow-lg shadow-slate-950/[0.04] backdrop-blur-xl dark:bg-white/[0.045] 
+dark:shadow-black/30">
+  app\frontend\src\app\pos\components\billing-portal.tsx:389:      <div 
+className="flex items-start justify-between gap-3">
+  app\frontend\src\app\pos\components\billing-portal.tsx:390:        <div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:391:          <p 
+className="text-[10px] font-black uppercase tracking-[0.22em] 
+text-blue-600 dark:text-blue-300">
+> app\frontend\src\app\pos\components\billing-portal.tsx:392:            
+Invoice Lock
+  app\frontend\src\app\pos\components\billing-portal.tsx:393:          
+</p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:394:          
+<h3 className="mt-1 text-base font-black tracking-[-0.01em] 
+text-slate-950 dark:text-white">
+  app\frontend\src\app\pos\components\billing-portal.tsx:395:            
+Final Tax Invoice
+  app\frontend\src\app\pos\components\billing-portal.tsx:396:          
+</h3>
+  app\frontend\src\app\pos\components\billing-portal.tsx:397:        
+</div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:398:        <div 
+className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border 
+border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-400/20 
+dark:bg-blue-500/10 dark:text-blue-200">
+  app\frontend\src\app\pos\components\billing-portal.tsx:399:          
+<ReceiptText className="h-4 w-4" />
+  app\frontend\src\app\pos\components\billing-portal.tsx:400:        
+</div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:401:      </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:402:      <p 
+className="mt-2 text-xs font-semibold leading-5 text-slate-600 
+dark:text-slate-400">
+  app\frontend\src\app\pos\components\billing-portal.tsx:403:        
+Creates and locks the ORIGINAL fiscal invoice. The table becomes
+  app\frontend\src\app\pos\components\billing-portal.tsx:404:        
+<span className="font-black text-slate-900 dark:text-white"> Billed / 
+Awaiting Settlement</span>.
+  app\frontend\src\app\pos\components\billing-portal.tsx:405:      </p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:406:      <div 
+className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 
+py-2.5 dark:border-white/[0.08] dark:bg-black/20">
+  app\frontend\src\app\pos\components\billing-portal.tsx:407:        <div 
+className="flex items-center justify-between gap-3">
+  app\frontend\src\app\pos\components\billing-portal.tsx:408:          
+<span className="text-[10px] font-black uppercase tracking-[0.18em] 
+text-slate-500 dark:text-slate-400">
+  app\frontend\src\app\pos\components\billing-portal.tsx:409:            
+Bill Amount
+  app\frontend\src\app\pos\components\billing-portal.tsx:410:          
+</span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:411:          
+<span className="text-lg font-black tracking-[-0.02em] text-slate-950 
+dark:text-white">
+  app\frontend\src\app\pos\components\billing-portal.tsx:412:            
+Rs. {formatMoney(grandTotal)}
+  app\frontend\src\app\pos\components\billing-portal.tsx:413:          
+</span>
+  app\frontend\src\app\pos\components\billing-portal.tsx:414:        
+</div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:415:      </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:416:      <div 
+className="mt-2 rounded-xl border border-amber-400/20 bg-amber-500/10 
+px-3 py-2">
+  app\frontend\src\app\pos\components\billing-portal.tsx:417:        <p 
+className="text-[11px] font-bold leading-5 text-amber-800 
+dark:text-amber-100/80">
+> app\frontend\src\app\pos\components\billing-portal.tsx:418:          
+Payment is not recorded now. Use Settle Bill after customer payment.
+  app\frontend\src\app\pos\components\billing-portal.tsx:419:        </p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:420:      </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:421:    </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:422:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:423:}
+  app\frontend\src\app\pos\components\billing-portal.tsx:424:function 
+ItemsBox({ placedItems }: { placedItems: any[] }) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:425:  const 
+totalQty = placedItems.reduce(
+  app\frontend\src\app\pos\components\billing-portal.tsx:426:    (sum: 
+number, item: any) => sum + Number(item.quantity || 0),
+  app\frontend\src\app\pos\components\billing-portal.tsx:427:    0
+  app\frontend\src\app\pos\components\billing-portal.tsx:428:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:429:  const 
+totalAmount = placedItems.reduce(
+  app\frontend\src\app\pos\components\billing-portal.tsx:430:    (sum: 
+number, item: any) =>
+  app\frontend\src\app\pos\components\billing-portal.tsx:431:      sum + 
+Number(item.quantity || 0) * Number(item.price || 0),
+  app\frontend\src\app\pos\components\billing-portal.tsx:432:    0
+  app\frontend\src\app\pos\components\billing-portal.tsx:433:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:434:  return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:435:    <div 
+className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl 
+border border-slate-200 bg-white shadow-sm dark:border-white/[0.08] 
+dark:bg-white/[0.04]">
+  app\frontend\src\app\pos\components\billing-portal.tsx:436:      <div 
+className="flex h-12 shrink-0 items-center justify-between border-b 
+border-slate-200 px-4 dark:border-white/[0.06]">
+  app\frontend\src\app\pos\components\billing-portal.tsx:437:        <div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:438:          
+<h3 className="text-sm font-black">Items</h3>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1443:      >
+  app\frontend\src\app\pos\components\billing-portal.tsx:1444:        
+{isPrinting ? (
+  app\frontend\src\app\pos\components\billing-portal.tsx:1445:          
+<Loader2 className="h-4 w-4 animate-spin" />
+  app\frontend\src\app\pos\components\billing-portal.tsx:1446:        ) : 
+(
+  app\frontend\src\app\pos\components\billing-portal.tsx:1447:          
+<Printer className="h-4 w-4" />
+  app\frontend\src\app\pos\components\billing-portal.tsx:1448:        )}
+> app\frontend\src\app\pos\components\billing-portal.tsx:1449:        
+{isPrinting ? "Printing..." : "Print Normal Bill"}
+  app\frontend\src\app\pos\components\billing-portal.tsx:1450:      
+</button>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1451:      <p 
+className="mt-3 text-center text-xs font-semibold text-slate-500 
+dark:text-slate-400">
+  app\frontend\src\app\pos\components\billing-portal.tsx:1452:        
+Shortcut: Ctrl + P
+  app\frontend\src\app\pos\components\billing-portal.tsx:1453:      </p>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1454:    </div>
+  app\frontend\src\app\pos\components\billing-portal.tsx:1455:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:1456:}
+  app\frontend\src\app\pos\components\billing-portal.tsx:1457:
+
+
+
+
+==================== 04-helper-order.txt ====================
+
+
+  app\frontend\src\app\pos\components\billing-portal.tsx:422:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:423:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:424:function 
+ItemsBox({ placedItems }: { placedItems: any[] }) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:425:  const 
+totalQty = placedItems.reduce(
+  app\frontend\src\app\pos\components\billing-portal.tsx:426:    (sum: 
+number, item: any) => sum + Number(item.quantity || 0),
+  app\frontend\src\app\pos\components\billing-portal.tsx:427:    0
+  app\frontend\src\app\pos\components\billing-portal.tsx:490:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:491:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:492:function 
+DiscountBox({
+  app\frontend\src\app\pos\components\billing-portal.tsx:493:  subtotal,
+  app\frontend\src\app\pos\components\billing-portal.tsx:494:  
+discountPercent,
+  app\frontend\src\app\pos\components\billing-portal.tsx:495:  
+discountAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:613:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:614:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:615:function 
+BillSummary({
+  app\frontend\src\app\pos\components\billing-portal.tsx:616:  subtotal,
+  app\frontend\src\app\pos\components\billing-portal.tsx:617:  
+taxableAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:618:  vat,
+  app\frontend\src\app\pos\components\billing-portal.tsx:661:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:662:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:663:function 
+SummaryRow({ label, value }: { label: string; value: string }) {
+  app\frontend\src\app\pos\components\billing-portal.tsx:664:  return (
+  app\frontend\src\app\pos\components\billing-portal.tsx:665:    <div 
+className="flex items-center justify-between gap-3">
+  app\frontend\src\app\pos\components\billing-portal.tsx:666:      <span 
+className="font-semibold text-slate-500 dark:text-slate-400">
+  app\frontend\src\app\pos\components\billing-portal.tsx:671:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:672:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:673:function 
+StatusCards({
+  app\frontend\src\app\pos\components\billing-portal.tsx:674:  unpaid,
+  app\frontend\src\app\pos\components\billing-portal.tsx:675:  paid,
+  app\frontend\src\app\pos\components\billing-portal.tsx:676:  credit,
+  app\frontend\src\app\pos\components\billing-portal.tsx:688:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:689:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:690:function 
+MiniCard({
+  app\frontend\src\app\pos\components\billing-portal.tsx:691:  label,
+  app\frontend\src\app\pos\components\billing-portal.tsx:692:  value,
+  app\frontend\src\app\pos\components\billing-portal.tsx:693:  tone,
+  app\frontend\src\app\pos\components\billing-portal.tsx:716:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:717:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:718:function 
+PaymentBox({
+  app\frontend\src\app\pos\components\billing-portal.tsx:719:  
+remainingAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:720:  
+paymentMode,
+  app\frontend\src\app\pos\components\billing-portal.tsx:721:  
+setPaymentMode,
+  app\frontend\src\app\pos\components\billing-portal.tsx:947:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:948:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:949:function 
+CreditBox({
+  app\frontend\src\app\pos\components\billing-portal.tsx:950:  
+remainingAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:951:  
+ledgerCreditEnabled,
+  app\frontend\src\app\pos\components\billing-portal.tsx:952:  accounts,
+  app\frontend\src\app\pos\components\billing-portal.tsx:1350:  );
+  app\frontend\src\app\pos\components\billing-portal.tsx:1351:}
+> app\frontend\src\app\pos\components\billing-portal.tsx:1352:function 
+ConfirmPaymentModal({
+  app\frontend\src\app\pos\components\billing-portal.tsx:1353:  
+grandTotal,
+  app\frontend\src\app\pos\components\billing-portal.tsx:1354:  
+paidAmount,
+  app\frontend\src\app\pos\components\billing-portal.tsx:1355:  onCancel,
