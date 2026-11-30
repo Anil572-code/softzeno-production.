@@ -1,0 +1,699 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards , Query } from '@nestjs/common';
+import { PlatformModuleKey } from "@prisma/client";
+import { Request } from 'express';
+import { JwtAuthGuard } from '../../../auth/jwt-auth.guard';
+import { ModuleEntitlement } from "../../../common/decorators/module-entitlement.decorator";
+import { RolesGuard } from '../../../common/guards/roles.guard';
+import { Roles } from '../../../common/decorators/roles.decorator';
+import { OrdersService } from '../services/orders.service';
+import { CreateOrderDto } from '../dto/create-order.dto';
+import {
+  UpdateOrderAttendantDto,
+  UpdateOrderCoversDto,
+} from "../dto/order-foh-context.dto";
+import { AddOrderItemDto } from '../dto/add-order-item.dto';
+import { SendOrderToProductionDto } from '../dto/send-order-to-production.dto';
+import { UpdateOrderCustomerDto } from "../dto/update-order-customer.dto";
+import { OrderHistoryQueryDto } from "../dto/order-history-query.dto";
+import { ProductionTicketRecordsQueryDto } from "../dto/production-ticket-records-query.dto";
+import {
+  CancelOrderDto,
+  HoldOrderDto,
+  ProductionExceptionRejectDto,
+  ProductionExceptionResolveDto,
+  ProductionTicketCancelDto,
+  ProductionTicketItemCancelRequestDto,
+  VoidPlacedOrderItemDto,
+  VoidPlacedOrderItemsDto,
+} from "../dto/order-exception-actions.dto";
+import {
+  ApplyOrderItemChargeTreatmentDto,
+  RevokeOrderItemChargeTreatmentDto,
+} from "../dto/order-charge-treatment.dto";
+import { UpdateOrderDiscountDto } from '../dto/update-order-discount.dto';
+import { Permissions } from '../../../common/decorators/permissions.decorator';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { ModuleEntitlementGuard } from "../../../common/guards/module-entitlement.guard";
+type AuthRequest = Request & {
+  user: {
+    userId: string;
+    id?: string;
+    sub?: string;
+    name?: string;
+    email: string;
+    role: string;
+    businessId: string;
+  };
+};
+
+@ModuleEntitlement(PlatformModuleKey.ORDERS)
+@Controller('orders')
+@UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard, ModuleEntitlementGuard)
+export class OrdersController {
+  constructor(private readonly ordersService: OrdersService) {}
+
+  @Get('control-settings')
+  @Roles('OWNER', 'MANAGER')
+  getOrderControlSettings(@Req() req: AuthRequest) {
+    return this.ordersService.getOrderControlSettings(req.user.businessId);
+  }
+  @Patch('control-settings')
+  @Roles('OWNER', 'MANAGER')
+  updateOrderControlSettings(
+    @Req() req: AuthRequest,
+    @Body() dto: Record<string, unknown>,
+  ) {
+    return this.ordersService.updateOrderControlSettings(
+      req.user.businessId,
+      dto,
+    );
+  }
+  @Post()
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  @Permissions("pos.order.create")
+  createOrder(@Req() req: AuthRequest, @Body() dto: CreateOrderDto) {
+    return this.ordersService.createOrder(
+      req.user.businessId,
+      {
+        userId: req.user.userId,
+        role: req.user.role,
+      },
+      dto,
+    );
+  }
+
+  @Get("foh-context/attendants")
+  @Roles("OWNER", "MANAGER", "CASHIER", "WAITER")
+  @Permissions("pos.tableService.view")
+  getFohAttendantOptions(
+    @Req() req: AuthRequest,
+    @Query("outletId") outletId?: string,
+  ) {
+    return this.ordersService.getFohAttendantOptions(
+      req.user.businessId,
+      outletId,
+    );
+  }
+
+  @Get('open')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER', 'KITCHEN', 'BAR')
+  @Permissions("orders.view")
+  getOpenOrders(@Req() req: AuthRequest, @Query('orderType') orderType?: string) {
+    return this.ordersService.getOpenOrders(
+      req.user.businessId,
+      req.user.role,
+      orderType,
+    );
+  }
+
+    @Get('table/:tableId/draft')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  @Permissions("pos.tableService.view")
+  getOpenDraftOrderForTable(@Req() req: AuthRequest, @Param('tableId') tableId: string) {
+    return this.ordersService.getOpenDraftOrderForTable(req.user.businessId, tableId);
+  }
+
+  @Get('production-tickets/live')
+  @ModuleEntitlement(PlatformModuleKey.KOT_BOT)
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER', 'KITCHEN', 'BAR')
+  @Permissions("orders.view")
+  getLiveProductionTickets(
+    @Req() req: AuthRequest,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.ordersService.getLiveProductionTickets(
+      req.user.businessId,
+      req.user.role,
+      query || {},
+    );
+  }
+
+  @Get('production-tickets/records')
+  @ModuleEntitlement(PlatformModuleKey.KOT_BOT)
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER', 'KITCHEN', 'BAR')
+  @Permissions("orders.view")
+  getProductionTicketRecords(
+    @Req() req: AuthRequest,
+    @Query() query: ProductionTicketRecordsQueryDto,
+  ) {
+    return this.ordersService.getProductionTicketRecords(
+      req.user.businessId,
+      req.user.role,
+      query || {},
+    );
+  }
+
+  @Get('workspace-summary')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER', 'KITCHEN', 'BAR')
+  @Permissions("orders.view")
+  getOrdersWorkspaceSummary(
+    @Req() req: AuthRequest,
+    @Query() query: ProductionTicketRecordsQueryDto,
+  ) {
+    return this.ordersService.getOrdersWorkspaceSummary(
+      req.user.businessId,
+      req.user.role,
+      query || {},
+    );
+  }
+
+  @Get('production-exceptions')
+  @ModuleEntitlement(PlatformModuleKey.KOT_BOT)
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  @Permissions("orders.productionException.view")
+  getProductionExceptions(
+    @Req() req: AuthRequest,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.ordersService.getProductionExceptions(
+      req.user.businessId,
+      req.user.role,
+      query || {},
+    );
+  }
+  @Patch('production-ticket-items/:itemId/start')
+  @ModuleEntitlement(PlatformModuleKey.KOT_BOT)
+  @Roles('OWNER', 'MANAGER', 'KITCHEN', 'BAR')
+  @Permissions("orders.ticketItem.start")
+  startProductionTicketItem(
+    @Req() req: AuthRequest,
+    @Param('itemId') itemId: string,
+  ) {
+    return this.ordersService.startProductionTicketItem(
+      req.user.businessId,
+      req.user.userId,
+      itemId,
+    );
+  }
+  @Patch('production-ticket-items/:itemId/complete')
+  @ModuleEntitlement(PlatformModuleKey.KOT_BOT)
+  @Roles('OWNER', 'MANAGER', 'KITCHEN', 'BAR')
+  @Permissions("orders.ticketItem.complete")
+  completeProductionTicketItem(
+    @Req() req: AuthRequest,
+    @Param('itemId') itemId: string,
+  ) {
+    return this.ordersService.completeProductionTicketItem(
+      req.user.businessId,
+      req.user.userId,
+      itemId,
+    );
+  }
+  @Post('production-ticket-items/:itemId/request-cancel')
+  @ModuleEntitlement(PlatformModuleKey.KOT_BOT)
+  @Roles('OWNER', 'MANAGER', 'KITCHEN', 'BAR')
+  @Permissions("orders.ticketItem.cancelRequest")
+  requestCancelProductionTicketItem(
+    @Req() req: AuthRequest,
+    @Param('itemId') itemId: string,
+    @Body() dto: ProductionTicketItemCancelRequestDto,
+  ) {
+    return this.ordersService.requestCancelProductionTicketItem(
+      req.user.businessId,
+      req.user.userId,
+      itemId,
+      dto,
+    );
+  }
+  @Patch('production-exceptions/:exceptionId/resolve')
+  @ModuleEntitlement(PlatformModuleKey.KOT_BOT)
+  @Roles('OWNER', 'MANAGER', 'CASHIER')
+  @Permissions("orders.productionException.resolve")
+  resolveProductionException(
+    @Req() req: AuthRequest,
+    @Param('exceptionId') exceptionId: string,
+    @Body() dto: ProductionExceptionResolveDto,
+  ) {
+    return this.ordersService.resolveProductionException(
+      req.user.businessId,
+      req.user.userId,
+      exceptionId,
+      dto,
+    );
+  }
+  @Patch('production-exceptions/:exceptionId/reject')
+  @ModuleEntitlement(PlatformModuleKey.KOT_BOT)
+  @Roles('OWNER', 'MANAGER')
+  @Permissions("orders.productionException.reject")
+  rejectProductionException(
+    @Req() req: AuthRequest,
+    @Param('exceptionId') exceptionId: string,
+    @Body() dto: ProductionExceptionRejectDto,
+  ) {
+    return this.ordersService.rejectProductionException(
+      req.user.businessId,
+      req.user.userId,
+      exceptionId,
+      dto,
+    );
+  }
+  @Get('charge-treatments/register')
+  @Roles('OWNER', 'MANAGER', 'CASHIER')
+  @Permissions("orders.view")
+  getOrderChargeTreatmentRegister(
+    @Req() req: AuthRequest,
+    @Query('limit') limit?: string,
+  ) {
+    return this.ordersService.getOrderChargeTreatmentRegister(
+      req.user.businessId,
+      Number(limit || 200),
+    );
+  }
+
+  @Get('history')
+  @Permissions("orders.view")
+  getOrderHistory(@Req() req: AuthRequest, @Query() query: OrderHistoryQueryDto) {
+    return this.ordersService.getOrderHistory(
+      req.user.businessId,
+      req.user.role,
+      query || {},
+    );
+  }
+@Get(":id/live-change")
+  @Roles("OWNER", "MANAGER", "CASHIER", "WAITER", "KITCHEN", "BAR")
+  @Permissions("orders.view")
+  waitForOrderLiveChange(
+    @Req() req: AuthRequest,
+    @Param("id") id: string,
+    @Query("since") since?: string,
+  ) {
+    return this.ordersService.waitForOrderLiveChange(
+      req.user.businessId,
+      id,
+      since,
+    );
+  }
+
+@Get(':id')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER', 'KITCHEN', 'BAR')
+  @Permissions("orders.view")
+  getOrderById(@Req() req: AuthRequest, @Param('id') id: string) {
+    return this.ordersService.getOrderById(req.user.businessId, id);
+  }
+
+  @Patch(":id/covers")
+  @Roles("OWNER", "MANAGER", "CASHIER", "WAITER")
+  @Permissions("pos.order.editCovers")
+  async updateOrderCovers(
+    @Req() req: AuthRequest,
+    @Param("id") id: string,
+    @Body() dto: UpdateOrderCoversDto,
+  ) {
+    await this.ordersService.assertOrderHandlingAccess(
+      req.user.businessId,
+      id,
+      String(req.user.userId || req.user.id || req.user.sub || '').trim(),
+      'editing the guest count',
+    );
+    return this.ordersService.updateOrderCovers(
+      req.user.businessId,
+      id,
+      {
+        userId: req.user.userId,
+        role: req.user.role,
+      },
+      dto,
+    );
+  }
+
+  @Patch(":id/attendant")
+  @Roles("OWNER", "MANAGER", "CASHIER", "WAITER")
+  @Permissions("pos.order.assignAttendant")
+  updateOrderAttendant(
+    @Req() req: AuthRequest,
+    @Param("id") id: string,
+    @Body() dto: UpdateOrderAttendantDto,
+  ) {
+    return this.ordersService.updateOrderAttendant(
+      req.user.businessId,
+      id,
+      {
+        userId: req.user.userId,
+        role: req.user.role,
+      },
+      dto,
+    );
+  }
+
+  @Patch(':id/hold')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  @Permissions("pos.order.hold")
+  holdOrder(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Body() dto: HoldOrderDto,
+  ) {
+    return this.ordersService.holdOrder(
+      req.user.businessId,
+      id,
+      {
+        userId: String(req.user.userId || req.user.id || req.user.sub || "").trim(),
+        email: req.user.email,
+        name: req.user.name,
+      },
+      dto,
+    );
+  }
+
+  @Patch(':id/resume')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  @Permissions("pos.order.resume")
+  resumeOrder(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+  ) {
+    return this.ordersService.resumeOrder(
+      req.user.businessId,
+      id,
+      {
+        userId: String(req.user.userId || req.user.id || req.user.sub || "").trim(),
+        email: req.user.email,
+        name: req.user.name,
+      },
+    );
+  }
+
+  @Patch(':id/discount')
+  @Roles('OWNER', 'MANAGER', 'CASHIER')
+  @Permissions("pos.discount.apply")
+  updateOrderDiscount(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Body() dto: UpdateOrderDiscountDto,
+  ) {
+    return this.ordersService.updateOrderDiscount(
+      req.user.businessId,
+      id,
+      req.user.userId,
+      dto,
+    );
+  }
+  @Post(':id/items')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  @Permissions("pos.item.add")
+  async addItemToOrder(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Body() dto: AddOrderItemDto,
+  ) {
+    await this.ordersService.assertOrderHandlingAccess(
+      req.user.businessId,
+      id,
+      String(req.user.userId || req.user.id || req.user.sub || '').trim(),
+      'adding menu items',
+    );
+    return this.ordersService.addItemToOrder(req.user.businessId, id, dto);
+  }
+
+  @Post(':id/custom-items')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  @Permissions("pos.item.custom")
+  async addCustomItemToOrder(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Body() dto: Record<string, unknown>,
+  ) {
+    await this.ordersService.assertOrderHandlingAccess(
+      req.user.businessId,
+      id,
+      String(req.user.userId || req.user.id || req.user.sub || '').trim(),
+      'adding custom items',
+    );
+    return this.ordersService.addCustomItemToOrder(
+      req.user.businessId,
+      id,
+      req.user.userId,
+      dto,
+    );
+  }
+  @Patch(':id/items/move')
+  @Roles('OWNER', 'MANAGER')
+  @Permissions("pos.table.transfer")
+  moveSelectedOrderItemsBetweenTables(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Body() dto: Record<string, unknown>,
+  ) {
+    return this.ordersService.moveSelectedOrderItemsBetweenTables(
+      req.user.businessId,
+      id,
+      req.user.userId,
+      req.user.role,
+      dto || {},
+    );
+  }
+  @Patch(':id/items/:itemId/preparation-note')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  @Permissions("pos.item.add")
+  async updatePendingOrderItemPreparationNote(
+    @Req() req: AuthRequest,
+    @Param('id') orderId: string,
+    @Param('itemId') itemId: string,
+    @Body('preparationNote') preparationNote: string,
+  ) {
+    await this.ordersService.assertOrderHandlingAccess(
+      req.user.businessId,
+      orderId,
+      String(req.user.userId || req.user.id || req.user.sub || '').trim(),
+      'editing preparation note',
+    );
+    return this.ordersService.updatePendingOrderItemPreparationNote(
+      req.user.businessId,
+      orderId,
+      itemId,
+      preparationNote,
+    );
+  }
+
+  @Patch(':id/items/:itemId')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  @Permissions("pos.item.quantity")
+  async updatePendingOrderItemQuantity(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Param('itemId') itemId: string,
+    @Body('quantity') quantity: number,
+  ) {
+    await this.ordersService.assertOrderHandlingAccess(
+      req.user.businessId,
+      id,
+      String(req.user.userId || req.user.id || req.user.sub || '').trim(),
+      'changing unplaced item quantity',
+    );
+    return this.ordersService.updatePendingOrderItemQuantity(
+      req.user.businessId,
+      id,
+      itemId,
+      quantity,
+    );
+  }
+  @Post(':id/items/charge-treatment')
+  @Roles('OWNER', 'MANAGER', 'CASHIER')
+  @Permissions("pos.item.nonChargeable")
+  applyOrderItemChargeTreatment(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Body() dto: ApplyOrderItemChargeTreatmentDto,
+  ) {
+    return this.ordersService.applyOrderItemChargeTreatment(
+      req.user.businessId,
+      id,
+      req.user.userId,
+      dto,
+    );
+  }
+
+  @Patch(':id/items/:itemId/charge-treatment/revoke')
+  @Roles('OWNER', 'MANAGER', 'CASHIER')
+  @Permissions("pos.item.nonChargeable")
+  revokeOrderItemChargeTreatment(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Param('itemId') itemId: string,
+    @Body() dto: RevokeOrderItemChargeTreatmentDto,
+  ) {
+    return this.ordersService.revokeOrderItemChargeTreatment(
+      req.user.businessId,
+      id,
+      itemId,
+      req.user.userId,
+      dto,
+    );
+  }
+
+  @Post(':id/items/void-bulk')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  @Permissions("pos.item.void")
+  voidPlacedOrderItemsBulk(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Body() dto: VoidPlacedOrderItemsDto,
+  ) {
+    return this.ordersService.voidPlacedOrderItemsBulk(
+      req.user.businessId,
+      id,
+      req.user.userId,
+      req.user.role,
+      dto,
+    );
+  }
+  @Delete(':id/items/:itemId')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  @Permissions("pos.item.removeUnplaced")
+  async removePendingOrderItem(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Param('itemId') itemId: string,
+  ) {
+    await this.ordersService.assertOrderHandlingAccess(
+      req.user.businessId,
+      id,
+      String(req.user.userId || req.user.id || req.user.sub || '').trim(),
+      'removing unplaced items',
+    );
+    return this.ordersService.removePendingOrderItem(
+      req.user.businessId,
+      id,
+      itemId,
+    );
+  }
+  @Post(':id/items/:itemId/void')
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  @Permissions("pos.item.void")
+  voidPlacedOrderItem(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Param('itemId') itemId: string,
+    @Body() dto: VoidPlacedOrderItemDto,
+  ) {
+    return this.ordersService.voidPlacedOrderItemsBulk(
+      req.user.businessId,
+      id,
+      req.user.userId,
+      req.user.role,
+      {
+        items: [{ orderItemId: itemId, quantity: dto.quantity ?? 999999 }],
+        reason: dto.reason,
+        note: dto.note,
+      },
+    );
+  }
+  @Post(':id/send-to-production')
+  @ModuleEntitlement(PlatformModuleKey.KOT_BOT)
+  @Roles('OWNER', 'MANAGER', 'CASHIER', 'WAITER')
+  @Permissions("pos.order.sendKotBot")
+  async sendOrderToProduction(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Body() dto: SendOrderToProductionDto,
+  ) {
+    await this.ordersService.assertOrderHandlingAccess(
+      req.user.businessId,
+      id,
+      String(req.user.userId || req.user.id || req.user.sub || '').trim(),
+      'sending KOT/BOT',
+    );
+    return this.ordersService.sendOrderToProduction(
+      req.user.businessId,
+      id,
+      dto || {},
+    );
+  }
+
+  @Patch('production-tickets/:ticketId/start')
+  @ModuleEntitlement(PlatformModuleKey.KOT_BOT)
+  @Roles('OWNER', 'MANAGER', 'KITCHEN', 'BAR')
+  @Permissions("orders.ticket.start")
+  startProductionTicket(
+    @Req() req: AuthRequest,
+    @Param('ticketId') ticketId: string,
+  ) {
+    return this.ordersService.startProductionTicket(
+      req.user.businessId,
+      req.user.userId,
+      ticketId,
+    );
+  }
+  @Patch('production-tickets/:ticketId/complete')
+  @ModuleEntitlement(PlatformModuleKey.KOT_BOT)
+  @Roles('OWNER', 'MANAGER', 'KITCHEN', 'BAR')
+  @Permissions("orders.ticket.complete")
+  completeProductionTicket(
+    @Req() req: AuthRequest,
+    @Param('ticketId') ticketId: string,
+  ) {
+    return this.ordersService.completeProductionTicket(
+      req.user.businessId,
+      req.user.userId,
+      ticketId,
+    );
+  }
+  @Patch('production-tickets/:ticketId/cancel')
+  @ModuleEntitlement(PlatformModuleKey.KOT_BOT)
+  @Roles('OWNER', 'MANAGER')
+  @Permissions("orders.ticket.cancel")
+  cancelProductionTicket(
+    @Req() req: AuthRequest,
+    @Param('ticketId') ticketId: string,
+    @Body() dto: ProductionTicketCancelDto,
+  ) {
+    return this.ordersService.cancelProductionTicket(
+      req.user.businessId,
+      req.user.userId,
+      ticketId,
+      dto,
+    );
+  }
+  @Patch(':id/complete')
+@Roles('OWNER', 'MANAGER', 'CASHIER')
+  @Permissions("pos.bill.finalize")
+completeOrder(@Req() req: AuthRequest, @Param('id') id: string) {
+  return this.ordersService.completeOrder(req.user.businessId, id);
+}
+@Patch(':id/transfer-table')
+  @Roles('OWNER', 'MANAGER')
+  @Permissions("pos.table.transfer")
+  transferOrderToTable(
+    @Req() req: AuthRequest,
+    @Param('id') id: string,
+    @Body() dto: Record<string, unknown>,
+  ) {
+    return this.ordersService.transferOrderToTable(
+      req.user.businessId,
+      id,
+      req.user.userId,
+      req.user.role,
+      dto || {},
+    );
+  }
+@Patch(':id/cancel')
+@Roles('OWNER', 'MANAGER', 'CASHIER')
+  @Permissions("pos.item.cancel")
+cancelOrder(
+  @Req() req: AuthRequest,
+  @Param('id') id: string,
+  @Body() dto: CancelOrderDto,
+) {
+  return this.ordersService.cancelOrder(
+    req.user.businessId,
+    id,
+    req.user.userId,
+    dto,
+  );
+}
+
+  @Patch(":id")
+  @Permissions("pos.bill.customerDetails")
+  updateTakeawayCustomerDetails(
+    @Param("id") id: string,
+    @Body() dto: UpdateOrderCustomerDto,
+    @Req() req: any,
+  ) {
+    const businessId =
+      req?.user?.businessId ||
+      req?.user?.business?.id ||
+      req?.user?.tenantId ||
+      req?.user?.restaurantId;
+    return this.ordersService.updateTakeawayCustomerDetails(id, businessId, dto);
+  }
+}

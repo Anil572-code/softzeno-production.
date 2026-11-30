@@ -1,0 +1,17 @@
+ALTER TYPE "AuditAction"
+  ADD VALUE IF NOT EXISTS 'CBMS_TRANSPORT_ENABLED';
+
+ALTER TYPE "AuditAction"
+  ADD VALUE IF NOT EXISTS 'CBMS_TRANSPORT_DISABLED';
+
+ALTER TYPE "AuditAction"
+  ADD VALUE IF NOT EXISTS 'CBMS_AMBIGUITY_RESOLVED_NOT_RECEIVED';
+
+ALTER TABLE "CbmsSubmissionAttempt"
+  ADD COLUMN "responseSha256" TEXT,
+  ADD COLUMN "durationMs" INTEGER,
+  ADD COLUMN "initiatedByUserId" TEXT,
+  ADD COLUMN "initiatedByEmail" TEXT,
+  ADD COLUMN "initiatedByRole" TEXT,
+  ADD COLUMN "documentDateAuthorityVersion" TEXT,
+  ADD COLUMN "officialFiscalYear" TEXT;

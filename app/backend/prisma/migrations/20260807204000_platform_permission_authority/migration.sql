@@ -1,0 +1,10 @@
+BEGIN;
+
+ALTER TABLE "PlatformStaffMembership"
+  ADD COLUMN "permissionGrants" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+  ADD COLUMN "permissionDenials" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
+
+ALTER TYPE "PlatformAccessEventAction"
+  ADD VALUE IF NOT EXISTS 'MEMBER_PERMISSIONS_CHANGED';
+
+COMMIT;
