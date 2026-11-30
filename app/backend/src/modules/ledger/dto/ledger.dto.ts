@@ -1,12 +1,18 @@
-﻿export type LedgerAccountTypeValue =
+export type LedgerAccountTypeValue =
   | "Customer"
   | "Supplier"
   | "Staff"
   | "Owner"
   | "Other";
-export type LedgerAccountStatusValue = "Active" | "Blocked" | "Archived";
+export type LedgerAccountStatusValue = "Active" | "Inactive" | "Blocked" | "Archived";
 export type LedgerEntryDirectionValue = "Debit" | "Credit";
-export type LedgerPaymentMethodValue = "Cash" | "QR" | "Card";
+export type LedgerReceivedTenderMethodValue =
+  | "Cash"
+  | "Card"
+  | "DigitalPayment"
+  | "BankTransfer"
+  | "Cheque";
+export type LedgerSupplierPaymentMethodValue = "Cash" | "BankTransfer" | "Cheque";
 export type CreateLedgerAccountDto = {
   type?: LedgerAccountTypeValue;
   code?: string;
@@ -45,10 +51,55 @@ export type ManualLedgerAdjustmentDto = {
 export type CollectLedgerPaymentDto = {
   accountId?: string;
   amount?: number | string;
-  method?: LedgerPaymentMethodValue;
+  method?: LedgerReceivedTenderMethodValue;
   referenceNumber?: string;
   provider?: string;
+  acceptanceProfileId?: string;
   bankName?: string;
+  channel?:
+    | "Wallet"
+    | "ManualBankTransfer"
+    | "Cheque"
+    | "OtherElectronic";
+  terminalReference?: string;
+  bankAccountId?: string;
+  chequeDate?: string;
+  chequeBranchName?: string;
+  note?: string;
+  discountMode?: "NONE" | "AMOUNT" | "PERCENT";
+  discountValue?: number | string;
+  discountReason?: string;
+  allocations?: Array<{
+    targetEntryId?: string;
+    amount?: number | string;
+    note?: string;
+  }>;
+};
+
+export type CustomerAdvanceReceiptDto = {
+  accountId?: string;
+  amount?: number | string;
+  method?: LedgerReceivedTenderMethodValue;
+  referenceNumber?: string;
+  provider?: string;
+  acceptanceProfileId?: string;
+  bankName?: string;
+  channel?:
+    | "Wallet"
+    | "ManualBankTransfer"
+    | "Cheque"
+    | "OtherElectronic";
+  terminalReference?: string;
+  bankAccountId?: string;
+  chequeDate?: string;
+  chequeBranchName?: string;
+  note?: string;
+};
+
+export type CustomerAdvanceAllocationDto = {
+  accountId?: string;
+  sourceEntryId?: string;
+  amount?: number | string;
   note?: string;
   allocations?: Array<{
     targetEntryId?: string;
@@ -56,14 +107,70 @@ export type CollectLedgerPaymentDto = {
     note?: string;
   }>;
 };
+
+export type ReverseCustomerAdvanceAllocationDto = {
+  allocationAuditEventId?: string;
+  reason?: string;
+};
+
+export type ReceivableWriteOffRequestDto = {
+  accountId?: string;
+  amount?: number | string;
+  reason?: string;
+  allocations?: Array<{
+    targetEntryId?: string;
+    amount?: number | string;
+    note?: string;
+  }>;
+};
+
+export type ReceivableWriteOffDecisionDto = {
+  reason?: string;
+};
+
+export type ReceivableWriteOffReversalDto = {
+  reason?: string;
+};
+export type SupplierAdvanceReceiptDto = {
+  accountId?: string;
+  amount?: number | string;
+  method?: LedgerSupplierPaymentMethodValue;
+  referenceNumber?: string;
+  bankAccountId?: string;
+  chequeDate?: string;
+  note?: string;
+};
+
+export type SupplierAdvanceAllocationDto = {
+  accountId?: string;
+  sourceEntryId?: string;
+  amount?: number | string;
+  note?: string;
+  allocations?: Array<{
+    targetEntryId?: string;
+    amount?: number | string;
+    note?: string;
+  }>;
+};
+
+export type ReverseSupplierAdvanceAllocationDto = {
+  allocationAuditEventId?: string;
+  reason?: string;
+};
+
 export type SupplierPaymentDto = {
   accountId?: string;
   amount?: number | string;
-  method?: LedgerPaymentMethodValue;
+  method?: LedgerSupplierPaymentMethodValue;
   referenceNumber?: string;
-  provider?: string;
-  bankName?: string;
+  bankAccountId?: string;
+  chequeDate?: string;
   note?: string;
+  allocations?: Array<{
+    targetEntryId?: string;
+    amount?: number | string;
+    note?: string;
+  }>;
 };
 export type VoidLedgerEntryDto = {
   reason?: string;

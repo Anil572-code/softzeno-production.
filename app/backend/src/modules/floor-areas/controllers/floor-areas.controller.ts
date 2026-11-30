@@ -15,6 +15,7 @@ import { Request } from 'express';
 import { JwtAuthGuard } from '../../../auth/jwt-auth.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../../common/guards/roles.guard';
+import { requireSelectedOutletId } from '../../../common/utils/selected-outlet.util';
 import { CreateFloorAreaDto } from '../dto/create-floor-area.dto';
 import { SaveFloorLayoutDto } from '../dto/save-floor-layout.dto';
 import { UpdateFloorAreaDto } from '../dto/update-floor-area.dto';
@@ -31,7 +32,9 @@ export class FloorAreasController {
   findAll(@Req() req: Request) {
     const user = req.user as any;
 
-    return this.floorAreasService.findAll(user.businessId);
+    const outletId = requireSelectedOutletId(req);
+
+    return this.floorAreasService.findAll(user.businessId, outletId);
   }
 
   @UseGuards(RolesGuard)
@@ -43,8 +46,11 @@ export class FloorAreasController {
   ) {
     const user = req.user as any;
 
+    const outletId = requireSelectedOutletId(req);
+
     return this.floorAreasService.create(
       user.businessId,
+      outletId,
       dto,
     );
   }
@@ -56,8 +62,11 @@ export class FloorAreasController {
   ) {
     const user = req.user as any;
 
+    const outletId = requireSelectedOutletId(req);
+
     return this.floorAreasService.getLayout(
       user.businessId,
+      outletId,
       id,
     );
   }
@@ -72,8 +81,11 @@ export class FloorAreasController {
   ) {
     const user = req.user as any;
 
+    const outletId = requireSelectedOutletId(req);
+
     return this.floorAreasService.saveLayout(
       user.businessId,
+      outletId,
       id,
       dto,
     );
@@ -86,8 +98,11 @@ export class FloorAreasController {
   ) {
     const user = req.user as any;
 
+    const outletId = requireSelectedOutletId(req);
+
     return this.floorAreasService.findOne(
       user.businessId,
+      outletId,
       id,
     );
   }
@@ -102,8 +117,11 @@ export class FloorAreasController {
   ) {
     const user = req.user as any;
 
+    const outletId = requireSelectedOutletId(req);
+
     return this.floorAreasService.update(
       user.businessId,
+      outletId,
       id,
       dto,
     );

@@ -15,5 +15,14 @@
     "strictPropertyInitialization": false,
     "esModuleInterop": true
   },
-  "exclude": ["node_modules", "dist"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "_stable-backups",
+    "_stable-backups/**",
+    "**/_stable-backups/**",
+    "**/*.bak.ts",
+    "**/*.backup.ts",
+    "**/*.corrupted-before-restore.ts"
+  ]
 }

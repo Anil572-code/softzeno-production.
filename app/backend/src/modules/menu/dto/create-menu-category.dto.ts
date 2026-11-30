@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -7,6 +8,10 @@ import {
 } from 'class-validator';
 
 export class CreateMenuCategoryDto {
+  @IsString()
+  @IsNotEmpty()
+  departmentId: string;
+
   @IsString()
   @IsNotEmpty()
   name: string;
@@ -19,4 +24,8 @@ export class CreateMenuCategoryDto {
   @IsInt()
   @Min(0)
   sortOrder?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
 }

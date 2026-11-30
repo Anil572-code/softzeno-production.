@@ -1,22 +1,56 @@
-import { Injectable } from "@nestjs/common";
+﻿import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { PassportStrategy } from "@nestjs/passport";
 import { ExtractJwt, Strategy } from "passport-jwt";
+import { AuthService } from "./auth.service";
+
+function getRequiredJwtSecret() {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (!secret) {
+    throw new Error("JWT_SECRET is required for JwtStrategy.");
+  }
+  return secret;
+}
+
+type JwtPayload = {
+  sub?: string;
+  sid?: string | null;
+  jti?: string | null;
+  pmid?: string | null;
+  sv?: number | null;
+  mfa?: boolean | null;
+  pwd?: boolean | null;
+  tpv?: string | null;
+  iat?: number | null;
+};
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor() {
+  constructor(private readonly authService: AuthService) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-      secretOrKey: process.env.JWT_SECRET || "softzeno_dev_secret",
+      secretOrKey: getRequiredJwtSecret(),
     });
   }
 
-  validate(payload: any) {
+  async validate(payload: JwtPayload) {
+    const userId = String(payload?.sub || "").trim();
+    if (!userId) {
+      throw new UnauthorizedException("Session token is invalid");
+    }
+
+    const sessionUser = await this.authService.getSessionUser(userId, {
+      sessionId: payload.sid,
+      membershipId: payload.pmid,
+      securityVersion: payload.sv,
+      jwtId: payload.jti,
+      mfaVerified: payload.mfa,
+      issuedAt: payload.iat,
+      tenantPasswordRevision: payload.tpv,
+    }, true);
+
     return {
-      userId: payload.sub,
-      email: payload.email,
-      role: payload.role,
-      businessId: payload.businessId,
+      ...sessionUser,
+      tokenPasswordChangeRequired: Boolean(payload.pwd),
     };
   }
 }

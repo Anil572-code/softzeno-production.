@@ -14,8 +14,8 @@ import { SaveFloorLayoutDto } from '../dto/save-floor-layout.dto';
 export class FloorAreasService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getLayout(businessId: string, areaId: string) {
-    await this.assertAreaBelongsToBusiness(businessId, areaId);
+  async getLayout(businessId: string, outletId: string, areaId: string) {
+    await this.assertAreaBelongsToBusiness(businessId, outletId, areaId);
 
     const layout = await this.prisma.floorLayout.findFirst({
       where: {
@@ -37,10 +37,11 @@ export class FloorAreasService {
 
   async saveLayout(
     businessId: string,
+    outletId: string,
     areaId: string,
     dto: SaveFloorLayoutDto,
   ) {
-    await this.assertAreaBelongsToBusiness(businessId, areaId);
+    await this.assertAreaBelongsToBusiness(businessId, outletId, areaId);
 
     const currentLayout = await this.prisma.floorLayout.findFirst({
       where: {
@@ -65,7 +66,17 @@ export class FloorAreasService {
         },
       });
     }
-
+    await this.prisma.floorArea.update({
+      where: {
+        id: areaId,
+      },
+      data: {
+        canvasSize: dto.canvasType,
+        canvasWidth: dto.canvasWidth,
+        canvasHeight: dto.canvasHeight,
+        layoutObjects: (dto.layoutObjects ?? []) as Prisma.InputJsonArray,
+      },
+    });
     for (const table of (dto.tables ?? []) as any[]) {
       if (!table.id) continue;
 
@@ -73,6 +84,7 @@ export class FloorAreasService {
         where: {
           id: table.id,
           businessId,
+          outletId,
           areaId,
         },
         data: {
@@ -106,7 +118,7 @@ export class FloorAreasService {
   lines: (dto.lines ?? []) as Prisma.InputJsonArray,
   texts: (dto.texts ?? []) as Prisma.InputJsonArray,
   zones: (dto.zones ?? []) as Prisma.InputJsonArray,
-  layoutObjects: [],
+  layoutObjects: (dto.layoutObjects ?? []) as Prisma.InputJsonArray,
   meta: (dto.meta ?? {}) as Prisma.InputJsonObject,
 } satisfies Prisma.InputJsonObject,
         version: nextVersion,
@@ -115,10 +127,11 @@ export class FloorAreasService {
     });
   }
 
-  async create(businessId: string, dto: CreateFloorAreaDto) {
+  async create(businessId: string, outletId: string, dto: CreateFloorAreaDto) {
     return this.prisma.floorArea.create({
       data: {
         businessId,
+        outletId,
         name: dto.name,
         description: dto.description,
         sortOrder: dto.sortOrder ?? 0,
@@ -146,10 +159,11 @@ export class FloorAreasService {
     });
   }
 
-  async findAll(businessId: string) {
+  async findAll(businessId: string, outletId: string) {
     return this.prisma.floorArea.findMany({
       where: {
         businessId,
+        outletId,
       },
       orderBy: [
         {
@@ -189,11 +203,12 @@ export class FloorAreasService {
     });
   }
 
-  async findOne(businessId: string, areaId: string) {
+  async findOne(businessId: string, outletId: string, areaId: string) {
     const area = await this.prisma.floorArea.findFirst({
       where: {
         id: areaId,
         businessId,
+        outletId,
       },
       include: {
         layouts: {
@@ -218,6 +233,7 @@ export class FloorAreasService {
 
   async update(
     businessId: string,
+    outletId: string,
     areaId: string,
     dto: UpdateFloorAreaDto,
   ) {
@@ -225,6 +241,7 @@ export class FloorAreasService {
       where: {
         id: areaId,
         businessId,
+        outletId,
       },
     });
 
@@ -254,11 +271,12 @@ export class FloorAreasService {
     });
   }
 
-  async assertAreaBelongsToBusiness(businessId: string, areaId: string) {
+  async assertAreaBelongsToBusiness(businessId: string, outletId: string, areaId: string) {
     const area = await this.prisma.floorArea.findFirst({
       where: {
         id: areaId,
         businessId,
+        outletId,
       },
     });
 

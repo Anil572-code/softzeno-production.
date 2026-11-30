@@ -6,8 +6,11 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { PlatformModuleKey } from '@prisma/client';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../../../auth/jwt-auth.guard';
+import { ModuleEntitlement } from '../../../common/decorators/module-entitlement.decorator';
+import { ModuleEntitlementGuard } from '../../../common/guards/module-entitlement.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { ProductionTicketsService } from '../services/production-tickets.service';
@@ -22,7 +25,8 @@ type AuthRequest = Request & {
 };
 
 @Controller('production-tickets')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@ModuleEntitlement(PlatformModuleKey.KOT_BOT)
+@UseGuards(JwtAuthGuard, RolesGuard, ModuleEntitlementGuard)
 export class ProductionTicketsController {
   constructor(
     private readonly productionTicketsService: ProductionTicketsService,

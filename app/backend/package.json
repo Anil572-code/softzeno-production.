@@ -13,7 +13,10 @@
     "lint": "eslint \"src/**/*.ts\" --fix",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:studio": "prisma studio"
+    "prisma:studio": "prisma studio",
+    "verify:source-hygiene": "node scripts/verify-source-hygiene.cjs",
+    "fiscal:prepare-rollover": "node scripts/fiscal/prepare-certified-rollover.cjs",
+    "verify:calculations": "node scripts/calculation-certification/run-calculation-certification.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",

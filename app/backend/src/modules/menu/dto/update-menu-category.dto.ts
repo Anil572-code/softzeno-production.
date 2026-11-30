@@ -9,6 +9,10 @@ import {
 export class UpdateMenuCategoryDto {
   @IsOptional()
   @IsString()
+  departmentId?: string;
+
+  @IsOptional()
+  @IsString()
   name?: string;
 
   @IsOptional()

@@ -1,4 +1,4 @@
-﻿import { IsEnum, IsInt, IsNumber, IsOptional, IsString, Max, Min } from "class-validator";
+import { IsInt, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export class UpdateTableDto {
   @IsOptional()
@@ -47,5 +47,3 @@ export class UpdateTableDto {
   @IsNumber()
   opacity?: number;
 }
-
-
